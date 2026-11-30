@@ -11,6 +11,7 @@ import { useFiltrosUrl, Bloque, BotonAccion, EstadoVacio, FiltrosBarra, GrillaKp
 import { diferenciasPorAlmacen, filtrarTomas, resumirTomas } from '../../lib/toma-fisica-kpis';
 import type { EsquemaFiltros } from '../../lib/filtros-url';
 import NuevaTomaFisicaModal from './TomaFisicaNuevaModal';
+import ReporteTelegramBoton from './ReporteTelegramBoton';
 import type { TomaFisicaInventario, Almacen, TipoMaterial, Lote, Producto } from '@shared/types/index.js';
 
 const BarrasHorizontales = lazy(() => import('../../components/ui/graficas/BarrasHorizontales'));
@@ -92,9 +93,12 @@ function TomaFisicaPanel() {
             Una toma física es contar a mano el material de un almacén y comparar lo contado con lo que dice el sistema (el «teórico»). Al cerrarla, el sistema se corrige con lo contado. Mientras una esté abierta, quedan bloqueadas solo las categorías elegidas en ese almacén.
           </p>
         </div>
-        {puedeCrear && (
-          <BotonAccion soloEnLinea onClick={() => setModalAbierto(true)} icono={<Plus size={18} />}>Nueva toma física</BotonAccion>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ReporteTelegramBoton />
+          {puedeCrear && (
+            <BotonAccion soloEnLinea onClick={() => setModalAbierto(true)} icono={<Plus size={18} />}>Nueva toma física</BotonAccion>
+          )}
+        </div>
       </div>
 
       <div className="mb-6">

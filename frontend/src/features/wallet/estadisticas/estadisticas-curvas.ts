@@ -72,6 +72,17 @@ export const totalCurva = (serie: readonly { actual: number }[]): number => (ser
 
 export const mismoRango = (a: RangoFechas, b: RangoFechas): boolean => a.desde === b.desde && a.hasta === b.hasta;
 
+const TOLERANCIA_TRAMO_DIAS = 1;
+const dias = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / DIA_MS;
+
+/** Dos rangos que cubren casi el mismo tramo: cada extremo difiere a lo más 1 día. En 1A (366 días, D-03) el "mismo período
+ *  del año pasado" y el "período anterior" difieren en un día; para el usuario es la misma comparación y no se dibuja dos veces. */
+export function mismoTramo(a: RangoFechas, b: RangoFechas): boolean {
+  const [ad, ah, bd, bh] = [dias(a.desde), dias(a.hasta), dias(b.desde), dias(b.hasta)];
+  if ([ad, ah, bd, bh].some(Number.isNaN)) return false;
+  return Math.abs(ad - bd) <= TOLERANCIA_TRAMO_DIAS && Math.abs(ah - bh) <= TOLERANCIA_TRAMO_DIAS;
+}
+
 // ---------------------------------------------------------------- eje X
 
 /** Índices de las etiquetas del eje X: reparte hasta `max` y siempre incluye el primero y el último (sin que se pisen). */

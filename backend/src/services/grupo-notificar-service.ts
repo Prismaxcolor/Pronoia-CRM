@@ -463,7 +463,7 @@ export async function construirPayloadGrupo(
 
   const previa = pet.etiquetaPrevia ? await pet.etiquetaPrevia.catch(() => null) : null;
   const [actor, etiqueta, contexto, auditoria, detallesDiff, cuentas, material, categoria] = await Promise.all([
-    actorDePeticion(pet),
+    evento.omitirActor ? null : actorDePeticion(pet),
     resolverEtiqueta(hallado, ctxBase, previa),
     resolverContexto(evento.contexto?.(ctxBase) ?? null),
     evento.enriquecer === 'auditoria'

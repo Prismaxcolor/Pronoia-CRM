@@ -13,6 +13,9 @@ const bd = vi.hoisted(() => ({
   rpcs: {} as Record<string, { data: unknown; error: ErrorBd }>,
   llamadasRpc: [] as Array<{ nombre: string; args: Record<string, unknown> }>,
   comision: true,
+  /** Respuesta de categoriasDeUso y los usos pedidos (cada uso corresponde a un tipo de personal). */
+  categorias: { categorias: [] } as { categorias: Fila[] } | { error: string },
+  usosPedidos: [] as string[],
   auditoria: vi.fn(),
   logs: [] as unknown[],
 }));
@@ -58,6 +61,9 @@ vi.mock('../src/config/supabase.js', () => ({
   },
 }));
 vi.mock('../src/services/movimiento-comision-service.js', () => ({ comisionBancariaDisponible: async () => bd.comision }));
+vi.mock('../src/services/categorias-uso-service.js', () => ({
+  categoriasDeUso: async (uso: string) => { bd.usosPedidos.push(uso); return bd.categorias; },
+}));
 vi.mock('../src/services/auditoria-service.js', () => ({ registrarAuditoria: (e: unknown) => bd.auditoria(e) }));
 
 import { desembolsarPrestamo, registrarPrestamo } from '../src/services/nomina-prestamo-pago-service';
@@ -70,6 +76,7 @@ const B_USD = '33333333-3333-4333-8333-cccccccccccc';
 const B_VES = '44444444-4444-4444-8444-dddddddddddd';
 const MOV = '55555555-5555-4555-8555-eeeeeeeeeeee';
 const USUARIO = '66666666-6666-4666-8666-ffffffffffff';
+const CAT_NOMINA = '77777777-7777-4777-8777-111111111111';
 const URL_COMPROBANTE = 'https://p.supabase.test/storage/v1/object/public/comprobantes/pago.jpg';
 
 const filaPrestamo = (extra: Fila = {}): Fila => ({
@@ -99,6 +106,8 @@ beforeEach(() => {
   bd.rpcs = { nomina_prestamo_pagar: { data: { yaPagado: false, movimientoId: MOV, sinComision: false }, error: null } };
   bd.llamadasRpc = [];
   bd.comision = true;
+  bd.categorias = { categorias: [{ id: CAT_NOMINA, nombre: 'NOMINA PERSONAL OPERATIVO', tipo: 'EGRESO', activo: true, padreId: null }] };
+  bd.usosPedidos = [];
   bd.auditoria.mockReset();
   bd.auditoria.mockResolvedValue(true);
   bd.logs = [];
@@ -149,7 +158,8 @@ describe('registrarPrestamo', () => {
       p_datos: { bancaId: B_USD, fecha: '2026-10-10', referencia: 'R1', categoriaId: null, tasaBs: null, comprobantes: [URL_COMPROBANTE] },
     });
     expect(r.prestamo.desembolso).toMatchObject({ movimientoId: MOV });
-    expect(r.advertencia).toBeUndefined();
+    // El préstamo del test no trae tipo de trabajador: el egreso queda sin categoría y se avisa.
+    expect(r.advertencia).toMatch(/sin categoría/);
   });
 
   it('con una cuenta en Bs: manda la tasa y la comisión elegida; el monto lo calcula la BD', async () => {
@@ -180,6 +190,72 @@ describe('registrarPrestamo', () => {
     expect(r.prestamo.id).toBe(PRE);
     expect(r.advertencia).toMatch(/Saldo insuficiente/);
     expect(r.advertencia).toMatch(/Registrar pago/);
+  });
+});
+
+describe('categoría del egreso del préstamo según el tipo de personal', () => {
+  const pagar = () => desembolsarPrestamo(PRE, desembolso(), USUARIO);
+  const categoriaEnviada = () => (bd.llamadasRpc[0].args.p_datos as Record<string, unknown>).categoriaId;
+
+  it('obrero (operativo): el egreso lleva la categoría de nómina del personal operativo', async () => {
+    bd.prestamo = filaPrestamo({ trabajador: { nombres: 'Ana', apellidos: 'Pérez', tipo: 'OPERATIVO' } });
+    await pagar();
+    expect(bd.usosPedidos).toEqual(['nomina_operativo']);
+    expect(categoriaEnviada()).toBe(CAT_NOMINA);
+  });
+
+  it('administrativo: usa la categoría de nómina del personal administrativo', async () => {
+    bd.prestamo = filaPrestamo({ trabajador: { nombres: 'Ana', apellidos: 'Pérez', tipo: 'ADMINISTRATIVO' } });
+    await pagar();
+    expect(bd.usosPedidos).toEqual(['nomina_administrativo']);
+    expect(categoriaEnviada()).toBe(CAT_NOMINA);
+  });
+
+  it('destajo / tiempo determinado: usa la categoría del personal obrero (operativo)', async () => {
+    bd.prestamo = filaPrestamo({ trabajador: { nombres: 'Ana', apellidos: 'Pérez', tipo: 'DESTAJO' } });
+    await pagar();
+    expect(bd.usosPedidos).toEqual(['nomina_operativo']);
+    expect(categoriaEnviada()).toBe(CAT_NOMINA);
+  });
+
+  it('sin categoría asignada para ese tipo: el egreso queda sin categoría y el pago se registra igual', async () => {
+    bd.prestamo = filaPrestamo({ trabajador: { nombres: 'Ana', apellidos: 'Pérez', tipo: 'OPERATIVO' } });
+    bd.categorias = { categorias: [] };
+    const r = await pagar();
+    expect('error' in r).toBe(false);
+    expect(categoriaEnviada()).toBeNull();
+    expect(r).toMatchObject({ advertencia: expect.stringContaining('sin categoría') });
+  });
+
+  it('con categoría asignada no hay advertencia', async () => {
+    bd.prestamo = filaPrestamo({ trabajador: { nombres: 'Ana', apellidos: 'Pérez', tipo: 'OPERATIVO' } });
+    const r = await pagar();
+    expect(r).not.toHaveProperty('advertencia');
+  });
+
+  it('préstamo sin tipo de trabajador: queda sin categoría y avisa', async () => {
+    bd.prestamo = filaPrestamo({ trabajador: { nombres: 'Ana', apellidos: 'Pérez', tipo: null } });
+    const r = await pagar();
+    expect(categoriaEnviada()).toBeNull();
+    expect(r).toMatchObject({ advertencia: 'El egreso quedó sin categoría; clasifícalo desde el Wallet.' });
+  });
+
+  it('si no se pueden leer las categorías: el pago no se bloquea, queda sin categoría y se deja registro en el log', async () => {
+    bd.prestamo = filaPrestamo({ trabajador: { nombres: 'Ana', apellidos: 'Pérez', tipo: 'OPERATIVO' } });
+    bd.categorias = { error: 'falló' };
+    const r = await pagar();
+    expect('error' in r).toBe(false);
+    expect(categoriaEnviada()).toBeNull();
+    expect(r).toMatchObject({ advertencia: expect.stringContaining('sin categoría') });
+    expect(JSON.stringify(bd.logs)).toContain('nomina_prestamo_categoria_no_disponible');
+  });
+
+  it('la categoría de solo ingresos no se usa para un egreso', async () => {
+    bd.prestamo = filaPrestamo({ trabajador: { nombres: 'Ana', apellidos: 'Pérez', tipo: 'OPERATIVO' } });
+    bd.categorias = { categorias: [{ id: CAT_NOMINA, nombre: 'INGRESOS', tipo: 'INGRESO', activo: true, padreId: null }] };
+    const r = await pagar();
+    expect(categoriaEnviada()).toBeNull();
+    expect(r).toMatchObject({ advertencia: expect.stringContaining('sin categoría') });
   });
 });
 

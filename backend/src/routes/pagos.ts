@@ -11,6 +11,7 @@ import { anularTransaccionSchema, editarPagoSchema, type EditarPagoInput } from 
 import { validateBody } from '../middlewares/validate.js';
 import { registrarPagoSchema, registrarPagoMultipleSchema } from '../schemas/pagos.js';
 import { logger, clienteIp } from '../utils/logger.js';
+import { programarEtiquetadoDeRequest } from '../services/entidades-etiquetado-auto.js';
 import { exigirCronSecret } from '../middlewares/exigir-cron-secret.js';
 import { cronLimiter } from '../middlewares/rate-limit.js';
 import { reintentarPasosPendientes } from '../services/pagos-pasos-service.js';
@@ -69,6 +70,8 @@ router.post(
       repetida,
     });
     res.status(repetida ? 200 : 201).json(cuerpoConRepetida(result, repetida));
+    // Etiquetado por persona tras responder y solo si NO es una repetición; nunca afecta lo ya respondido.
+    if (!repetida) programarEtiquetadoDeRequest(req, () => [result.movimientoId, result.comision?.movimientoId]);
   }
 );
 
@@ -102,6 +105,7 @@ router.post(
       repetida,
     });
     res.status(repetida ? 200 : 201).json(cuerpoConRepetida(result, repetida));
+    if (!repetida) programarEtiquetadoDeRequest(req, () => [...result.movimientoIds, ...result.comisiones.map(c => c.movimientoId)]);
   }
 );
 

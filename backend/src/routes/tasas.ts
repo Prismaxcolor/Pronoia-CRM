@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
 import { tasaOficialVigente } from '../utils/tasa-vigencia.js';
 import { logger } from '../utils/logger.js';
+import { requireAuth } from '../middlewares/require-auth.js';
 import { exigirCronSecret } from '../middlewares/exigir-cron-secret.js';
 import { cronLimiter, tasasPublicasLimiter } from '../middlewares/rate-limit.js';
 import { esTasaCreible, UMBRAL_VARIACION_TASA } from '../utils/tasa-cordura.js';
@@ -188,7 +189,7 @@ export async function refrescarTasasOficiales(ahora: Date = new Date()): Promise
 }
 
 function registrarRutaTasa(path: string, key: FuenteKey) {
-  router.get(path, tasasPublicasLimiter, async (_req, res) => {
+  router.get(path, requireAuth, tasasPublicasLimiter, async (_req, res) => {
     try {
       res.json(await obtenerTasa(key));
     } catch (err) {
@@ -200,6 +201,7 @@ function registrarRutaTasa(path: string, key: FuenteKey) {
   });
 }
 
+/** Las lecturas exigen sesión (HAL-01); solo /refrescar-oficiales queda sin sesión, protegida por CRON_SECRET. */
 /** GET /api/tasas/oficial — tasa USD→VES BCV (se actualiza a las 7:00 AM Caracas) */
 registrarRutaTasa('/oficial', 'bcv');
 /** GET /api/tasas/euro — tasa EUR→VES BCV (se actualiza a las 7:00 AM Caracas) */
@@ -222,7 +224,7 @@ router.all('/refrescar-oficiales', cronLimiter, exigirCronSecret, async (req, re
 });
 
 /** GET /api/tasas/historial?fuenteKey=bcv|euro|binance&limit=30 */
-router.get('/historial', tasasPublicasLimiter, async (req, res) => {
+router.get('/historial', requireAuth, tasasPublicasLimiter, async (req, res) => {
   const limite = Math.min(parseInt(req.query.limit as string) || 30, 200);
   const fuenteKey = (req.query.fuenteKey as string) || 'bcv';
   const cfg = FUENTES[fuenteKey as FuenteKey];

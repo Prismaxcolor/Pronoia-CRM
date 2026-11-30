@@ -13,8 +13,6 @@ import {
   formatCodigoAnticipoCliente,
   formatCodigoNotaCreditoCliente,
   formatCodigoNotaDebitoCliente,
-  formatCodigoCruce,
-  formatCodigoCruceCliente,
 } from '../utils/codigos.js';
 import type { CategoriaDeNota } from '../utils/categoria-nota.js';
 import { categoriasParaNotas, leerConCategoria } from './categoria-nota-service.js';
@@ -33,9 +31,9 @@ function formatCodigo(tipoEntidad: TipoEntidad, numero: number): string {
 export interface EntradaEstadoCuenta {
   /** Fecha ISO (YYYY-MM-DD). */
   fecha: string;
-  /** Instante (timestamptz ISO) en que se registró, para mostrar la hora; ausente si no se conoce (cruces). */
+  /** Instante (timestamptz ISO) en que se registró, para mostrar la hora; ausente si no se conoce (datos legacy). */
   instante?: string | null;
-  tipo: 'factura' | 'pago' | 'adelanto' | 'nota_credito' | 'nota_debito' | 'cruce';
+  tipo: 'factura' | 'pago' | 'adelanto' | 'nota_credito' | 'nota_debito';
   descripcion: string;
   /** Correlativo formateado (C-0001, PG-0007, AD-0003, NC-0004...). */
   referencia: string | null;
@@ -59,21 +57,21 @@ export interface EntradaEstadoCuenta {
   montoAnulado?: number;
   /** Solo notas: ya se aplicó COMPLETA en pagos/cobros (una nota aplicada solo en parte sigue en false). */
   pagada?: boolean;
-  /** Solo notas vigentes: monto (USD) ya aplicado a pagos/cobros (cruce parcial). */
+  /** Solo notas vigentes: monto (USD) ya aplicado a pagos/cobros (dato interno: decide si se puede anular). */
   notaAplicada?: number;
   /** Solo notas vigentes: lo que le queda por aplicar (monto - notaAplicada); 0 si ya está pagada. */
   notaDisponible?: number;
-  /** Solo cruces: total de facturas saldadas con adelantos/notas, sin mover dinero. */
-  montoCruzado?: number;
-  /** Solo adelantos: cuánto ya se aplicó a facturas (cruces). */
+  /** Solo adelantos: cuánto ya se aplicó a facturas (dato interno de saldos; la pantalla del estado de cuenta no lo muestra). */
   adelantoAplicado?: number;
-  /** Solo adelantos: lo que sigue disponible para cruzar (abono - aplicado). */
+  /** Solo adelantos: lo que sigue disponible (abono - aplicado). */
   adelantoDisponible?: number;
   /** Solo notas: id de la factura de compra a la que está asociada (ajuste ligado a
    *  una factura puntual). Null si es un ajuste general sin factura de por medio. */
   facturaAsociadaId?: string | null;
   /** Solo notas: código de esa factura (C-0007), ya resuelto. */
   facturaAsociadaCodigo?: string | null;
+  /** Solo pagos/cobros/adelantos con imagen: URLs de sus comprobantes (ya sin los de cuentas sin acceso). Ausente si no tiene. */
+  comprobantes?: string[];
   /** Solo notas: categoría del Wallet (nombre, color, imagen); ausente si la nota no tiene. */
   categoria?: CategoriaDeNota | null;
 }
@@ -93,7 +91,7 @@ export interface EstadoCuenta {
   saldoActual: number;
   /** Rango consultado; ausente si se pidió todo el historial. */
   periodo?: PeriodoEstadoCuenta;
-  /** true si los datos de cruces/adelantos aplicados no se pudieron cargar completos (el saldo no depende de ellos). */
+  /** true si los adelantos/notas aplicados no se pudieron cargar completos (el saldo no depende de ellos). */
   datosCruceIncompletos?: true;
 }
 
@@ -119,6 +117,8 @@ export interface PagoCrudo {
   subtipo?: 'pago' | 'adelanto' | 'cobro' | 'anticipo' | null;
   numero?: number | null;
   grupoId?: string | null;
+  /** URLs de los comprobantes de la fila (movimientos.comprobantes), ya filtrados por acceso a la cuenta. */
+  comprobantes?: string[];
 }
 export interface NotaCruda {
   id: string; tipo: 'credito' | 'debito'; monto: number; motivo: string; anulada: boolean; pagada: boolean; fecha: string; numero?: number | null;
@@ -134,26 +134,13 @@ export interface NotaCruda {
   categoria?: CategoriaDeNota | null;
 }
 
-/** Cruce sin movimiento de dinero (tabla `cruces`): compensa facturas con adelantos y/o notas. */
-export interface CruceCrudo {
-  grupoId: string;
-  numero: number | null;
-  fecha: string;
-  /** Instante de registro (cruces.created_at). */
-  instante?: string | null;
-  descripcion: string | null;
-  /** Suma de las facturas saldadas por este cruce (USD). */
-  montoCruzado: number;
-}
-
-/** Datos del cruce de adelantos con facturas, ya cargados por obtenerEstadoCuenta. */
+/** Adelantos y notas ya aplicados a pagos/cobros, cargados por obtenerEstadoCuenta (no cambian el saldo). */
 export interface DatosCruce {
-  cruces: CruceCrudo[];
   /** Monto ya aplicado de cada adelanto, por su pagoId (grupo_id, o id si es legacy). */
   adelantoAplicadoPorId: Map<string, number>;
-  /** Monto ya aplicado de cada nota (cruce parcial), por id de la nota. */
+  /** Monto ya aplicado de cada nota (aplicación parcial), por id de la nota. */
   notaAplicadaPorId?: Map<string, number>;
-  /** true si alguna consulta de cruces/aplicaciones falló: los datos de cruce son parciales. */
+  /** true si alguna consulta de aplicaciones falló: esos datos son parciales. */
   incompleto?: boolean;
 }
 
@@ -182,6 +169,12 @@ function formatCodigoNota(tipoEntidad: TipoEntidad, tipo: 'credito' | 'debito', 
 
 const redondear2 = (n: number): number => Math.round(n * 100) / 100;
 
+/** Comprobantes de una fila de movimientos: solo URLs de texto, y vacío si la cuenta de la fila no es accesible para quien consulta. */
+export function comprobantesVisibles(permitidas: BancasPermitidas, bancaId: string | null | undefined, comprobantes: unknown): string[] {
+  if (!cuentaVisible(permitidas, bancaId) || !Array.isArray(comprobantes)) return [];
+  return comprobantes.filter((c): c is string => typeof c === 'string' && c !== '');
+}
+
 /** Cuánto de la nota ya se aplicó a pagos/cobros: toda si está `pagada`; si no, lo que dicen las aplicaciones vigentes (nunca más que su monto). */
 export function aplicadoDeNota(nota: Pick<NotaCruda, 'id' | 'monto' | 'pagada' | 'aplicado'>, porId?: Map<string, number>): number {
   const monto = Number(nota.monto);
@@ -206,6 +199,7 @@ export function agruparPagos(rows: PagoCrudo[]): PagoCrudo[] {
     const existente = grupos.get(clave);
     if (existente) {
       existente.monto = Number(existente.monto) + Number(r.monto);
+      existente.comprobantes = [...new Set([...(existente.comprobantes ?? []), ...(r.comprobantes ?? [])])];
       // El documento nace con su primera fila: se queda con el instante más temprano del grupo.
       if (r.instante && (!existente.instante || Date.parse(r.instante) < Date.parse(existente.instante))) existente.instante = r.instante;
     } else {
@@ -246,7 +240,7 @@ export function construirEstadoCuenta(
   facturas: FacturaCruda[],
   pagos: PagoCrudo[],
   notas: NotaCruda[] = [],
-  datosCruce: DatosCruce = { cruces: [], adelantoAplicadoPorId: new Map() }
+  datosCruce: DatosCruce = { adelantoAplicadoPorId: new Map() }
 ): EstadoCuenta {
   const entradas: EntradaEstadoCuenta[] = [];
 
@@ -277,23 +271,8 @@ export function construirEstadoCuenta(
       cargo: 0,
       abono: Number(p.monto),
       pagoId,
+      ...(p.comprobantes && p.comprobantes.length > 0 ? { comprobantes: [...p.comprobantes] } : {}),
       ...(esAnticipo ? { adelantoAplicado: aplicado, adelantoDisponible: Math.max(0, Math.round((Number(p.monto) - aplicado) * 100) / 100) } : {}),
-    });
-  }
-  // Cruce sin movimiento de dinero: no cambia el saldo (cargo/abono = 0) — el
-  // adelanto o la nota ya estaban restando y la factura ya estaba sumando;
-  // solo se asignan entre sí. Se lista para dejar el historial completo.
-  for (const c of datosCruce.cruces) {
-    entradas.push({
-      fecha: soloFecha(c.fecha),
-      instante: c.instante ?? null,
-      tipo: 'cruce',
-      descripcion: sinTextoCombinado(c.descripcion) ?? 'Cruce de facturas con adelantos y notas',
-      referencia: c.numero != null ? (entidad.tipo === 'proveedor' ? formatCodigoCruce(c.numero) : formatCodigoCruceCliente(c.numero)) : null,
-      cargo: 0,
-      abono: 0,
-      pagoId: c.grupoId,
-      montoCruzado: c.montoCruzado,
     });
   }
   // Nota de crédito: descuento a favor de la empresa (proveedor) o del
@@ -391,7 +370,7 @@ export async function obtenerEstadoCuenta(
 
   let qPagos = supabaseAdmin
     .from('movimientos')
-    .select('id, monto, monto_usd, descripcion, referencia, fecha, subtipo, numero, grupo_id, creado_en, banca_origen_id')
+    .select('id, monto, monto_usd, descripcion, referencia, fecha, subtipo, numero, grupo_id, creado_en, banca_origen_id, comprobantes')
     .eq(columnaEntidad, id)
     .eq('tipo', tipoMovAbono)
     .eq('anulado', false);
@@ -402,6 +381,7 @@ export async function obtenerEstadoCuenta(
     id: string; monto: number; monto_usd: number | null; descripcion: string | null;
     referencia: string | null; fecha: string; subtipo: 'pago' | 'adelanto' | 'cobro' | 'anticipo' | null;
     numero: number | null; grupo_id: string | null; creado_en?: string | null; banca_origen_id?: string | null;
+    comprobantes?: string[] | null;
   }> | null) ?? [])
     // El estado de cuenta se lleva en USD (facturas_compra/venta.total está en USD).
     // monto_usd es el equivalente correcto cuando el pago salió de una banca en
@@ -417,12 +397,13 @@ export async function obtenerEstadoCuenta(
       subtipo: p.subtipo,
       numero: p.numero,
       grupoId: p.grupo_id,
+      comprobantes: comprobantesVisibles(permitidas, p.banca_origen_id, p.comprobantes),
     }));
   // Un pago repartido entre varias bancas (y/o con porción de adelanto)
   // llega como varias filas de movimientos — se agrupan en una sola línea
   // por documento antes de armar el estado de cuenta (ver agruparPagos).
   const pagos = agruparPagos(pagosCrudos);
-  const datosCruce = await cargarDatosCruce(esProveedor, id, pagos, desde, hasta);
+  const datosCruce = await cargarDatosCruce(pagos, id, esProveedor);
 
   // Notas de crédito/débito: notas_ajuste_proveedor / notas_ajuste_cliente
   // son tablas separadas (numeración propia cada una, Bloque 45), pero se
@@ -486,54 +467,21 @@ export async function obtenerEstadoCuenta(
 }
 
 /**
- * Cruces sin movimiento de dinero de la entidad (tabla `cruces`) con el total de
- * facturas que saldó cada uno, y cuánto de cada adelanto ya se aplicó a facturas
- * (pago_aplicaciones tipo 'adelanto'). Si falla alguna consulta se degrada a
- * "sin datos de cruce": el saldo del estado de cuenta no depende de esto.
+ * Cuánto de cada adelanto/anticipo ya se aplicó a facturas (pago_aplicaciones tipo 'adelanto'). Es un dato interno
+ * (lista de saldos, anulación de notas): el estado de cuenta ya no lista cruces. Si falla la consulta se degrada a
+ * "sin datos": el saldo del estado de cuenta no depende de esto.
  */
-async function cargarDatosCruce(
-  esProveedor: boolean,
-  entidadId: string,
-  pagos: PagoCrudo[],
-  desde?: string,
-  hasta?: string
-): Promise<DatosCruce> {
-  const incompleto = (motivo: string, detalle: string): DatosCruce => {
-    logger.warn({ evento: 'estado_cuenta.cruce_incompleto', motivo, detalle, entidadId, esProveedor });
-    return { cruces: [], adelantoAplicadoPorId: new Map(), incompleto: true };
-  };
-  const columnaEntidad = esProveedor ? 'proveedor_id' : 'cliente_id';
-
-  let qCruces = supabaseAdmin.from('cruces').select('grupo_id, numero, fecha, descripcion, created_at').eq(columnaEntidad, entidadId).eq('anulado', false);
-  if (desde) qCruces = qCruces.gte('fecha', desde);
-  if (hasta) qCruces = qCruces.lte('fecha', hasta);
-  const { data: crucesData, error: errCruces } = await qCruces;
-  if (errCruces) return incompleto('cruces', errCruces.message);
-  const crucesRows = (crucesData as Array<{ grupo_id: string; numero: number | null; fecha: string; descripcion: string | null; created_at?: string | null }> | null) ?? [];
-
+async function cargarDatosCruce(pagos: PagoCrudo[], entidadId: string, esProveedor: boolean): Promise<DatosCruce> {
   const adelantoIds = [...new Set(pagos.filter(p => p.subtipo === 'adelanto' || p.subtipo === 'anticipo').map(p => p.grupoId ?? p.id))];
-  const crucesIds = crucesRows.map(c => c.grupo_id);
-
   try {
-    const adelantoAplicadoPorId = await sumarAplicaciones(['adelanto'], 'item_id', adelantoIds);
-    const cruzadoPorGrupo = await sumarAplicaciones(['factura'], 'grupo_id', crucesIds);
-    return {
-      cruces: crucesRows.map(c => ({
-        grupoId: c.grupo_id,
-        numero: c.numero,
-        fecha: c.fecha,
-        instante: c.created_at ?? null,
-        descripcion: c.descripcion,
-        montoCruzado: Math.round((cruzadoPorGrupo.get(c.grupo_id) ?? 0) * 100) / 100,
-      })),
-      adelantoAplicadoPorId,
-    };
+    return { adelantoAplicadoPorId: await sumarAplicaciones(['adelanto'], 'item_id', adelantoIds) };
   } catch (e) {
-    return incompleto('pago_aplicaciones', e instanceof Error ? e.message : String(e));
+    logger.warn({ evento: 'estado_cuenta.aplicaciones_incompleto', detalle: e instanceof Error ? e.message : String(e), entidadId, esProveedor });
+    return { adelantoAplicadoPorId: new Map(), incompleto: true };
   }
 }
 
-/** Monto ya aplicado (cruce parcial) de cada nota con saldo vivo. null si no se pudo leer: el estado de cuenta se marca incompleto. */
+/** Monto ya aplicado (aplicación parcial) de cada nota con saldo vivo. null si no se pudo leer: el estado de cuenta se marca incompleto. */
 async function cargarAplicadoDeNotas(notaIds: string[]): Promise<Map<string, number> | null> {
   if (notaIds.length === 0) return new Map();
   try {

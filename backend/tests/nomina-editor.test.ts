@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  construirPayload, desplazarSemana, leerNumero, renglonDeCandidato, renglonDeLinea, renglonesConTotales, totalesDeRenglones,
+  construirPayload, desplazarSemana, otrosTipos, totalesDeOtrosTipos, tiposNoLeidos, avisoTiposNoLeidos, leerNumero, renglonDeCandidato, renglonDeLinea, renglonesConTotales, totalesDeRenglones,
   validarRenglones, type RenglonEditor,
 } from '../../frontend/src/features/nomina/nomina-editor';
 import type { CandidatoNomina, LineaNomina } from '../../shared/types/nomina';
@@ -164,5 +164,37 @@ describe('desplazarSemana', () => {
     expect(desplazarSemana('2026-10-05', 1)).toBe('2026-10-12');
     expect(desplazarSemana('2026-10-05', -1)).toBe('2026-09-28');
     expect(desplazarSemana('2026-12-28', 1)).toBe('2027-01-04');
+  });
+});
+
+describe('otros tipos de personal (total general de la semana)', () => {
+  const totales = (usd: number, cantidad = 1) => ({
+    cantidad, cantidadDivisas: cantidad, cantidadBs: 0, totalDivisasUsd: usd, totalBs: 0, equivalenteUsdDeBs: 0,
+    totalCombinadoUsd: usd, totalCombinadoBs: 0,
+  });
+
+  it('otrosTipos devuelve los dos tipos restantes, incluido el personal a destajo', () => {
+    expect(otrosTipos('OPERATIVO')).toEqual(['ADMINISTRATIVO', 'DESTAJO']);
+    expect(otrosTipos('DESTAJO')).toEqual(['ADMINISTRATIVO', 'OPERATIVO']);
+    expect(otrosTipos('ADMINISTRATIVO')).toEqual(['OPERATIVO', 'DESTAJO']);
+  });
+
+  it('suma las nóminas que existen y devuelve null si ninguna existe', () => {
+    expect(totalesDeOtrosTipos([null, null])).toBeNull();
+    expect(totalesDeOtrosTipos([totales(100), null, totales(40.5, 2)])).toMatchObject({ totalDivisasUsd: 140.5, cantidad: 3 });
+  });
+
+  it('tiposNoLeidos devuelve los tipos cuya lectura falló, en el mismo orden', () => {
+    const ok = { nomina: null };
+    const mal = { error: 'falló' };
+    expect(tiposNoLeidos(['ADMINISTRATIVO', 'DESTAJO'], [ok, ok])).toEqual([]);
+    expect(tiposNoLeidos(['ADMINISTRATIVO', 'DESTAJO'], [mal, ok])).toEqual(['ADMINISTRATIVO']);
+    expect(tiposNoLeidos(['ADMINISTRATIVO', 'DESTAJO'], [mal, mal])).toEqual(['ADMINISTRATIVO', 'DESTAJO']);
+  });
+
+  it('avisoTiposNoLeidos: null si todo se leyó; si no, nombra cada tipo y advierte que el total puede estar incompleto', () => {
+    expect(avisoTiposNoLeidos([])).toBeNull();
+    expect(avisoTiposNoLeidos(['DESTAJO'])).toBe('No se pudo leer la nómina de Personal a destajo / tiempo determinado; el total puede estar incompleto.');
+    expect(avisoTiposNoLeidos(['ADMINISTRATIVO', 'DESTAJO'])).toMatch(/nómina de .* y .*; el total puede estar incompleto/);
   });
 });

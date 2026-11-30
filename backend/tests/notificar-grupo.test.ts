@@ -198,6 +198,41 @@ describe('notificarGrupoMiddleware', () => {
     expect(texto).toContain('Ana Pérez');
   });
 
+  it('archivar una inversión avisa una vez, sin datos de la inversión ni del actor', async () => {
+    const originalUrl = '/api/panorama/inversiones/inversion-reservada-1';
+    const body = {
+      nombre: 'Activo reservado',
+      valorUsd: 987654,
+      nota: 'Nota financiera reservada',
+      comprobantes: ['https://storage.test/inversion.pdf'],
+    };
+    const req = { method: 'DELETE', originalUrl, user: ana, body };
+    ejecutar(req, 200, { ok: true });
+    ejecutar(req, 404, { error: 'Inversión no encontrada.' });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    expect(fetchMock.mock.calls[0][0]).toBe(WEBHOOK);
+    expect(cuerpoEnviado()).toEqual({
+      texto: expect.stringMatching(/^💼 <b>Se archivó una inversión<\/b>\n🕒 \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/u),
+      parseMode: 'HTML',
+      evento: 'panorama.inversion_archivada',
+    });
+    expect(consultas).not.toContain('inversiones');
+    expect(consultas).not.toContain('users');
+  });
+
+  it('Panorama mantiene en silencio altas, cambios de valoración y archivos sin éxito', async () => {
+    const base = '/api/panorama/inversiones';
+    const detalle = `${base}/inversion-reservada-1`;
+    ejecutar({ method: 'POST', originalUrl: base, user: ana }, 201, { inversion: {} });
+    ejecutar({ method: 'PATCH', originalUrl: detalle, user: ana }, 200, { inversion: {} });
+    for (const status of [401, 403, 404, 500, 503]) {
+      ejecutar({ method: 'DELETE', originalUrl: detalle, user: ana }, status, { error: 'Sin transición' });
+    }
+    await new Promise(r => setTimeout(r, 20));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('edición con llave: muestra qué cambió (auditoría) y quién entregó la llave, nunca la llave', async () => {
     tablas.auditoria_ediciones = {
       data: [{

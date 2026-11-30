@@ -3,7 +3,7 @@
  *  Se prueba en backend/tests/estado-cuenta-xlsx.test.ts. */
 
 import type { Row } from 'write-excel-file/universal';
-import { totalesEstadoCuenta } from '@shared/types/estado-cuenta-totales.js';
+import { lecturaSaldo, totalesEstadoCuenta } from '@shared/types/estado-cuenta-totales.js';
 import type { EntradaConSaldo } from '../../lib/terceros-kpis';
 import type { TipoEntidad } from '../../services/estado-cuenta-service';
 import { formatearFecha } from '../../lib/formato';
@@ -11,7 +11,7 @@ import {
   celdaCabecera, celdaFecha, celdaImporte, celdaTexto, celdaTitulo, descargarXlsx, nombreArchivoXlsx, textoGenerado, type HojaXlsx,
 } from '../../lib/xlsx';
 import { hoyNegocio } from '../../lib/fecha-negocio';
-import { LABEL_POR_TIPO, fmt, notaAplicadaEnParte, textoNotaAplicadaEnParte } from './estado-cuenta-comun';
+import { LABEL_POR_TIPO, etiquetasEntroSalio, fmt } from './estado-cuenta-comun';
 
 export interface DatosEstadoCuentaXlsx {
   tipo: TipoEntidad;
@@ -28,8 +28,13 @@ export interface DatosEstadoCuentaXlsx {
   tipoEntrada?: string;
 }
 
-const COLUMNAS = ['Fecha', 'Tipo', 'Concepto', 'Referencia', 'Ref. externa', 'Factura asociada', 'Categoría', 'Cargo (USD)', 'Abono (USD)', 'Saldo (USD)', 'Estado'];
+/** Cabeceras; "Entró/Salió" según la cuenta (proveedor: factura = Entró, pago = Salió; cliente: al revés). */
+function columnas(tipo: TipoEntidad): string[] {
+  const r = etiquetasEntroSalio(tipo);
+  return ['Fecha', 'Tipo', 'Concepto', 'Referencia', 'Ref. externa', 'Factura asociada', 'Categoría', `${r.tituloCargo} (USD)`, `${r.tituloAbono} (USD)`, 'Saldo (USD)', 'Estado'];
+}
 const ANCHOS = [12, 14, 44, 16, 20, 18, 26, 14, 14, 14, 26];
+const NUM_COLUMNAS = 11;
 const COLUMNAS_IMPORTE = new Set([7, 8, 9]);
 
 /** "Periodo: del … al …" / "Desde …" / "Hasta …" / "Todo el historial". */
@@ -41,12 +46,9 @@ export function textoPeriodoEstadoCuenta(desde?: string, hasta?: string): string
 }
 
 /** Estado de la fila: anulada (con su monto original), pagada o vacío. */
-export function estadoEntrada(e: Pick<EntradaConSaldo, 'anulada' | 'pagada' | 'montoAnulado' | 'tipo' | 'montoCruzado' | 'adelantoAplicado' | 'adelantoDisponible' | 'notaAplicada' | 'notaDisponible'>): string {
+export function estadoEntrada(e: Pick<EntradaConSaldo, 'anulada' | 'pagada' | 'montoAnulado'>): string {
   if (e.anulada) return e.montoAnulado ? `Anulada (monto original ${fmt(e.montoAnulado)})` : 'Anulada';
   if (e.pagada) return 'Pagada';
-  if (notaAplicadaEnParte(e)) return textoNotaAplicadaEnParte(e);
-  if (e.tipo === 'cruce') return `Saldó ${fmt(e.montoCruzado ?? 0)} en facturas sin mover dinero`;
-  if (e.tipo === 'adelanto' && e.adelantoAplicado) return `Aplicado ${fmt(e.adelantoAplicado)} · disponible ${fmt(e.adelantoDisponible ?? 0)}`;
   return '';
 }
 
@@ -71,7 +73,13 @@ function encabezado(d: DatosEstadoCuentaXlsx): Row[] {
 
 /** Fila de totales con la etiqueta en "Concepto" y los importes bajo su columna. */
 function filaTotal(etiqueta: string, importes: ReadonlyMap<number, number>): Row {
-  return COLUMNAS.map((_, i) => (i === 2 ? celdaTexto(etiqueta, true) : COLUMNAS_IMPORTE.has(i) ? celdaImporte(importes.get(i), true) : null));
+  return Array.from({ length: NUM_COLUMNAS }, (_, i) => (i === 2 ? celdaTexto(etiqueta, true) : COLUMNAS_IMPORTE.has(i) ? celdaImporte(importes.get(i), true) : null));
+}
+
+/** "Nos debe 120,00" / "Le debemos 80,00" / "Cuenta al día", según el saldo actual de hoy. */
+export function textoLecturaSaldo(tipo: TipoEntidad, saldo: number): string {
+  const l = lecturaSaldo(tipo, saldo);
+  return l.situacion === 'al_dia' ? l.texto : `${l.texto} ${fmt(l.monto)}`;
 }
 
 export function hojaEstadoCuenta(d: DatosEstadoCuentaXlsx): HojaXlsx {
@@ -82,12 +90,13 @@ export function hojaEstadoCuenta(d: DatosEstadoCuentaXlsx): HojaXlsx {
     nombre: 'Estado de cuenta',
     filas: [
       ...cabecera,
-      COLUMNAS.map((c, i) => celdaCabecera(c, COLUMNAS_IMPORTE.has(i))),
+      columnas(d.tipo).map((c, i) => celdaCabecera(c, COLUMNAS_IMPORTE.has(i))),
       ...d.filas.map(filaEntrada),
       [],
-      filaTotal(filtrado ? `Total cargos y abonos de las ${d.filas.length} filas filtradas` : `Total cargos y abonos (${d.filas.length} filas)`, new Map([[7, t.totalCargos], [8, t.totalAbonos]])),
+      filaTotal(filtrado ? `Total facturas y pagos de las ${d.filas.length} filas filtradas` : `Total facturas y pagos (${d.filas.length} filas)`, new Map([[7, t.totalCargos], [8, t.totalAbonos]])),
       filaTotal('Saldo final de la cuenta en el periodo', new Map([[9, d.saldoFinal]])),
       filaTotal('Saldo actual de hoy (toda la cuenta)', new Map([[9, d.saldoActual]])),
+      [null, null, celdaTexto(textoLecturaSaldo(d.tipo, d.saldoActual), true)],
     ],
     anchos: ANCHOS,
     filasFijas: cabecera.length + 1,

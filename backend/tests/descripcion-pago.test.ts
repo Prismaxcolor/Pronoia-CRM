@@ -28,9 +28,9 @@ describe('sinTextoCombinado', () => {
 
 describe('estado de cuenta: ya no muestra "pago combinado"', () => {
   const entidad = { id: 'p1', tipo: 'proveedor' as const, nombre: 'Alfa' };
-  const cruce = { cruces: [{ grupoId: 'g9', numero: 3, fecha: '2026-10-03', descripcion: 'Pago combinado: C-0005', montoCruzado: 40 }], adelantoAplicadoPorId: new Map<string, number>() };
+  const sinAplicaciones = { adelantoAplicadoPorId: new Map<string, number>() };
 
-  it('limpia la descripción de pagos, adelantos y cruces guardados con la etiqueta vieja', () => {
+  it('limpia la descripción de pagos y adelantos guardados con la etiqueta vieja', () => {
     const e = construirEstadoCuenta(
       entidad,
       [{ id: 'f1', total: 100, descripcion: 'Factura', fecha: '2026-10-01', codigo: 'C-0001' }],
@@ -39,11 +39,10 @@ describe('estado de cuenta: ya no muestra "pago combinado"', () => {
         { id: 'm2', monto: 10, descripcion: 'Pago combinado: C-0001', referencia: null, fecha: '2026-10-02', subtipo: 'adelanto', numero: 1, grupoId: 'g1' },
       ],
       [],
-      cruce
+      sinAplicaciones
     );
     const textos = e.entradas.map(x => x.descripcion);
     expect(textos).toContain('Pago: C-0001');
-    expect(textos).toContain('Pago: C-0005'); // el cruce guardado como "Pago combinado: C-0005"
     expect(textos.some(t => /combinado/i.test(t))).toBe(false);
   });
 

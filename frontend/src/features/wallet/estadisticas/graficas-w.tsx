@@ -111,33 +111,58 @@ interface PropsDona {
   etiquetaAria: string;
   /** Máximo de porciones antes de agrupar el resto en "Otros" (hasta 8). */
   max?: number;
+  /** Porción seleccionada (EST-14): sale hacia afuera y su fila de la leyenda queda marcada. */
+  claveSeleccion?: string | null;
+  /** Si existe, tocar una porción o su fila de la leyenda la selecciona. */
+  onSeleccionar?: (clave: string) => void;
 }
+
+/** Cuánto sale (en unidades del viewBox) la porción seleccionada. */
+const SALIDA_SELECCION = 3;
 
 /** Dona con leyenda de texto (nombre, monto y %): el color solo identifica, nunca informa solo. Los colores que se
  *  parecen entre sí se separan y "Otros" usa un neutro propio. */
-function DonaW({ items, centro, fmt, etiquetaAria, max = MAX_PORCIONES_DONA_W }: PropsDona) {
+function DonaW({ items, centro, fmt, etiquetaAria, max = MAX_PORCIONES_DONA_W, claveSeleccion = null, onSeleccionar }: PropsDona) {
   const porciones = useMemo(() => porcionesDonaW(items, max), [items, max]);
   const angulos = useMemo(() => angulosDona(porciones), [porciones]);
   return (
     <figure className="m-0 flex flex-col items-center gap-4 sm:flex-row" aria-label={etiquetaAria}>
       <div className="relative h-44 w-44 shrink-0">
         <svg viewBox="0 0 120 120" className="block h-full w-full" aria-hidden="true">
-          {porciones.map((p, i) => (
-            <path key={`${i}-${p.etiqueta}`} d={rutaArco(60, 60, 56, 38, angulos[i][0], angulos[i][1])} fillRule="evenodd" style={{ fill: p.color }} className="stroke-w-tarjeta" strokeWidth={porciones.length > 1 ? 1.5 : 0} />
-          ))}
+          {porciones.map((p, i) => {
+            const elegida = p.clave === claveSeleccion;
+            const medio = (angulos[i][0] + angulos[i][1]) / 2;
+            const mover = elegida && porciones.length > 1 ? `translate(${Math.cos(medio) * SALIDA_SELECCION} ${Math.sin(medio) * SALIDA_SELECCION})` : undefined;
+            return (
+              <path key={`${i}-${p.etiqueta}`} d={rutaArco(60, 60, 56, 38, angulos[i][0], angulos[i][1])} fillRule="evenodd" style={{ fill: p.color, cursor: onSeleccionar ? 'pointer' : undefined }}
+                className="stroke-w-tarjeta" strokeWidth={porciones.length > 1 ? 1.5 : 0} transform={mover} onClick={onSeleccionar ? () => onSeleccionar(p.clave) : undefined} />
+            );
+          })}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">{centro}</div>
       </div>
       <ul className="w-full min-w-0 flex-1 space-y-1.5 text-sm" aria-label="Detalle">
-        {porciones.map((p, i) => (
-          <li key={`${i}-${p.etiqueta}`} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2">
-              <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: p.color }} />
-              <span className="truncate">{p.etiqueta}</span>
-            </span>
-            <span className="shrink-0 tabular-nums">{fmt(p.valor, p.oculto)} <span className="text-w-texto2">· {formatearPct(p.pct, 1)}</span></span>
-          </li>
-        ))}
+        {porciones.map((p, i) => {
+          const contenido = (
+            <>
+              <span className="flex min-w-0 items-center gap-2">
+                <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: p.color }} />
+                <span className="truncate">{p.etiqueta}</span>
+              </span>
+              <span className="shrink-0 tabular-nums">{fmt(p.valor, p.oculto)} <span className="text-w-texto2">· {formatearPct(p.pct, 1)}</span></span>
+            </>
+          );
+          return (
+            <li key={`${i}-${p.etiqueta}`}>
+              {onSeleccionar ? (
+                <button type="button" onClick={() => onSeleccionar(p.clave)} aria-pressed={p.clave === claveSeleccion}
+                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-1.5 py-1 text-left hover:bg-w-grupo focus:outline-none focus-visible:ring-2 focus-visible:ring-w-acento ${p.clave === claveSeleccion ? 'bg-w-grupo font-medium' : ''}`}>
+                  {contenido}
+                </button>
+              ) : <div className="flex items-center justify-between gap-3">{contenido}</div>}
+            </li>
+          );
+        })}
       </ul>
     </figure>
   );

@@ -4,6 +4,8 @@ import { redondearKg } from './peso-kg.js';
 /** Tolerancia (kg) entre la suma del desglose de taras y la tara total del material. */
 export const TOLERANCIA_TARAS_KG = 0.005;
 const MAX_TARAS_POR_MATERIAL = 20;
+/** Tope razonable de kg de una sola tara (evita valores absurdos o desbordes). */
+export const MAX_KG_POR_TARA = 100000;
 
 /** Una tara individual del desglose de un material (saca ×2, cesta, un kg manual...).
  *  Espejo de TaraDetalle en shared/types/ticket-pesaje.ts. */
@@ -12,7 +14,7 @@ export const taraDetalleSchema = z.object({
   taraId: z.string().uuid('Tara inválida.').optional().nullable(),
   nombre: z.string().trim().min(1, 'La tara necesita un nombre.').max(120),
   cantidad: z.number().positive('La cantidad de tara debe ser mayor a 0.').optional().nullable(),
-  kg: z.number().nonnegative('Los kg de una tara no pueden ser negativos.'),
+  kg: z.number().finite('Los kg de una tara deben ser un número válido.').nonnegative('Los kg de una tara no pueden ser negativos.').max(MAX_KG_POR_TARA, 'Los kg de una tara son demasiado altos.'),
 });
 
 /** Desglose opcional: omitido, null o vacío = sin desglose (solo la tara total). */

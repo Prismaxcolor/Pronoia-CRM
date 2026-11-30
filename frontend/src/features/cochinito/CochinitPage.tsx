@@ -187,7 +187,6 @@ function CochinitPage() {
 
   const onMovimientoCreado = async () => {
     setModalAbierto(false);
-    toast.exito('Movimiento registrado.');
     await recargarTras();
   };
 

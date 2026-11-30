@@ -9,17 +9,25 @@ import { tituloMovimiento, type TonoMonto } from './registros-logica';
 
 export const TEXTO_PENDIENTE = 'Pendiente';
 
-/** Monto de la fila con su signo y su moneda; "Pendiente" (mesa en proceso) o "—" (no se conoce). */
+/** Monto de la fila: solo lo negativo lleva signo (como la app: los ingresos y la pata entrante van SIN "+"; el color los
+ *  distingue); "Pendiente" (mesa en proceso) o "—" (no se conoce). */
 export function textoMontoFila(f: Pick<FilaVirtual, 'monto' | 'moneda' | 'estadoCobro'>): string {
   if (f.estadoCobro === 'pendiente') return TEXTO_PENDIENTE;
   if (f.monto == null) return '—';
-  return `${f.monto > 0 ? '+' : ''}${formatearMonto(f.monto, f.moneda)}`;
+  return formatearMonto(f.monto, f.moneda);
 }
 
 /** "Falta cobrar Bs 2.900,00" en las patas destino de una mesa en proceso o parcial; null en cualquier otra. */
 export function textoFaltaCobrar(f: Pick<FilaVirtual, 'faltaCobrar' | 'moneda' | 'estadoCobro'>): string | null {
   if (f.estadoCobro === 'normal' || f.faltaCobrar == null) return null;
   return `Falta cobrar ${formatearMonto(f.faltaCobrar, f.moneda)}`;
+}
+
+/** Texto solo para lector de pantalla: como los ingresos van sin "+", dice si el monto es "ingreso" o "gasto". Las transferencias
+ *  (ya llevan "enviada"/"recibida"), lo pendiente, lo desconocido y lo que vale cero no llevan sentido. */
+export function sentidoDeMonto(f: Pick<FilaVirtual, 'monto' | 'pata' | 'estadoCobro'>): 'ingreso' | 'gasto' | null {
+  if (f.pata !== 'unica' || f.estadoCobro === 'pendiente' || f.monto == null || f.monto === 0) return null;
+  return f.monto > 0 ? 'ingreso' : 'gasto';
 }
 
 export function tonoDeFila(f: Pick<FilaVirtual, 'monto' | 'estadoCobro' | 'movimiento'>): TonoMonto {
@@ -46,9 +54,12 @@ export function terceroDeFila(m: Pick<Movimiento, 'proveedorId' | 'clienteId'>, 
   return { rol, texto: nombre ? `${rol}: ${nombre}` : rol, tono: rol === 'Proveedor' ? 'info' : 'marca' };
 }
 
-/** Título de la fila: las patas de una transferencia dicen si sale o entra; el resto como siempre. */
+/** Título de la fila: como la app, las dos patas de una transferencia dicen "Transferir, retirar"; el resto, la categoría. */
 export function tituloDeFila(f: Pick<FilaVirtual, 'pata' | 'movimiento'>, nombreCategoria: string | null): string {
-  if (f.pata === 'origen') return 'Transferencia enviada';
-  if (f.pata === 'destino') return 'Transferencia recibida';
   return tituloMovimiento(f.movimiento, nombreCategoria);
+}
+
+/** Texto solo para lector de pantalla: el título es igual en las dos patas, esto dice cuál es ("enviada" / "recibida"). */
+export function sentidoDePata(pata: FilaVirtual['pata']): string | null {
+  return pata === 'origen' ? 'enviada' : pata === 'destino' ? 'recibida' : null;
 }

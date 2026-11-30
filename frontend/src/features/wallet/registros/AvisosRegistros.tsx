@@ -1,5 +1,5 @@
-import { Plus } from 'lucide-react';
-import { AlertaItem } from '../../../components/ui';
+import { ListChecks, Plus } from 'lucide-react';
+import { AlertaItem, BotonAccion } from '../../../components/ui';
 import { formatearFechaHora } from '../../../lib/fecha-negocio';
 import { LIMITES_CACHE } from '../../../lib/offline/lectura-logica';
 
@@ -42,12 +42,29 @@ export function AvisoRecargaFallida({ onReintentar }: { onReintentar: () => void
   );
 }
 
-/** "Nuevo movimiento" en la fila de controles (no flotante: un botón fijo tapaba montos y chocaba con la mascota Nous). */
+/** "Nuevo movimiento" en la fila de controles. Escribe datos: sin conexión se deshabilita con el motivo, igual que el de Inicio (HAL-06).
+ *  REG-59: además existe el botón flotante "+" (`NuevoRegistroFlotante`, que usa `C/formulario/BotonFlotanteNuevo.tsx`); se
+ *  ubica por encima de la mascota Nous para no taparla ni tapar montos (el espacio final de la lista lo reserva). */
 export function BotonNuevoMovimiento({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={`ml-auto inline-flex items-center gap-1.5 ${CLASE_BOTON_PRIMARIO}`}>
-      <Plus size={16} aria-hidden="true" />
-      Nuevo movimiento
-    </button>
+    <div className="ml-auto">
+      <BotonAccion soloEnLinea icono={<Plus size={16} />} onClick={onClick}>Nuevo movimiento</BotonAccion>
+    </div>
+  );
+}
+
+/** Sin resultados (texto de la app) con icono de lista; si no hay ningún registro en absoluto, el aviso propio. */
+export function EstadoVacioRegistros({ hayRegistros, accion }: { hayRegistros: boolean; accion?: React.ReactNode }) {
+  return (
+    <div role="status" className="rounded-2xl bg-w-tarjeta p-8 text-center">
+      <span aria-hidden="true" className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-w-grupo text-w-texto2"><ListChecks size={30} /></span>
+      <p className="text-lg font-medium">{hayRegistros ? 'Lista de registros' : 'Aún no hay registros'}</p>
+      {hayRegistros && (
+        <p className="mx-auto mt-1 max-w-sm text-sm text-w-texto2">
+          No hay registros que coincidan con tus criterios de filtro. Prueba a cambiar los criterios o elimina los filtros.
+        </p>
+      )}
+      {accion}
+    </div>
   );
 }

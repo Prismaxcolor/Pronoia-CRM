@@ -1,7 +1,7 @@
 /** Lógica pura del portal de terceros (proveedores y clientes). Solo presentación: no consulta nada. */
 
 export type TipoTercero = 'proveedor' | 'cliente';
-export type TipoMovimiento = 'factura' | 'pago' | 'adelanto' | 'nota_credito' | 'nota_debito' | 'cruce';
+export type TipoMovimiento = 'factura' | 'pago' | 'adelanto' | 'nota_credito' | 'nota_debito';
 
 export interface MovimientoPortal {
   fecha: string;
@@ -9,7 +9,6 @@ export interface MovimientoPortal {
   descripcion: string;
   cargo: number;
   abono: number;
-  montoCruzado?: number;
 }
 
 export interface MensajeSaldo {
@@ -36,9 +35,8 @@ export function ayudaSaldoPortal(tipo: TipoTercero | undefined): string {
   return base;
 }
 
-/** Facturas y notas de débito suman al saldo (cargo); el resto lo reduce (abono). Los cruces muestran el monto cruzado. */
+/** Facturas y notas de débito suman al saldo (cargo); el resto lo reduce (abono). */
 export function importeMovimiento(e: MovimientoPortal): number {
-  if (e.tipo === 'cruce') return e.montoCruzado ?? 0;
   return e.tipo === 'factura' || e.tipo === 'nota_debito' ? e.cargo : e.abono;
 }
 

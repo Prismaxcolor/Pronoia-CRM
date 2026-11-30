@@ -8,6 +8,14 @@ import CampoLlaveEdicion from '../../components/CampoLlaveEdicion';
 import { puedeEditarBanca } from '../usuarios/acceso-bancas';
 import SelectorBanca from './SelectorBanca';
 import { tieneComision } from './detalle-movimiento';
+import FotoMultiplePicker from '../../components/FotoMultiplePicker';
+import { useLiberarVistasPrevias } from '../../hooks/use-liberar-vistas-previas';
+import { fotoLocalDeFile, fotosLocalDeUrls, subirFotosLocal, type FotoLocal } from '../../lib/foto-picker';
+import { filtrarComprobantes } from '../../lib/comprobante-imagen';
+import { subirComprobantePago } from '../../services/storage-service';
+import CampoMontoConCalculadora from './formulario/CampoMontoConCalculadora';
+import { leerMontoCampo, type LecturaCampo } from './formulario/movimiento-logica';
+import { comprobantesCambiaron, imagenesEditables, MENSAJE_IMAGENES_BLOQUEADAS } from './comprobantes-edicion';
 
 interface Props {
   movimiento: Movimiento;
@@ -17,6 +25,13 @@ interface Props {
 }
 
 const num = (s: string): number => Number(s.replace(',', '.'));
+const ERROR_VACIO = 'Por favor, introduce la cantidad.';
+/** Monto escrito: estricto (sin miles, sin notación científica, máx. 2 decimales) y además mayor a 0. Un valor sin tocar pasa tal cual. */
+function montoValido(texto: string, original?: string): LecturaCampo {
+  const r = leerMontoCampo(texto, original);
+  return r.ok && !(r.numero > 0) ? { ok: false, error: 'El monto debe ser mayor a 0.' } : r;
+}
+const monedaVisible = (moneda: string | undefined): string => (moneda === 'VES' ? 'Bs' : moneda ?? '');
 const ETIQUETA_TIPO = { ingreso: 'Ingreso', egreso: 'Egreso', transferencia: 'Transferencia' } as const;
 
 /**
@@ -40,7 +55,18 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
   const [llave, setLlave] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [comprobantes, setComprobantes] = useState<FotoLocal[]>(() => fotosLocalDeUrls(movimiento.comprobantes ?? []));
+  useLiberarVistasPrevias(comprobantes);
 
+  const agregarComprobantes = (files: File[]) => {
+    const { validos, errores } = filtrarComprobantes(files, comprobantes.length);
+    setError(errores.length > 0 ? errores.join(' ') : null);
+    setComprobantes(prev => [...prev, ...validos.map(fotoLocalDeFile)]);
+  };
+  const quitarComprobante = (idx: number) => setComprobantes(prev => prev.filter((_, i) => i !== idx));
+
+  // Con una cuenta contraria oculta el servidor enmascara los comprobantes: cambiarlos perdería los que no se ven.
+  const puedeCambiarImagenes = imagenesEditables(movimiento, bancas.map(b => b.id));
   const origen = bancas.find(b => b.id === bancaId);
   const destino = bancas.find(b => b.id === bancaDestinoId);
   const monedasDistintas = esTransferencia && !!origen && !!destino && origen.moneda !== destino.moneda;
@@ -49,11 +75,13 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
     e.preventDefault();
     setError(null);
     if (!origen) { setError('Selecciona la banca.'); return; }
-    if (!(num(monto) > 0)) { setError('El monto debe ser mayor a 0.'); return; }
+    const montoLeido = montoValido(monto, String(movimiento.monto));
+    if (!montoLeido.ok) { setError(montoLeido.error); return; }
     if (esTransferencia) {
       if (!destino) { setError('Selecciona la banca destino.'); return; }
       if (destino.id === origen.id) { setError('La banca destino debe ser distinta de la de origen.'); return; }
-      if (monedasDistintas && !(num(montoDestino) > 0)) { setError('Indica cuánto recibe la banca destino.'); return; }
+      const destinoLeido = montoValido(montoDestino, movimiento.montoDestino != null ? String(movimiento.montoDestino) : undefined);
+      if (monedasDistintas && !destinoLeido.ok) { setError(destinoLeido.error === ERROR_VACIO ? 'Indica cuánto recibe la banca destino.' : destinoLeido.error); return; }
     }
 
     const input: EditarMovimientoInput = { llaveEdicion: llave.trim() || undefined };
@@ -75,9 +103,20 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
         input.montoDestino = monedasDistintas ? num(montoDestino) : null;
       }
     }
-    if (Object.keys(input).filter(k => k !== 'llaveEdicion').length === 0) { setError('No hay cambios que guardar.'); return; }
+    const imagenesCambiaron = puedeCambiarImagenes && comprobantesCambiaron(movimiento.comprobantes ?? [], comprobantes);
+    if (!imagenesCambiaron && Object.keys(input).filter(k => k !== 'llaveEdicion').length === 0) { setError('No hay cambios que guardar.'); return; }
 
     setGuardando(true);
+    if (imagenesCambiaron) {
+      // Quitar todas manda una lista vacía: el movimiento queda sin imagen. El archivo anterior no se borra del almacenamiento, solo se desvincula.
+      const urls = await subirFotosLocal(comprobantes, subirComprobantePago);
+      if (!urls) {
+        setGuardando(false);
+        setError('No se pudo subir la imagen. Prueba de nuevo o guarda sin cambiarla.');
+        return;
+      }
+      input.comprobantes = urls;
+    }
     const result = await editarMovimiento(movimiento.id, input);
     setGuardando(false);
     if ('error' in result) { setError(result.error); return; }
@@ -130,15 +169,23 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
         )}
 
         <div className={monedasDistintas ? 'grid grid-cols-2 gap-3' : ''}>
-          <div>
-            <label className={labelClass}>Monto {origen && `(${origen.moneda})`}</label>
-            <input type="text" inputMode="decimal" value={monto} onChange={e => setMonto(e.target.value)} className={inputClass} />
-          </div>
+          <CampoMontoConCalculadora
+            valor={monto}
+            onChange={setMonto}
+            etiqueta={`Monto ${origen ? `(${origen.moneda})` : ''}`.trim()}
+            moneda={monedaVisible(origen?.moneda)}
+            claseEntrada={inputClass}
+            claseEtiqueta={labelClass}
+          />
           {monedasDistintas && (
-            <div>
-              <label className={labelClass}>Recibe destino ({destino?.moneda})</label>
-              <input type="text" inputMode="decimal" value={montoDestino} onChange={e => setMontoDestino(e.target.value)} className={inputClass} />
-            </div>
+            <CampoMontoConCalculadora
+              valor={montoDestino}
+              onChange={setMontoDestino}
+              etiqueta={`Recibe destino (${destino?.moneda})`}
+              moneda={monedaVisible(destino?.moneda)}
+              claseEntrada={inputClass}
+              claseEtiqueta={labelClass}
+            />
           )}
         </div>
           </>
@@ -159,6 +206,17 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
           <label className={labelClass}>Concepto</label>
           <TextareaAutoCrecimiento unaLinea value={descripcion} onChange={e => setDescripcion(e.target.value)} maxLength={200} className={inputClass} />
         </div>
+
+        {puedeCambiarImagenes ? (
+          <FotoMultiplePicker
+            fotos={comprobantes}
+            onAgregar={agregarComprobantes}
+            onQuitar={quitarComprobante}
+            label="Imagen del comprobante (opcional)"
+          />
+        ) : (
+          <p className="rounded-lg border border-border bg-surface-alt p-3 text-xs text-text-secondary">{MENSAJE_IMAGENES_BLOQUEADAS}</p>
+        )}
 
         <CampoLlaveEdicion entidadTipo="movimiento_banca" entidadId={movimiento.id} valor={llave} onChange={setLlave} />
 

@@ -1,5 +1,6 @@
 /** Arma las salidas de «completar transformación» con sus fotos aún locales (para enviarlas en línea o
  *  guardarlas en la cola). Puro: reutiliza `armarSalidaMixta`, el mismo armado del flujo en línea. */
+import type { TaraDetalle } from '@shared/types/index.js';
 import type { FotoLocal } from '../../foto-picker';
 import { armarSalidaMixta, hayFilasMixtas, type CategoriaSalida, type FilaSalidaMixta } from '../../salida-mixta';
 import type { SalidaConFotos, VarianteCompletar } from './peticiones-f4';
@@ -10,6 +11,8 @@ export interface FilaCompletar extends FilaBase {
   pesoBruto: number;
   /** Tara ya calculada en kg. */
   tara: number;
+  /** Desglose de la tara cuando la salida lleva varias. */
+  tarasDetalle?: TaraDetalle[];
   fotos: FotoLocal[];
 }
 
@@ -29,5 +32,11 @@ function datosDeSalida(variante: VarianteCompletar, categoria: CategoriaSalida, 
 }
 
 export function salidasParaCompletar(variante: VarianteCompletar, categoria: CategoriaSalida, filas: readonly FilaCompletar[]): SalidaConFotos[] {
-  return filas.map(f => ({ datos: datosDeSalida(variante, categoria, f), pesoBruto: f.pesoBruto, tara: f.tara, fotos: f.fotos }));
+  return filas.map(f => ({
+    datos: datosDeSalida(variante, categoria, f),
+    pesoBruto: f.pesoBruto,
+    tara: f.tara,
+    ...(f.tarasDetalle && f.tarasDetalle.length > 0 ? { tarasDetalle: f.tarasDetalle } : {}),
+    fotos: f.fotos,
+  }));
 }

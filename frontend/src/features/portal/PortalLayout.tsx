@@ -19,7 +19,7 @@ function PortalLayout({ titulo, subtitulo, esInicio = false, children }: PortalL
 
   return (
     <div className="min-h-screen bg-surface-alt">
-      <div className="bg-brand-900 text-white shadow-md print:hidden">
+      <div className="marca-fija bg-brand-900 text-white shadow-md print:hidden">
         <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
           <Link to="/portal" className="flex min-w-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
             <img src="/logo-pronoia.png" alt="" className="h-8 w-8 shrink-0" />

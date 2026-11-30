@@ -5,6 +5,9 @@ import { leerPaginado } from '../utils/paginacion.js';
 import { esErrorFuncionInexistente } from './ticket-principal.js';
 import { rpcConIdempotencia } from './rpc-idempotente.js';
 import { validarSalidasMixtasPorCategoria } from '../schemas/transformaciones.js';
+import { guardarTarasSalidas, leerTarasSalidas } from './transformacion-taras-service.js';
+import { errorTarasSalidas } from '../utils/transformacion-taras-salidas.js';
+import type { TaraDetallePublico } from '../utils/taras-detalle.js';
 import { completarAlmacenSalidas } from '../utils/almacen-salida-transformacion.js';
 import { almacenPorDefectoSalidas } from './transformacion-almacen-salida-service.js';
 import { cargarMermaDetalle, leerMermaDetalle, registrarMermaAlCompletar, validarMermaContraNetos } from './merma-tipificada-service.js';
@@ -121,6 +124,8 @@ export interface TransformacionPublica {
     pesoNeto: number;
     fotos: string[];
     tipoSalida?: 'material' | 'lote' | 'material_a_lote';
+    /** Desglose de las taras de la salida (saca + cesta...). Ausente = una sola tara / sin desglose. */
+    tarasDetalle?: TaraDetallePublico[];
   }>;
 }
 
@@ -192,7 +197,9 @@ export async function obtenerTransformacion(id: string): Promise<TransformacionP
 
   if (error || !data) return null;
   const publica = toPublico(data as unknown as TransformacionRow);
-  return { ...publica, mermaDetalle: await leerMermaDetalle(id) };
+  const [mermaDetalle, taras] = await Promise.all([leerMermaDetalle(id), leerTarasSalidas(id)]);
+  const salidas = publica.salidas.map(s => (taras.has(s.id) ? { ...s, tarasDetalle: taras.get(s.id) } : s));
+  return { ...publica, salidas, mermaDetalle };
 }
 
 export interface ListarTransformacionesOpts {
@@ -442,6 +449,8 @@ export async function completarTransformacionFerroso(
   input: CompletarTransformacionFerrosoInput,
   completadoPor: string
 ): Promise<{ transformacion: TransformacionPublica; advertencia?: string } | { error: string }> {
+  const tarasInvalidas = errorTarasSalidas(input.salidas);
+  if (tarasInvalidas) return { error: tarasInvalidas };
   const mermaInvalida = await prevalidarMerma(id, input.mermaDetalle, input.salidas);
   if (mermaInvalida) return { error: mermaInvalida };
 
@@ -458,7 +467,11 @@ export async function completarTransformacionFerroso(
 
   if (error) return { error: error.message };
   const merma = await registrarMermaAlCompletar(id, input.mermaDetalle, completadoPor);
-  const advertencia = unirAdvertencias(merma.advertencia, await guardarObservacionCierre(id, input.observacion));
+  const advertencia = unirAdvertencias(
+    merma.advertencia,
+    await guardarObservacionCierre(id, input.observacion),
+    await guardarTarasSalidas(id, input.salidas)
+  );
   const transformacion = await obtenerTransformacion(id);
   if (!transformacion) return { error: 'La transformación se completó pero no se pudo leer de vuelta.' };
   return { transformacion, ...(advertencia ? { advertencia } : {}) };
@@ -524,6 +537,8 @@ export async function completarTransformacionPCB(
   input: CompletarTransformacionPCBInput,
   completadoPor: string
 ): Promise<{ transformacion: TransformacionPublica; advertencia?: string } | { error: string }> {
+  const tarasInvalidas = errorTarasSalidas(input.salidas);
+  if (tarasInvalidas) return { error: tarasInvalidas };
   const mermaInvalida = await prevalidarMerma(id, input.mermaDetalle, input.salidas);
   if (mermaInvalida) return { error: mermaInvalida };
 
@@ -545,7 +560,11 @@ export async function completarTransformacionPCB(
 
   if (error) return { error: error.message };
   const merma = await registrarMermaAlCompletar(id, input.mermaDetalle, completadoPor);
-  const advertencia = unirAdvertencias(merma.advertencia, await guardarObservacionCierre(id, input.observacion));
+  const advertencia = unirAdvertencias(
+    merma.advertencia,
+    await guardarObservacionCierre(id, input.observacion),
+    await guardarTarasSalidas(id, conAlmacen.salidas)
+  );
   const transformacion = await obtenerTransformacion(id);
   if (!transformacion) return { error: 'La transformación se completó pero no se pudo leer.' };
   return { transformacion, ...(advertencia ? { advertencia } : {}) };
@@ -648,7 +667,7 @@ export async function completarTransformacionMixta(
   if (!conAlmacen.ok) return { error: conAlmacen.error, status: 400 };
   const salidas = conAlmacen.salidas;
 
-  const invalido = validarCompletarMixta(cab as TransformacionCabecera, salidas);
+  const invalido = validarCompletarMixta(cab as TransformacionCabecera, salidas) ?? errorTarasSalidas(salidas);
   if (invalido) return { error: invalido, status: 400 };
   const mermaInvalida = await prevalidarMerma(id, input.mermaDetalle, salidas);
   if (mermaInvalida) return { error: mermaInvalida, status: 400 };
@@ -663,7 +682,11 @@ export async function completarTransformacionMixta(
     return { error: error.message, status: 400 };
   }
   const merma = await registrarMermaAlCompletar(id, input.mermaDetalle, completadoPor);
-  const advertencia = unirAdvertencias(merma.advertencia, await guardarObservacionCierre(id, input.observacion));
+  const advertencia = unirAdvertencias(
+    merma.advertencia,
+    await guardarObservacionCierre(id, input.observacion),
+    await guardarTarasSalidas(id, salidas)
+  );
   const transformacion = await obtenerTransformacion(id);
   if (!transformacion) return { error: 'La transformación se completó pero no se pudo leer.', status: 500 };
   return { transformacion, ...(advertencia ? { advertencia } : {}) };

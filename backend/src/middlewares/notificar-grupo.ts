@@ -54,6 +54,9 @@ export function notificarGrupoMiddleware(req: Request, res: Response, next: Next
       if (iniciado) return;
       iniciado = true;
       if (res.statusCode < 200 || res.statusCode >= 300) return;
+      // Solo los eventos que lo piden (acciones masivas): un reintento idempotente devuelve lo ya hecho y su aviso ya salió.
+      // En los demás, el reintento sí avisa: si la función murió antes de avisar, es la única oportunidad.
+      if (encontrado.evento.omitirSiRepetida && esRespuestaRepetida(resBody)) return;
       const peticion: PeticionEvento = {
         metodo: req.method as Metodo,
         ruta,
@@ -102,4 +105,9 @@ function copiaSuperficial(v: unknown): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** ¿La respuesta marca una repetición de una operación ya ejecutada (`repetida: true`)? */
+export function esRespuestaRepetida(cuerpo: unknown): boolean {
+  return !!cuerpo && typeof cuerpo === 'object' && (cuerpo as { repetida?: unknown }).repetida === true;
 }

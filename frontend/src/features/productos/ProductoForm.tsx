@@ -381,7 +381,7 @@ function ProductoForm({ producto, onClose, onGuardado }: Props) {
             </div>
 
             {subProductos.map((s, idx) => (
-              <div key={idx} className="bg-white border border-green-200 rounded-lg p-2 space-y-2">
+              <div key={idx} className="bg-surface border border-green-200 rounded-lg p-2 space-y-2">
                 {/* Selector de modo */}
                 <div className="flex items-center gap-2">
                   <div className="flex rounded-md overflow-hidden border border-border text-xs">

@@ -24,11 +24,13 @@ export function tabDesdeTexto(valor: string | null | undefined): ClaveTab {
 
 /** Las pestañas de movimientos (flujo, gastos, informes) leen el historial; saldo y activos solo las cuentas. */
 export const usaMovimientos = (tab: ClaveTab): boolean => tab === 'flujo' || tab === 'gastos' || tab === 'informes';
-export const usaCategorias = (tab: ClaveTab): boolean => tab === 'gastos' || tab === 'informes';
+export const usaCategorias = usaMovimientos;
 export const usaTasas = (tab: ClaveTab): boolean => tab === 'saldo' || tab === 'activos';
 
 export const idTab = (c: ClaveTab): string => `est-tab-${c}`;
 export const idPanel = (c: ClaveTab): string => `est-panel-${c}`;
 
-/** El período solo cambia lo que muestran las pestañas de movimientos; Saldo y Activos son los saldos de hoy. */
+/** El período cambia lo que muestran las pestañas de movimientos; Saldo y Activos son los saldos de hoy (la tendencia y las
+ *  variaciones por período de esas dos pestañas son de la tanda de saldo histórico, T7). La hoja de período, cuentas y filtro SÍ se
+ *  muestra en todas las pestañas (EST-03, C§1.2): `usaPeriodo` solo dice si el período cambia el contenido. */
 export const usaPeriodo = usaMovimientos;

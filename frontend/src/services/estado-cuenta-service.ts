@@ -8,7 +8,7 @@ export interface EntradaEstadoCuenta {
   /** Instante (timestamptz ISO) de registro, para mostrar la hora junto a `fecha`. */
   instante?: string | null;
   fecha: string;
-  tipo: 'factura' | 'pago' | 'adelanto' | 'nota_credito' | 'nota_debito' | 'cruce';
+  tipo: 'factura' | 'pago' | 'adelanto' | 'nota_credito' | 'nota_debito';
   descripcion: string;
   /** Correlativo formateado (C-0001, PG-0007, AD-0003, NC-0004...). */
   referencia: string | null;
@@ -24,7 +24,7 @@ export interface EntradaEstadoCuenta {
   montoAnulado?: number;
   /** Solo notas: ya se aplicó COMPLETA en pagos/cobros (una aplicada solo en parte sigue en false). */
   pagada?: boolean;
-  /** Solo notas vigentes: monto (USD) ya aplicado a pagos/cobros (cruce parcial). */
+  /** Solo notas vigentes: monto (USD) ya aplicado a pagos/cobros (dato interno: decide si se puede anular). */
   notaAplicada?: number;
   /** Solo notas vigentes: lo que le queda por aplicar (monto - notaAplicada); 0 si ya está pagada. */
   notaDisponible?: number;
@@ -32,16 +32,16 @@ export interface EntradaEstadoCuenta {
   facturaId?: string;
   /** Solo pagos/adelantos: id para abrir el comprobante imprimible. Ausente para facturas/notas. */
   pagoId?: string;
-  /** Solo cruces: total de facturas saldadas con adelantos/notas, sin mover dinero. */
-  montoCruzado?: number;
-  /** Solo adelantos: cuánto ya se aplicó a facturas (cruces). */
+  /** Solo adelantos: cuánto ya se aplicó a facturas (dato interno de saldos; no se muestra en el estado de cuenta). */
   adelantoAplicado?: number;
-  /** Solo adelantos: lo que sigue disponible para cruzar. */
+  /** Solo adelantos: lo que sigue disponible. */
   adelantoDisponible?: number;
   /** Solo notas: id de la factura de compra a la que está asociada, ya resuelto. */
   facturaAsociadaId?: string | null;
   /** Solo notas: código de esa factura (C-0007). */
   facturaAsociadaCodigo?: string | null;
+  /** Solo pagos/cobros/adelantos con imagen registrada: URLs de sus comprobantes. Ausente si no tiene. */
+  comprobantes?: string[];
   /** Solo notas: categoría del Wallet (nombre, color, imagen); ausente si no tiene. */
   categoria?: CategoriaDeNota | null;
 }

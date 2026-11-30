@@ -1,4 +1,6 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
+import { enviarReporteTomasFisicas, type AlcanceReporte, type ResultadoReporteTomas } from '../services/toma-fisica-reporte-service.js';
+import { reporteTomaTelegramLimiter, reporteTomaTelegramGlobalLimiter } from '../middlewares/rate-limit.js';
 import {
   listarTomasFisicas,
   obtenerTomaFisica,
@@ -40,6 +42,41 @@ router.get('/lotes-elegibles', requirePermiso('toma_fisica', 'ver'), async (req,
     logger.error({ evento: 'toma_fisica_lotes_elegibles_error', ip: clienteIp(req), userId: req.user!.sub, motivo: err instanceof Error ? err.message : String(err) });
     res.status(500).json({ error: 'No se pudieron calcular los lotes elegibles.' });
   }
+});
+
+const MENSAJE_REPORTE: Record<NonNullable<ResultadoReporteTomas['motivo']>, { status: number; error: string }> = {
+  no_configurado: { status: 503, error: 'Los avisos de Telegram no están configurados: no se pudo enviar el reporte.' },
+  toma_no_encontrada: { status: 404, error: 'Toma física no encontrada.' },
+  fallo_envio: { status: 502, error: 'No se pudo entregar el reporte a Telegram. Reintenta en un momento; si sigue fallando, avisa a soporte.' },
+};
+
+/** Envía el reporte y responde; si no llegó a Telegram lo dice con un error (la operación de la toma no se toca). */
+async function responderReporte(res: Response, alcance: AlcanceReporte, userId: string): Promise<void> {
+  const r = await enviarReporteTomasFisicas(alcance, userId);
+  if (r.ok || !r.motivo) {
+    logger.info({ evento: 'toma_fisica_reporte_enviado', userId, tomas: r.tomas, mensajes: r.total });
+    res.json({ ok: true, tomas: r.tomas, mensajes: r.total });
+    return;
+  }
+  const { status, error } = MENSAJE_REPORTE[r.motivo];
+  res.status(status).json({ error, enviados: r.enviados, mensajes: r.total });
+}
+
+/**
+ * Envía mensajes a un grupo externo, así que exige el mismo permiso que crear y contar tomas (toma_fisica:crear),
+ * no el de solo ver. Orden: permiso, límite por usuario y límite global (el global va después para que un
+ * rechazo por usuario no gaste cupo de todos).
+ */
+const PERMISO_REPORTE = requirePermiso('toma_fisica', 'crear');
+
+/** Reporte de todas las tomas abiertas. */
+router.post('/reporte-telegram', PERMISO_REPORTE, reporteTomaTelegramLimiter, reporteTomaTelegramGlobalLimiter, async (req, res) => {
+  await responderReporte(res, { tipo: 'abiertas' }, req.user!.sub);
+});
+
+/** Reporte de una toma (cualquier estado). */
+router.post('/:id/reporte-telegram', validarUuidParam('id'), PERMISO_REPORTE, reporteTomaTelegramLimiter, reporteTomaTelegramGlobalLimiter, async (req, res) => {
+  await responderReporte(res, { tipo: 'toma', tomaId: String(req.params.id) }, req.user!.sub);
 });
 
 router.get('/:id', requirePermiso('toma_fisica', 'ver'), async (req, res) => {

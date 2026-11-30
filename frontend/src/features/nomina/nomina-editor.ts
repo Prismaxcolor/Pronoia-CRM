@@ -4,9 +4,9 @@
  * La vista previa es solo informativa: el servidor recalcula todo al guardar.
  */
 import {
-  calcularLinea, calcularTotales, domingoDe, lunesDe, prestamoExcedeGanado, type LineaCalculada, type TotalesNomina,
+  calcularLinea, calcularTotales, domingoDe, lunesDe, prestamoExcedeGanado, sumarTotales, type LineaCalculada, type TotalesNomina,
 } from '../../../../shared/types/nomina-calculo.js';
-import type { CandidatoNomina, LineaNomina, TipoTrabajador } from '../../../../shared/types/nomina.js';
+import { ETIQUETA_TIPO_TRABAJADOR, TIPOS_TRABAJADOR, type CandidatoNomina, type LineaNomina, type TipoTrabajador } from '../../../../shared/types/nomina.js';
 
 export const DIAS_MAX = 7;
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -198,3 +198,26 @@ export function desplazarSemana(lunes: string, semanas: number): string {
 }
 
 export { domingoDe, lunesDe };
+
+/** Los demás tipos de personal: sus nóminas de la misma semana forman el «Total general» junto a la que se está viendo. */
+export function otrosTipos(tipo: TipoTrabajador): TipoTrabajador[] {
+  return TIPOS_TRABAJADOR.filter(t => t !== tipo);
+}
+
+/** Suma los totales de las nóminas guardadas de los demás tipos; null si ninguna existe todavía. */
+export function totalesDeOtrosTipos(totales: ReadonlyArray<TotalesNomina | null>): TotalesNomina | null {
+  const existentes = totales.filter((t): t is TotalesNomina => t !== null);
+  return existentes.length > 0 ? sumarTotales(existentes) : null;
+}
+
+/** Tipos cuya lectura falló (resultado con `error`), alineados por posición con `tipos`. */
+export function tiposNoLeidos(tipos: readonly TipoTrabajador[], resultados: ReadonlyArray<object>): TipoTrabajador[] {
+  return tipos.filter((_, i) => 'error' in resultados[i]);
+}
+
+/** Aviso para el «Total general» cuando no se pudo leer la nómina de algún otro tipo; null si todo se leyó. */
+export function avisoTiposNoLeidos(tipos: readonly TipoTrabajador[]): string | null {
+  if (tipos.length === 0) return null;
+  const nombres = tipos.map(t => ETIQUETA_TIPO_TRABAJADOR[t]).join(' y ');
+  return `No se pudo leer la nómina de ${nombres}; el total puede estar incompleto.`;
+}

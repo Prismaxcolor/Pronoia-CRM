@@ -20,6 +20,9 @@ import SeleccionarTaraModal from './SeleccionarTaraModal';
 import CantidadTaraInput from './CantidadTaraInput';
 import TarasExtraEditor from './TarasExtraEditor';
 import { filaTaraIncompleta } from './tara-multiple';
+import { filasConProducto, productoRequiereLote } from './pesaje-nuevo-logica';
+import { fotosPesosGlobalesCompletar, mensajeFaltantesAvanzar } from './completar-ticket-logica';
+import FotosPesosGlobalesCompletar from './FotosPesosGlobalesCompletar';
 import type { Producto, TicketPesaje, Lote, Tara } from '@shared/types/index.js';
 
 interface Props {
@@ -56,6 +59,8 @@ function CompletarTicketModal({ ticket, productos, lotes, taras, onClose, onComp
   const [filaActivaUid, setFilaActivaUid] = useState<number | null>(null);
   const [mostrarSelectorMaterial, setMostrarSelectorMaterial] = useState(false);
   const [mostrarSelectorTara, setMostrarSelectorTara] = useState(false);
+  // Fila cuyo panel de lote está abierto (se abre solo al elegir un material que maneja lote).
+  const [loteAbiertoUid, setLoteAbiertoUid] = useState<number | null>(null);
   const [candidatos, setCandidatos] = useState<TicketPesaje[]>([]);
   const [unidosIds, setUnidosIds] = useState<string[]>([]);
   const [avisoSaneo, setAvisoSaneo] = useState<string | null>(null);
@@ -125,7 +130,8 @@ function CompletarTicketModal({ ticket, productos, lotes, taras, onClose, onComp
   const setFila = (uid: number, campo: keyof MaterialFila, valor: string) =>
     setMateriales(prev => prev.map(f => (f.uid === uid ? { ...f, [campo]: valor } : f)));
 
-  const agregarMaterial = () => setMateriales(prev => [...prev, filaVacia()]);
+  const faltaParaAgregar = useMemo(() => mensajeFaltantesAvanzar(materiales, productos), [materiales, productos]);
+  const agregarMaterial = () => setMateriales(prev => (mensajeFaltantesAvanzar(prev, productos) ? prev : [...prev, filaVacia()]));
   const quitarMaterial = (uid: number) =>
     setMateriales(prev => (prev.length > 1 ? prev.filter(f => f.uid !== uid) : prev));
 
@@ -147,6 +153,7 @@ function CompletarTicketModal({ ticket, productos, lotes, taras, onClose, onComp
   );
 
   const unidos = useMemo(() => candidatos.filter(t => unidosIds.includes(t.id)), [candidatos, unidosIds]);
+  const fotosGlobales = useMemo(() => fotosPesosGlobalesCompletar(ticket, unidos), [ticket, unidos]);
   const pesoGlobalSumado = useMemo(() => pesoGlobalTotal(ticket.pesoGlobal, unidos), [ticket.pesoGlobal, unidos]);
 
   // Bugfix: el peso global se toma del ticket guardado en bruto (no de un input
@@ -259,6 +266,8 @@ function CompletarTicketModal({ ticket, productos, lotes, taras, onClose, onComp
             </div>
           )}
 
+          <FotosPesosGlobalesCompletar fotos={fotosGlobales} />
+
           {materiales.map((f, idx) => {
             const neto = netoFila(f, taras);
             return (
@@ -297,7 +306,14 @@ function CompletarTicketModal({ ticket, productos, lotes, taras, onClose, onComp
                     ) : (
                       <>
                         <label className={labelClass}>Destino (inventario) *</label>
-                        <SelectorDestinoLote lotes={lotes} loteIdsPosibles={loteIdsPosiblesFila(f, productos)} valor={f.destino} onChange={id => setFila(f.uid, 'destino', id)} />
+                        <SelectorDestinoLote
+                          lotes={lotes}
+                          loteIdsPosibles={loteIdsPosiblesFila(f, productos)}
+                          valor={f.destino}
+                          onChange={id => setFila(f.uid, 'destino', id)}
+                          abierto={loteAbiertoUid === f.uid}
+                          onAbiertoChange={a => setLoteAbiertoUid(a ? f.uid : null)}
+                        />
                       </>
                     )}
                   </div>
@@ -361,10 +377,16 @@ function CompletarTicketModal({ ticket, productos, lotes, taras, onClose, onComp
             );
           })}
 
-          <button type="button" onClick={agregarMaterial} className="flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors">
+          <button
+            type="button"
+            onClick={agregarMaterial}
+            disabled={faltaParaAgregar !== null}
+            className="flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
             <Plus size={16} />
             Agregar material
           </button>
+          {faltaParaAgregar && <p role="status" className="text-xs text-amber-700">{faltaParaAgregar}</p>}
 
           <div className="bg-brand-50 border border-brand-200 rounded-lg px-4 py-3 space-y-2">
             {ticket.pesajeExterior ? (
@@ -445,7 +467,11 @@ function CompletarTicketModal({ ticket, productos, lotes, taras, onClose, onComp
           productos={productos}
           onClose={() => setMostrarSelectorMaterial(false)}
           onSeleccionar={id => {
-            if (filaActivaUid != null) setFila(filaActivaUid, 'productoId', id);
+            if (filaActivaUid != null) {
+              setMateriales(prev => filasConProducto(prev, filaActivaUid, id, productos));
+              // Si el material maneja lote, se abre de inmediato el panel de lote.
+              if (productoRequiereLote(id, productos)) setLoteAbiertoUid(filaActivaUid);
+            }
             setMostrarSelectorMaterial(false);
           }}
         />

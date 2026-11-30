@@ -19,7 +19,6 @@ const TIPO: Record<EntradaEstadoCuenta['tipo'], { texto: string; tono: Tono }> =
   adelanto: { texto: 'Adelanto', tono: 'exito' },
   nota_credito: { texto: 'Nota de crédito', tono: 'exito' },
   nota_debito: { texto: 'Nota de débito', tono: 'aviso' },
-  cruce: { texto: 'Cruce', tono: 'info' },
 };
 
 
@@ -27,12 +26,12 @@ type Fila = EntradaEstadoCuenta & { indice: number };
 
 const COLUMNAS: ColumnaTabla<Fila>[] = [
   { clave: 'fecha', titulo: 'Fecha', valorOrden: e => e.fecha, celda: e => fechaCorta(e.fecha), valorCsv: e => fechaCorta(e.fecha) },
-  { clave: 'tipo', titulo: 'Tipo', ayuda: 'Qué clase de movimiento es. Factura y nota de débito aumentan el saldo; pago, adelanto y nota de crédito lo reducen; un cruce solo aplica adelantos o notas a facturas y no cambia el saldo.', valorOrden: e => TIPO[e.tipo].texto, celda: e => <Insignia tono={TIPO[e.tipo].tono}>{TIPO[e.tipo].texto}</Insignia>, valorCsv: e => TIPO[e.tipo].texto },
+  { clave: 'tipo', titulo: 'Tipo', ayuda: 'Qué clase de movimiento es. Factura y nota de débito aumentan el saldo; pago, adelanto y nota de crédito lo reducen.', valorOrden: e => TIPO[e.tipo].texto, celda: e => <Insignia tono={TIPO[e.tipo].tono}>{TIPO[e.tipo].texto}</Insignia>, valorCsv: e => TIPO[e.tipo].texto },
   { clave: 'descripcion', titulo: 'Descripción', valorOrden: e => e.descripcion, claseCelda: 'min-w-[10rem]' },
   {
     clave: 'importe', titulo: 'Importe', alinear: 'derecha', valorOrden: importeMovimiento,
     celda: e => formatearUsdDecimales(importeMovimiento(e)), valorCsv: importeMovimiento, decimalesCsv: 2,
-    ayuda: 'Monto en USD, siempre sin signo. Las facturas y notas de débito aumentan lo que se debe; los pagos, adelantos y notas de crédito lo reducen. En un cruce es el monto de facturas saldadas con adelantos o notas, sin mover dinero.',
+    ayuda: 'Monto en USD, siempre sin signo. Las facturas y notas de débito aumentan lo que se debe; los pagos, adelantos y notas de crédito lo reducen.',
   },
 ];
 

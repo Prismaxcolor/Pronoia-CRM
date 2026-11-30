@@ -150,7 +150,7 @@ function ComposicionLote({ loteId, filtros, kgLote, version = 0 }: ComposicionLo
         <span className="min-w-0 flex-1">{estado.mensaje}</span>
         <button
           type="button" onClick={reintentar}
-          className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="inline-flex items-center gap-1.5 rounded-md border border-red-300 bg-surface px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <RotateCw className="h-4 w-4" aria-hidden="true" /> Reintentar
         </button>

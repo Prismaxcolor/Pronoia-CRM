@@ -1,5 +1,5 @@
 /**
- * Nómina: personal (administrativo / operativo), nómina semanal por tipo y préstamos/adelantos.
+ * Nómina: personal (administrativo / operativo / a destajo), nómina semanal por tipo y préstamos/adelantos.
  * Fase 1: solo registro y cálculo; no mueve dinero ni toca Wallet.
  *
  * Son DATOS PERSONALES SENSIBLES: solo salen por /api/nomina/* con el permiso de módulo 'nomina'.
@@ -9,12 +9,17 @@ import type { MonedaLinea, MonedaPago, TotalesNomina } from './nomina-calculo.js
 
 export type { MonedaLinea, MonedaPago, TotalesNomina };
 
-export const TIPOS_TRABAJADOR = ['ADMINISTRATIVO', 'OPERATIVO'] as const;
+/**
+ * DESTAJO = personal a destajo o de tiempo determinado: se carga en la nómina como el operativo (tarifa por jornada
+ * o unidad de obra x cantidad trabajada), pero en su propio apartado. Su egreso y sus préstamos usan la categoría del obrero.
+ */
+export const TIPOS_TRABAJADOR = ['ADMINISTRATIVO', 'OPERATIVO', 'DESTAJO'] as const;
 export type TipoTrabajador = (typeof TIPOS_TRABAJADOR)[number];
 
 export const ETIQUETA_TIPO_TRABAJADOR: Record<TipoTrabajador, string> = {
   ADMINISTRATIVO: 'Personal administrativo',
   OPERATIVO: 'Personal operativo',
+  DESTAJO: 'Personal a destajo / tiempo determinado',
 };
 
 export const ETIQUETA_MONEDA_PAGO: Record<MonedaPago, string> = {
@@ -91,6 +96,8 @@ export interface Prestamo {
   numero: number;
   trabajadorId: string;
   trabajadorNombre: string;
+  /** Tipo de personal del trabajador: define la categoría del Wallet del egreso. Ausente si no se pudo leer. */
+  trabajadorTipo?: TipoTrabajador | null;
   tipo: TipoPrestamo;
   montoUsd: number;
   /** Lo que falta por descontar, en USD. */

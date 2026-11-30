@@ -7,7 +7,8 @@ import { comprobanteUrlSchema } from './comprobantes.js';
 
 /** Todo lo que entra a /api/nomina se valida aquí: son datos personales sensibles. */
 
-const TIPOS_TRABAJADOR = ['ADMINISTRATIVO', 'OPERATIVO'] as const;
+/** Espejo de shared/types/nomina.ts (el backend no importa valores de shared: se despliega aparte). */
+export const TIPOS_TRABAJADOR = ['ADMINISTRATIVO', 'OPERATIVO', 'DESTAJO'] as const;
 const TIPOS_PRESTAMO = ['PRESTAMO', 'ADELANTO'] as const;
 const ESTADOS_PRESTAMO = ['ACTIVO', 'PAGADO', 'ANULADO'] as const;
 const MONEDAS_PAGO = ['USD', 'BS'] as const;
@@ -66,7 +67,7 @@ const camposTrabajador = {
 };
 
 export const crearTrabajadorSchema = z.object({
-  tipo: z.enum(TIPOS_TRABAJADOR, { message: 'Elige el tipo de personal (administrativo u operativo).' }),
+  tipo: z.enum(TIPOS_TRABAJADOR, { message: 'Elige el tipo de personal (administrativo, operativo o a destajo).' }),
   nombres: nombrePersona('Los nombres'),
   apellidos: nombrePersona('Los apellidos'),
   cedula,

@@ -169,7 +169,7 @@ function Sidebar({ abierto, onCerrar, llavesPendientes = 0 }: Props) {
         />
       )}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-40 w-64 bg-brand-900 text-white flex flex-col h-dvh print:hidden
+        className={`fixed md:static inset-y-0 left-0 z-40 w-64 marca-fija bg-brand-900 text-white flex flex-col h-dvh print:hidden
           transform transition-transform duration-200 ease-in-out
           ${abierto ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}
       >

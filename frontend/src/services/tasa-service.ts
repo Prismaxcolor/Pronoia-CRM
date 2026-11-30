@@ -1,6 +1,6 @@
 import { obtenerCatalogo } from '../lib/offline/catalogos';
+import { apiFetch } from './api-client';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 /** Una tasa de cambio envejece rápido: pasadas 12 h se avisa como obsoleta. */
 const MAX_EDAD_TASA_MS = 12 * 60 * 60 * 1000;
 
@@ -27,13 +27,9 @@ export async function obtenerTasa(fuenteKey: FuenteTasaKey): Promise<TasaOficial
   try {
     const { datos, origen, obsoleto } = await obtenerCatalogo(
       `tasa:${fuenteKey}`,
-      async () => {
-        const resp = await fetch(`${API_URL}/api/tasas/${RUTA_POR_FUENTE[fuenteKey]}`);
-        // Error HTTP: se lanza para NO guardar en caché una respuesta de error;
-        // el catch de abajo lo convierte en null como siempre.
-        if (!resp.ok) throw Object.assign(new Error(`Tasa no disponible (${resp.status})`), { status: resp.status });
-        return (await resp.json()) as TasaOficial;
-      },
+      // apiFetch envía la sesión (las tasas exigen login) y lanza ApiError con `status` ante un error HTTP:
+      // así NO se guarda en caché una respuesta de error; el catch de abajo lo convierte en null.
+      () => apiFetch<TasaOficial>(`/api/tasas/${RUTA_POR_FUENTE[fuenteKey]}`),
       { maxEdadMs: MAX_EDAD_TASA_MS },
     );
     // Una tasa guardada se marca como tal: el widget ya sabe mostrar fromCache/stale.
@@ -51,9 +47,7 @@ export async function obtenerTasaOficial(): Promise<TasaOficial | null> {
 
 export async function obtenerHistorialTasa(fuenteKey: FuenteTasaKey = 'bcv', limit = 30): Promise<TasaOficial[]> {
   try {
-    const resp = await fetch(`${API_URL}/api/tasas/historial?fuenteKey=${fuenteKey}&limit=${limit}`);
-    if (!resp.ok) return [];
-    return await resp.json();
+    return await apiFetch<TasaOficial[]>(`/api/tasas/historial?fuenteKey=${fuenteKey}&limit=${limit}`);
   } catch {
     return [];
   }

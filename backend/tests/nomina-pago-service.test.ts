@@ -9,6 +9,7 @@ const bd = vi.hoisted(() => ({
   nominaFila: null as Fila | null,
   rpcResultado: { data: null as unknown, error: null as null | { code?: string; message: string } },
   rpc: vi.fn(),
+  usosPedidos: [] as string[],
   categorias: { categorias: [] as Array<Record<string, unknown>> } as { categorias: Array<Record<string, unknown>> } | { error: string },
   comision: true,
   auditoria: vi.fn(),
@@ -34,7 +35,7 @@ vi.mock('../src/config/supabase.js', () => ({
     },
   },
 }));
-vi.mock('../src/services/categorias-uso-service.js', () => ({ categoriasDeUso: async () => bd.categorias }));
+vi.mock('../src/services/categorias-uso-service.js', () => ({ categoriasDeUso: async (uso: string) => { bd.usosPedidos.push(uso); return bd.categorias; } }));
 vi.mock('../src/services/movimiento-comision-service.js', () => ({ comisionBancariaDisponible: async () => bd.comision }));
 vi.mock('../src/services/auditoria-service.js', () => ({ registrarAuditoria: (e: unknown) => bd.auditoria(e) }));
 
@@ -77,6 +78,7 @@ beforeEach(() => {
   bd.pagosTabla = { data: [], error: null };
   bd.nominaFila = filaNomina('CERRADA');
   bd.rpcResultado = { data: { yaPagada: false, pagos: [{ movimientoId: MOV_USD, sinComision: false }, { movimientoId: MOV_BS, sinComision: false }] }, error: null };
+  bd.usosPedidos = [];
   bd.categorias = { categorias: [{ id: CAT, nombre: 'NOMINA PERSONAL OPERATIVO', tipo: 'EGRESO', activo: true, padreId: null }] };
   bd.comision = true;
   bd.rpc.mockClear();
@@ -120,6 +122,11 @@ describe('obtenerNomina con pagos', () => {
 describe('categoriaDePagoNomina', () => {
   it('devuelve la categoría asignada al tipo de personal', async () => {
     expect(await categoriaDePagoNomina('OPERATIVO')).toEqual({ categoria: { id: CAT, nombre: 'NOMINA PERSONAL OPERATIVO' } });
+  });
+
+  it('el personal a destajo usa la categoría del personal obrero (uso nomina_operativo)', async () => {
+    expect(await categoriaDePagoNomina('DESTAJO')).toEqual({ categoria: { id: CAT, nombre: 'NOMINA PERSONAL OPERATIVO' } });
+    expect(bd.usosPedidos).toEqual(['nomina_operativo']);
   });
 
   it('sin categoría asignada, o asignada de solo ingresos: null', async () => {

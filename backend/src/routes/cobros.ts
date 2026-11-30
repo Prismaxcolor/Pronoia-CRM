@@ -11,6 +11,7 @@ import { anularTransaccionSchema, editarCobroSchema, type EditarPagoInput } from
 import { validateBody } from '../middlewares/validate.js';
 import { registrarCobroMultipleSchema } from '../schemas/cobros.js';
 import { logger, clienteIp } from '../utils/logger.js';
+import { programarEtiquetadoDeRequest } from '../services/entidades-etiquetado-auto.js';
 import { exigirAccesoBancas } from '../middlewares/exigir-acceso-bancas.js';
 import { idsBancasDeGrupo } from '../services/banca-acceso-service.js';
 
@@ -58,6 +59,8 @@ router.post(
       repetida,
     });
     res.status(repetida ? 200 : 201).json(cuerpoConRepetida(result, repetida));
+    // Etiquetado por persona tras responder y solo si NO es una repetición; las comisiones hijas las suma el helper.
+    if (!repetida) programarEtiquetadoDeRequest(req, () => result.movimientoIds);
   }
 );
 

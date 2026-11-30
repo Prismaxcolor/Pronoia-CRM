@@ -7,6 +7,7 @@ import { completarTransferenciaMesaSchema, crearTransferenciaMesaSchema } from '
 import { completarTransferenciaMesa, crearTransferenciaMesa } from '../services/transferencia-mesa-service.js';
 import { idsBancasDeMovimiento } from '../services/banca-acceso-service.js';
 import { logger, clienteIp } from '../utils/logger.js';
+import { programarEtiquetadoDeRequest } from '../services/entidades-etiquetado-auto.js';
 import { cuerpoConRepetida, ejecutarOperacion, TIPO_OPERACION } from '../services/operaciones-idempotentes-cola.js';
 
 /**
@@ -43,6 +44,8 @@ router.post(
       movimientoId: r.transferencia.movimiento.id, cambistaId: req.body.cambistaId, repetida,
     });
     res.status(repetida ? 200 : 201).json(cuerpoConRepetida(r, repetida));
+    // Etiquetado por persona (el cambista) tras responder y solo si NO es una repetición; las comisiones hijas las suma el helper.
+    if (!repetida) programarEtiquetadoDeRequest(req, () => [r.transferencia.movimiento.id]);
   },
 );
 

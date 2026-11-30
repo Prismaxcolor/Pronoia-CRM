@@ -112,7 +112,13 @@ function TrabajadorFormModal({ tipo, trabajador, onClose, onGuardado }: Props) {
             <select id="trab-tipo" value={f.tipo} onChange={e => setF(prev => ({ ...prev, tipo: e.target.value as TipoTrabajador }))} className={inputClass}>
               <option value="ADMINISTRATIVO">{ETIQUETA_TIPO_TRABAJADOR.ADMINISTRATIVO}</option>
               <option value="OPERATIVO">{ETIQUETA_TIPO_TRABAJADOR.OPERATIVO}</option>
+              <option value="DESTAJO">{ETIQUETA_TIPO_TRABAJADOR.DESTAJO}</option>
             </select>
+            {f.tipo === 'DESTAJO' && (
+              <p className="mt-1 text-xs text-text-secondary">
+                Para personal a destajo o de tiempo determinado, «día» significa jornada: se paga la tarifa por jornada (o por obra) multiplicada por las jornadas trabajadas en la semana (de 0 a 7).
+              </p>
+            )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Campo id="trab-nombres" etiqueta="Nombres" requerido max={80} valor={f.nombres} onCambio={poner('nombres')} />

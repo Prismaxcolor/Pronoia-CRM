@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  acumuladoPorDia, etiquetasEjeX, indiceBajoCursor, indiceTrasTecla, indicesEtiquetasX, mismoRango, serieComparacion, terminaHoy, totalCurva,
+  acumuladoPorDia, etiquetasEjeX, indiceBajoCursor, indiceTrasTecla, indicesEtiquetasX, mismoRango, mismoTramo, serieComparacion, terminaHoy, totalCurva,
 } from '../../frontend/src/features/wallet/estadisticas/estadisticas-curvas';
 import type { MovUsd } from '../../frontend/src/features/wallet/estadisticas/estadisticas-logica';
 import { rutaAreaSuave, rutaCurvaSuave, rutaLinea } from '../../frontend/src/lib/graficas';
@@ -58,16 +58,43 @@ describe('serieComparacion', () => {
 describe('rangoMismoPeriodoAnioPasado', () => {
   it('mueve el final 12 meses atrás y conserva la cantidad de días', () => {
     const r = rangoDePeriodo('30D', new Date('2026-11-11T00:00:00Z'));
-    expect(rangoMismoPeriodoAnioPasado(r)).toEqual({ desde: '2025-10-13', hasta: '2025-11-11' });
+    expect(rangoMismoPeriodoAnioPasado(r)).toEqual({ desde: '2025-10-12', hasta: '2025-11-11' });
   });
   it('no desborda el 29 de febrero', () => {
     expect(rangoMismoPeriodoAnioPasado({ desde: '2024-02-23', hasta: '2024-02-29' })).toEqual({ desde: '2023-02-22', hasta: '2023-02-28' });
   });
-  it('en 1A coincide con el período anterior (por eso no se dibuja dos veces)', () => {
+  it('en 1A el año pasado y el período anterior difieren en un día (D-03: 1A = 366 días), pero son el mismo tramo', () => {
     const r = rangoDePeriodo('1A', new Date('2026-11-11T00:00:00Z'));
-    expect(mismoRango(rangoMismoPeriodoAnioPasado(r), rangoPeriodoAnterior(r))).toBe(true);
-    const r6 = rangoDePeriodo('6M', new Date('2026-11-11T00:00:00Z'));
-    expect(mismoRango(rangoMismoPeriodoAnioPasado(r6), rangoPeriodoAnterior(r6))).toBe(false);
+    expect(rangoMismoPeriodoAnioPasado(r)).toEqual({ desde: '2024-11-11', hasta: '2025-11-11' });
+    expect(rangoPeriodoAnterior(r)).toEqual({ desde: '2024-11-10', hasta: '2025-11-10' });
+    expect(mismoRango(rangoMismoPeriodoAnioPasado(r), rangoPeriodoAnterior(r))).toBe(false);
+    expect(mismoTramo(rangoMismoPeriodoAnioPasado(r), rangoPeriodoAnterior(r))).toBe(true);
+  });
+  it.each(['7D', '30D', '12S', '6M'] as const)('en %s el año pasado NO es el mismo tramo que el período anterior', clave => {
+    const r = rangoDePeriodo(clave, new Date('2026-11-11T00:00:00Z'));
+    expect(mismoTramo(rangoMismoPeriodoAnioPasado(r), rangoPeriodoAnterior(r))).toBe(false);
+  });
+  it('en 1A el tramo coincide también cerca de fin de mes y en año bisiesto', () => {
+    for (const hoy of ['2026-02-28', '2024-02-29', '2025-03-31', '2026-01-01']) {
+      const r = rangoDePeriodo('1A', new Date(`${hoy}T00:00:00Z`));
+      expect(mismoTramo(rangoMismoPeriodoAnioPasado(r), rangoPeriodoAnterior(r))).toBe(true);
+    }
+  });
+});
+
+describe('mismoTramo', () => {
+  const a = { desde: '2025-01-10', hasta: '2025-02-10' };
+  it('iguales o con un día de diferencia en cualquier extremo', () => {
+    expect(mismoTramo(a, a)).toBe(true);
+    expect(mismoTramo(a, { desde: '2025-01-09', hasta: '2025-02-09' })).toBe(true);
+    expect(mismoTramo(a, { desde: '2025-01-11', hasta: '2025-02-11' })).toBe(true);
+  });
+  it('con dos días o más de diferencia en un extremo no lo son', () => {
+    expect(mismoTramo(a, { desde: '2025-01-08', hasta: '2025-02-10' })).toBe(false);
+    expect(mismoTramo(a, { desde: '2025-01-10', hasta: '2025-02-13' })).toBe(false);
+  });
+  it('una fecha inválida nunca es el mismo tramo', () => {
+    expect(mismoTramo(a, { desde: 'x', hasta: '2025-02-10' })).toBe(false);
   });
 });
 

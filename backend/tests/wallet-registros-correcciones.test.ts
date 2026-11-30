@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { expandirPatas } from '../../frontend/src/features/wallet/registros/registros-patas';
 import {
-  enmascararImportesEnTexto, movimientoConMontoOculto, sumaOculta,
+  enmascararImportesEnTexto, movimientoConMontoOculto,
 } from '../../frontend/src/features/wallet/registros/registros-privacidad';
 import { categoriaUrlDesconocida, contarFiltrosAvanzados } from '../../frontend/src/features/wallet/registros/registros-filtros';
 import { deduplicarPorId } from '../../frontend/src/features/wallet/registros/registros-logica';
@@ -56,16 +56,6 @@ describe('1. transferencia con un extremo que el usuario no ve', () => {
   });
 });
 
-describe('2a. privacidad del ∑ con filtro de cuentas', () => {
-  it('se oculta solo si hay filtro y TODAS las cuentas elegidas están ocultas', () => {
-    expect(sumaOculta([], new Set(['a']))).toBe(false);
-    expect(sumaOculta(['a'], new Set(['a']))).toBe(true);
-    expect(sumaOculta(['a', 'b'], new Set(['a']))).toBe(false);
-    expect(sumaOculta(['a', 'b'], new Set(['a', 'b', 'c']))).toBe(true);
-    expect(sumaOculta(['a'], new Set())).toBe(false);
-  });
-});
-
 describe('2b. importes escritos dentro de la descripción', () => {
   const m = (t: string) => enmascararImportesEnTexto(t);
 
@@ -100,19 +90,17 @@ describe('2b. importes escritos dentro de la descripción', () => {
 });
 
 describe('3. detalle del movimiento con privacidad', () => {
-  const prefs = { ...PREFS_POR_DEFECTO, cuentasOcultas: ['b'] };
-  it('prefsDeLectura entrega un set de cuentas ocultas', () => {
-    const p = prefsDeLectura(prefs);
-    expect(p.ocultarCantidades).toBe(false);
-    expect(p.cuentasOcultas.has('b')).toBe(true);
+  // Cambio (integración Oleada 1, D-04): el enmascarado por cuenta (`cuentasOcultas`) y su ∑ (`sumaOculta`) se retiraron; el
+  // único enmascarado es "Ocultar cantidades". Se quitaron esos casos y el movimiento ya no se pasa a `movimientoConMontoOculto`.
+  it('prefsDeLectura solo conserva el interruptor global', () => {
+    const p = prefsDeLectura({ ...PREFS_POR_DEFECTO, ocultarCantidades: true });
+    expect(p).toEqual({ ocultarCantidades: true });
+    expect('cuentasOcultas' in p).toBe(false);
   });
 
-  it('oculta los montos con ocultarCantidades o si cualquiera de las cuentas del movimiento está oculta', () => {
-    const t = mov('t', { tipo: 'transferencia', bancaOrigenId: 'a', bancaDestinoId: 'b' });
-    expect(movimientoConMontoOculto(prefsDeLectura(prefs), t)).toBe(true);
-    expect(movimientoConMontoOculto(prefsDeLectura(prefs), mov('e', { bancaOrigenId: 'a' }))).toBe(false);
-    expect(movimientoConMontoOculto(prefsDeLectura({ ...PREFS_POR_DEFECTO, ocultarCantidades: true }), mov('e'))).toBe(true);
-    expect(movimientoConMontoOculto(prefsDeLectura(PREFS_POR_DEFECTO), t)).toBe(false);
+  it('oculta los montos solo con ocultarCantidades', () => {
+    expect(movimientoConMontoOculto(prefsDeLectura({ ...PREFS_POR_DEFECTO, ocultarCantidades: true }))).toBe(true);
+    expect(movimientoConMontoOculto(prefsDeLectura(PREFS_POR_DEFECTO))).toBe(false);
   });
 });
 

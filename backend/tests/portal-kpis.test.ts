@@ -34,10 +34,6 @@ describe('importeMovimiento', () => {
     expect(importeMovimiento({ ...base, tipo: 'pago' })).toBe(40);
     expect(importeMovimiento({ ...base, tipo: 'nota_credito' })).toBe(40);
   });
-  it('cruce usa el monto cruzado o 0', () => {
-    expect(importeMovimiento({ ...base, tipo: 'cruce', montoCruzado: 7 })).toBe(7);
-    expect(importeMovimiento({ ...base, tipo: 'cruce' })).toBe(0);
-  });
 });
 
 describe('ultimoMovimiento', () => {

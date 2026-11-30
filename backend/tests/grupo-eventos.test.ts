@@ -58,7 +58,9 @@ describe('catálogo de eventos del grupo', () => {
 
   it('borrados, anulaciones, usuarios, llaves y cierres de toma física son críticos', () => {
     for (const e of CATALOGO_EVENTOS) {
-      if (e.metodo === 'DELETE' && !e.ruta.includes('/pesajes') && !e.ruta.includes('/precios')) {
+      // Excepciones: renglones sueltos (pesajes, precios) y las inversiones del Panorama, cuyo valor es reservado
+      // al superadmin y no debe publicarse en el grupo (el servicio las audita aparte).
+      if (e.metodo === 'DELETE' && !e.ruta.includes('/pesajes') && !e.ruta.includes('/precios') && !e.ruta.startsWith('/api/panorama/')) {
         expect(e.importancia, e.clave).toBe('critica');
       }
     }

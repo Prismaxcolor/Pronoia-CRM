@@ -67,7 +67,7 @@ describe('calcularSaldos (puro)', () => {
         id: p.id, monto: p.montoUsd ?? p.monto, descripcion: null, referencia: null, fecha: p.fecha, subtipo: p.subtipo, grupoId: p.grupoId,
       }))),
       d.notas.filter(n => n.entidadId === 'p1').map(n => ({ id: n.id, tipo: n.tipo, monto: n.monto, motivo: '', anulada: n.anulada, pagada: n.pagada, fecha: n.fecha })),
-      { cruces: [], adelantoAplicadoPorId: d.aplicadoPorAdelanto }
+      { adelantoAplicadoPorId: d.aplicadoPorAdelanto }
     );
     expect(p1.saldo).toBeCloseTo(ec.totales.saldo, 2);
     expect(p1.facturado).toBeCloseTo(ec.totales.facturado, 2);

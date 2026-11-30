@@ -80,7 +80,7 @@ function LineaTiempo({ puntos, formatoValor = v => formatearNumero(v, 0), color 
         <svg width={ancho} height={alto} aria-hidden="true" className="block">
           {eje.ticks.map((t, i) => (
             <g key={t}>
-              <line x1={izq} x2={ancho - pad.derecha} y1={y(t)} y2={y(t)} stroke={t === 0 ? COLOR_EJE : COLOR_GUIA} strokeWidth={1} />
+              <line x1={izq} x2={ancho - pad.derecha} y1={y(t)} y2={y(t)} strokeWidth={1} style={{ stroke: t === 0 ? COLOR_EJE : COLOR_GUIA }} />
               <text x={izq - 6} y={y(t) + 3.5} textAnchor="end" fontSize={10} fill={COLOR_EJE}>{etiquetasY[i]}</text>
             </g>
           ))}
@@ -88,7 +88,7 @@ function LineaTiempo({ puntos, formatoValor = v => formatearNumero(v, 0), color 
           {puntos.length > 1
             ? <path d={rutaLinea(geom)} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" style={{ stroke: color }} />
             : null}
-          {puntos.length <= 24 && geom.map((g, i) => <circle key={i} cx={g.x} cy={g.y} r={activo === i ? 5 : 2.5} style={{ fill: color }} stroke="#fff" strokeWidth={activo === i ? 2 : 0} />)}
+          {puntos.length <= 24 && geom.map((g, i) => <circle key={i} cx={g.x} cy={g.y} r={activo === i ? 5 : 2.5} style={{ fill: color, stroke: 'var(--color-surface)' }} strokeWidth={activo === i ? 2 : 0} />)}
           {activo !== null && <line x1={geom[activo].x} x2={geom[activo].x} y1={pad.arriba} y2={baseY} stroke={COLOR_EJE} strokeDasharray="3 3" strokeWidth={1} />}
           {puntos.map((p, i) => mostrarX(i) && (
             <text key={i} x={xs[i]} y={alto - 8} textAnchor={i === 0 ? 'start' : i === puntos.length - 1 ? 'end' : 'middle'} fontSize={10} fill={COLOR_EJE}>{p.etiqueta}</text>

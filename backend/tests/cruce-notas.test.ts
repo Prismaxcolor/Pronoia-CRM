@@ -4,7 +4,7 @@ import {
   disponibleDeNota, errorMontoDeNota, montoAplicadoDeNota, montoSugeridoDeNota,
 } from '../../frontend/src/lib/cruce-notas';
 import { validarPagoCobro, type EntradaPagoCobro } from '../../frontend/src/features/estado-cuenta/pago-cobro-validacion';
-import { notaAplicadaEnParte, textoNotaAplicadaEnParte } from '../../frontend/src/features/estado-cuenta/estado-cuenta-comun';
+import { notaAplicadaEnParte } from '../../frontend/src/features/estado-cuenta/estado-cuenta-comun';
 import type { EntradaEstadoCuenta } from '../../frontend/src/services/estado-cuenta-service';
 import type { FacturaCV } from '../../frontend/src/services/factura-cv-service';
 import type { Banca } from '../../shared/types/banca';
@@ -141,8 +141,5 @@ describe('texto de una nota aplicada en parte', () => {
     expect(notaAplicadaEnParte(nd({ notaAplicada: 100, pagada: true }))).toBe(false);
     expect(notaAplicadaEnParte(nd({ notaAplicada: 40, anulada: true }))).toBe(false);
     expect(notaAplicadaEnParte({ tipo: 'factura', notaAplicada: 40 })).toBe(false);
-  });
-  it('muestra lo aplicado y lo que queda', () => {
-    expect(textoNotaAplicadaEnParte({ notaAplicada: 40, notaDisponible: 60 })).toMatch(/Aplicada \$40,00 · por aplicar \$60,00/);
   });
 });

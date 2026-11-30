@@ -235,7 +235,7 @@ export function alertasTerceros(tipo: TipoTercero, filas: readonly FilaTercero[]
 
 // ---------------------------------------------------------------- estado de cuenta
 
-/** Entrada con el saldo acumulado después de ella (cargo suma, abono resta; cruces y notas anuladas valen 0). */
+/** Entrada con el saldo acumulado después de ella (cargo suma, abono resta; las notas anuladas valen 0). */
 export type EntradaConSaldo = EntradaEstadoCuenta & { saldoCorrido: number; /** Posición en la lista original (clave estable al filtrar). */ orden: number };
 
 /** Saldo corrido en el orden recibido (el servidor ya ordena por creación del documento). Del PERIODO consultado: si hay filtro de
@@ -248,7 +248,7 @@ export function saldoCorrido(entradas: readonly EntradaEstadoCuenta[]): EntradaC
   });
 }
 
-export const TIPOS_ENTRADA = ['factura', 'pago', 'adelanto', 'nota_credito', 'nota_debito', 'cruce'] as const;
+export const TIPOS_ENTRADA = ['factura', 'pago', 'adelanto', 'nota_credito', 'nota_debito'] as const;
 
 export function filtrarEntradasPorTipo<T extends { tipo: string }>(entradas: readonly T[], tipo: string | undefined): T[] {
   return tipo ? entradas.filter(e => e.tipo === tipo) : [...entradas];

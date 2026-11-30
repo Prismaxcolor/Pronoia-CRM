@@ -1,5 +1,6 @@
 /** Constructores (puros) de las peticiones de la Fase 4: describen QUÉ se envía; `ejecutarOEncolar`
  *  decide CÓMO (en línea o en la cola). Ninguno toca la red, el reloj ni IndexedDB. */
+import type { TaraDetalle } from '@shared/types/index.js';
 import type { FotoLocal } from '../../foto-picker';
 import type { PeticionF4 } from './ejecutar-o-encolar';
 import type { TipoEntidadTemporal } from './ids-temporales';
@@ -265,6 +266,8 @@ export interface SalidaConFotos {
   datos: Record<string, unknown>;
   pesoBruto: number;
   tara: number;
+  /** Desglose de la tara (varias taras); su suma es `tara`. Omitido = una sola tara. */
+  tarasDetalle?: TaraDetalle[];
   fotos: FotoLocal[];
 }
 
@@ -283,7 +286,13 @@ export function peticionTransformacionCompletar(
     descripcion: `Completar transformación (${salidas.length} ${salidas.length === 1 ? 'salida' : 'salidas'}, ${fmtKg(neto)} kg netos)`,
     grupos: salidas.map(s => s.fotos),
     cuerpo: fotos => ({
-      salidas: salidas.map((s, i) => ({ ...s.datos, pesoBruto: s.pesoBruto, tara: s.tara, fotos: fotos[i] ?? [] })),
+      salidas: salidas.map((s, i) => ({
+        ...s.datos,
+        pesoBruto: s.pesoBruto,
+        tara: s.tara,
+        ...(s.tarasDetalle && s.tarasDetalle.length > 0 ? { tarasDetalle: s.tarasDetalle } : {}),
+        fotos: fotos[i] ?? [],
+      })),
       ...(mermaDetalle ? { mermaDetalle } : {}),
       ...(observacion ? { observacion } : {}),
     }),

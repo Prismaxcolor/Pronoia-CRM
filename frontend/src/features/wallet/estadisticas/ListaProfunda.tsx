@@ -51,9 +51,9 @@ function FilaConHijas({ f, ctx, total, maximo, abierta, onAlternar }: { f: FilaC
       {abierta && (
         <ul id={idLista} aria-label={`Subcategorías de ${f.nombre}`} className="ml-6 space-y-0.5 border-l border-w-borde pl-2">
           {f.hijas.map(h => (
-            <li key={h.clave}><FilaHoja f={h} ruta={rutaDeFila('subcategoria', h, ctx.periodo)} barra={aBarra(h, ctx, 'categoria', total, maximo)} /></li>
+            <li key={h.clave}><FilaHoja f={h} ruta={rutaDeFila('subcategoria', h, ctx.enlace)} barra={aBarra(h, ctx, 'categoria', total, maximo)} /></li>
           ))}
-          {f.id && <li className="px-1 py-1 text-xs"><Link to={rutaRegistros({ cat: f.id, tipo: 'egreso', periodo: ctx.periodo })} className="text-w-acento underline focus:outline-none focus-visible:ring-2 focus-visible:ring-w-acento">Ver todos los registros de {f.nombre} (con sus subcategorías)</Link></li>}
+          {f.id && <li className="px-1 py-1 text-xs"><Link to={rutaRegistros({ cat: f.id, tipo: 'egreso', periodo: ctx.enlace })} className="text-w-acento underline focus:outline-none focus-visible:ring-2 focus-visible:ring-w-acento">Ver todos los registros de {f.nombre} (con sus subcategorías)</Link></li>}
         </ul>
       )}
     </>
@@ -71,7 +71,7 @@ export default function ListaProfunda({ filas, agrupacion, ctx, etiquetaAria, ab
         <li key={f.clave}>
           {f.hijas.length > 0
             ? <FilaConHijas f={f} ctx={ctx} total={total} maximo={maximo} abierta={abiertas.has(f.clave)} onAlternar={() => onAlternar(f.clave)} />
-            : <FilaHoja f={f} ruta={rutaDeFila(agrupacion, f, ctx.periodo)} barra={aBarra(f, ctx, agrupacion, total, maximo)} />}
+            : <FilaHoja f={f} ruta={rutaDeFila(agrupacion, f, ctx.enlace)} barra={aBarra(f, ctx, agrupacion, total, maximo)} />}
         </li>
       ))}
     </ul>

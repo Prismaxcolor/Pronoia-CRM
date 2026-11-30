@@ -1,9 +1,10 @@
-import type { EntradaEstadoCuenta } from '../../services/estado-cuenta-service';
-import { totalesEstadoCuenta } from '@shared/types/estado-cuenta-totales.js';
-import { LABEL_POR_TIPO, fmt, notaAplicadaEnParte, textoNotaAplicadaEnParte } from './estado-cuenta-comun';
+import type { EntradaEstadoCuenta, TipoEntidad } from '../../services/estado-cuenta-service';
+import { lecturaSaldo, totalesEstadoCuenta } from '@shared/types/estado-cuenta-totales.js';
+import { LABEL_POR_TIPO, etiquetasEntroSalio, fmt } from './estado-cuenta-comun';
 import { paginarImpresion } from './paginar-impresion';
 
 interface Props {
+  tipo: TipoEntidad;
   entradas: readonly EntradaEstadoCuenta[];
   /** Saldo acumulado de la cuenta tras la última fila (distinto de cargos - abonos si se filtró por tipo). */
   saldoFinal: number;
@@ -21,15 +22,8 @@ function FilaImpresion({ e }: { e: EntradaEstadoCuenta }) {
         <span className={e.anulada ? 'line-through' : ''}>{e.descripcion}</span>
         {e.anulada && <span className="ml-2 text-xs font-medium">Anulada</span>}
         {e.pagada && !e.anulada && <span className="ml-2 text-xs text-text-muted">(pagada)</span>}
-        {notaAplicadaEnParte(e) && <span className="mt-0.5 block text-xs text-text-muted">{textoNotaAplicadaEnParte(e)}</span>}
         {e.facturaAsociadaCodigo && <span className="mt-0.5 block text-xs text-text-muted">→ {e.facturaAsociadaCodigo}</span>}
         {e.categoria && <span className="mt-0.5 block text-xs text-text-muted">Categoría: {e.categoria.nombre}</span>}
-        {e.tipo === 'cruce' && (
-          <span className="mt-0.5 block text-xs text-text-muted">Saldó ${fmt(e.montoCruzado ?? 0)} en facturas sin mover dinero (el saldo no cambia)</span>
-        )}
-        {e.tipo === 'adelanto' && e.adelantoAplicado != null && e.adelantoAplicado > 0 && (
-          <span className="mt-0.5 block text-xs text-text-muted">Aplicado ${fmt(e.adelantoAplicado)} a facturas · disponible ${fmt(e.adelantoDisponible ?? 0)}</span>
-        )}
       </td>
       <td className="px-5 py-3 text-text-muted">
         {e.referencia ?? '—'}
@@ -49,7 +43,8 @@ function FilaImpresion({ e }: { e: EntradaEstadoCuenta }) {
   );
 }
 
-function PaginaImpresion({ filas, esUltima, vacia }: { filas: readonly EntradaEstadoCuenta[]; esUltima: boolean; vacia: boolean }) {
+function PaginaImpresion({ tipo, filas, esUltima, vacia }: { tipo: TipoEntidad; filas: readonly EntradaEstadoCuenta[]; esUltima: boolean; vacia: boolean }) {
+  const rotulos = etiquetasEntroSalio(tipo);
   return (
     <div className="mb-6 overflow-hidden rounded-xl border border-border bg-surface" style={esUltima ? undefined : { breakAfter: 'page' }}>
       <table className="w-full text-sm">
@@ -58,8 +53,8 @@ function PaginaImpresion({ filas, esUltima, vacia }: { filas: readonly EntradaEs
             <th className="px-5 py-3 font-medium">Fecha</th>
             <th className="px-5 py-3 font-medium">Concepto</th>
             <th className="px-5 py-3 font-medium">Referencia</th>
-            <th className="px-5 py-3 font-medium text-right">Cargo</th>
-            <th className="px-5 py-3 font-medium text-right">Abono</th>
+            <th className="px-5 py-3 font-medium text-right">{rotulos.colCargo}</th>
+            <th className="px-5 py-3 font-medium text-right">{rotulos.colAbono}</th>
           </tr>
         </thead>
         <tbody>
@@ -71,16 +66,18 @@ function PaginaImpresion({ filas, esUltima, vacia }: { filas: readonly EntradaEs
   );
 }
 
-function TotalesImpresion({ entradas, saldoFinal, filtradoPorTipo, saldoActual }: Props) {
+function TotalesImpresion({ tipo, entradas, saldoFinal, filtradoPorTipo, saldoActual }: Props) {
+  const rotulos = etiquetasEntroSalio(tipo);
   const totales = totalesEstadoCuenta(entradas);
+  const lectura = lecturaSaldo(tipo, saldoActual ?? saldoFinal);
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex w-full max-w-xs justify-between text-sm">
-        <span className="text-text-secondary">Total cargos</span>
+        <span className="text-text-secondary">{rotulos.totalCargo}</span>
         <span className="font-medium text-text-primary">{fmt(totales.totalCargos)}</span>
       </div>
       <div className="flex w-full max-w-xs justify-between text-sm">
-        <span className="text-text-secondary">Total abonos</span>
+        <span className="text-text-secondary">{rotulos.totalAbono}</span>
         <span className="font-medium text-text-primary">{fmt(totales.totalAbonos)}</span>
       </div>
       <div className="flex w-full max-w-xs justify-between border-t border-border pt-2 text-base">
@@ -93,14 +90,17 @@ function TotalesImpresion({ entradas, saldoFinal, filtradoPorTipo, saldoActual }
           <span className="font-bold text-text-primary">{fmt(saldoActual)}</span>
         </div>
       )}
+      <p className="max-w-xs text-right text-sm font-semibold text-text-primary">
+        {lectura.situacion === 'al_dia' ? lectura.texto : `${lectura.texto} ${fmt(lectura.monto)}`}
+      </p>
       <p className="max-w-xs text-right text-xs text-text-muted">
-        {filtradoPorTipo ? `Cargos y abonos de las ${totales.filas} filas filtradas; el saldo final es el de toda la cuenta.` : `Totales de las ${totales.filas} filas mostradas, en USD.`}
+        {filtradoPorTipo ? `Totales de las ${totales.filas} filas filtradas; el saldo final es el de toda la cuenta.` : `Totales de las ${totales.filas} filas mostradas, en USD.`}
       </p>
     </div>
   );
 }
 
-/** Versión IMPRESA del estado de cuenta: la tabla clásica (fecha, concepto, referencia, cargo, abono) y los totales.
+/** Versión IMPRESA del estado de cuenta: la tabla clásica (fecha, concepto, referencia, facturas, pagos) y los totales.
  *  Máximo MOVIMIENTOS_POR_PAGINA_IMPRESION filas por página (cada trozo en su tabla, con el encabezado repetido); los
  *  totales y saldos van en la última. Solo se ve al imprimir; se mantiene aparte de la tabla interactiva. */
 function EstadoCuentaTablaImpresion(props: Props) {
@@ -108,7 +108,7 @@ function EstadoCuentaTablaImpresion(props: Props) {
   return (
     <div className="hidden print:block">
       {paginas.map((filas, i) => (
-        <PaginaImpresion key={i} filas={filas} esUltima={i === paginas.length - 1} vacia={props.entradas.length === 0} />
+        <PaginaImpresion key={i} tipo={props.tipo} filas={filas} esUltima={i === paginas.length - 1} vacia={props.entradas.length === 0} />
       ))}
       <TotalesImpresion {...props} />
     </div>

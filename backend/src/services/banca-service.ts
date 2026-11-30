@@ -6,7 +6,9 @@ import { mensajeDeErrorBd } from '../utils/errores-bd.js';
 import { leerPaginado } from '../utils/paginacion.js';
 import { logger } from '../utils/logger.js';
 import { MENSAJE_REPORTES_TELEGRAM_PENDIENTE } from './grupo-silencio-service.js';
-import type { CrearBancaInput, ActualizarBancaInput, CrearMovimientoInput } from '../schemas/cochinito.js';
+import type { CrearMovimientoInput } from '../schemas/cochinito.js';
+import { TIPOS_WALLET, type ActualizarBancaWalletInput, type CrearBancaWalletInput, type TipoWallet } from '../schemas/banca-wallet.js';
+import { ordenarCuentasGlobal } from '../utils/orden-cuentas.js';
 import { reglaDeBanca, type ReglaComisionAutomatica } from '../utils/comision-automatica.js';
 import { subtipoAdelantoDeMovimiento } from '../utils/movimiento-adelanto.js';
 
@@ -40,6 +42,14 @@ export interface Banca {
   grupoWallet: GrupoWallet | null;
   /** Comisión automática de la cuenta; null si no tiene (o la migración aún no se aplicó). */
   comisionAuto: ReglaComisionAutomatica | null;
+  /** Tipo de cuenta de la Wallet nueva (10 tipos); null = sin tipo guardado (o la migración aún no se aplicó). */
+  tipoWallet?: TipoWallet | null;
+  numeroCuenta?: string | null;
+  /** Umbral de aviso en pantalla (D-21): null = apagado (o la migración aún no se aplicó). */
+  saldoMinimo?: number | null;
+  saldoMaximo?: number | null;
+  /** Posición global (D-11 b). Ausente = la migración aún no se aplicó; null = aplicada pero sin orden guardado. */
+  orden?: number | null;
 }
 
 export interface Movimiento {
@@ -115,6 +125,12 @@ function mapBanca(row: Record<string, unknown>): Banca {
     grupoWallet: (GRUPOS_WALLET as readonly string[]).includes(row.grupo_wallet as string) ? (row.grupo_wallet as GrupoWallet) : null,
     // Sin la migración las columnas no vienen en la fila: null (sin comisión automática).
     comisionAuto: reglaDeBanca(row),
+    // Sin la migración las columnas no vienen en la fila y los campos no viajan: el frontend sabe así que aún no están disponibles.
+    ...('tipo_wallet' in row ? { tipoWallet: (TIPOS_WALLET as readonly string[]).includes(row.tipo_wallet as string) ? (row.tipo_wallet as TipoWallet) : null } : {}),
+    ...('numero_cuenta' in row ? { numeroCuenta: typeof row.numero_cuenta === 'string' && row.numero_cuenta ? row.numero_cuenta : null } : {}),
+    ...('saldo_minimo' in row ? { saldoMinimo: aNumeroONull(row.saldo_minimo) } : {}),
+    ...('saldo_maximo' in row ? { saldoMaximo: aNumeroONull(row.saldo_maximo) } : {}),
+    ...('orden' in row ? { orden: aNumeroONull(row.orden) } : {}),
   };
 }
 
@@ -181,7 +197,8 @@ export async function listarBancas(opts: ListarBancasOpts = {}): Promise<Banca[]
   }
   const { data, error } = await query;
   if (error || !data) return [];
-  return data.map(mapBanca);
+  // El orden global se aplica en memoria: así listar no depende de que la columna `orden` exista.
+  return ordenarCuentasGlobal(data.map(mapBanca));
 }
 
 export async function listarMovimientos(): Promise<Movimiento[]> {
@@ -249,13 +266,20 @@ export async function obtenerDetalleMovimiento(id: string, opts: OpcionesDetalle
 }
 
 /** Campos opcionales de bancas que dependen de una migración: si la columna falta se degrada sin ellos. */
-type CamposBanca = { color?: unknown; telegramChatId?: unknown; telegramReportesActivos?: unknown; imagenUrl?: unknown; grupoWallet?: unknown };
+type CamposBanca = {
+  color?: unknown; telegramChatId?: unknown; telegramReportesActivos?: unknown; imagenUrl?: unknown; grupoWallet?: unknown;
+  tipoWallet?: unknown; numeroCuenta?: unknown; saldoMinimo?: unknown; saldoMaximo?: unknown;
+};
 
 /** Pasa los campos del schema a columnas de BD (telegramChatId -> telegram_chat_id, imagenUrl -> imagen_url). */
 function aColumnas<T extends CamposBanca>(campos: T): Record<string, unknown> {
-  const { telegramChatId, telegramReportesActivos, imagenUrl, grupoWallet, ...resto } = campos;
+  const { telegramChatId, telegramReportesActivos, imagenUrl, grupoWallet, tipoWallet, numeroCuenta, saldoMinimo, saldoMaximo, ...resto } = campos;
   return {
     ...resto,
+    ...(tipoWallet === undefined ? {} : { tipo_wallet: tipoWallet }),
+    ...(numeroCuenta === undefined ? {} : { numero_cuenta: numeroCuenta }),
+    ...(saldoMinimo === undefined ? {} : { saldo_minimo: saldoMinimo }),
+    ...(saldoMaximo === undefined ? {} : { saldo_maximo: saldoMaximo }),
     ...(grupoWallet === undefined ? {} : { grupo_wallet: grupoWallet }),
     ...(telegramChatId === undefined ? {} : { telegram_chat_id: telegramChatId }),
     ...(telegramReportesActivos === undefined ? {} : { telegram_reportes_activos: telegramReportesActivos }),
@@ -263,7 +287,10 @@ function aColumnas<T extends CamposBanca>(campos: T): Record<string, unknown> {
   };
 }
 
-const COLUMNAS_OPCIONALES = ['color', 'telegram_chat_id', 'telegram_reportes_activos', 'imagen_url', 'grupo_wallet'] as const;
+const COLUMNAS_OPCIONALES = [
+  'color', 'telegram_chat_id', 'telegram_reportes_activos', 'imagen_url', 'grupo_wallet',
+  'tipo_wallet', 'numero_cuenta', 'saldo_minimo', 'saldo_maximo',
+] as const;
 
 export const MENSAJE_TELEGRAM_BANCA_PENDIENTE =
   'El grupo de Telegram por cuenta aún no está habilitado en la base de datos (falta aplicar migration_bancas_telegram_chat.sql). Guarda sin grupo o aplica la migración.';
@@ -274,11 +301,18 @@ export const MENSAJE_IMAGEN_BANCA_PENDIENTE =
 export const MENSAJE_GRUPO_WALLET_PENDIENTE =
   'El grupo de cuenta de la Wallet aún no está habilitado en la base de datos (falta aplicar migration_bancas_grupo_wallet.sql). Guarda sin grupo o aplica la migración.';
 
+export const MENSAJE_CUENTAS_WALLET_PENDIENTE =
+  'Los tipos de cuenta, el número de cuenta y los saldos mínimo y máximo aún no están habilitados en la base de datos (falta aplicar migration_cuentas_tipos_orden_umbrales.sql). Guarda sin esos datos o aplica la migración.';
+
 /** Columnas que no se descartan en silencio si faltan y se intentaba guardar un valor (no el de por defecto), con su mensaje. */
 const MENSAJE_PENDIENTE_POR_COLUMNA: Readonly<Record<string, string>> = {
   telegram_chat_id: MENSAJE_TELEGRAM_BANCA_PENDIENTE,
   imagen_url: MENSAJE_IMAGEN_BANCA_PENDIENTE,
   grupo_wallet: MENSAJE_GRUPO_WALLET_PENDIENTE,
+  tipo_wallet: MENSAJE_CUENTAS_WALLET_PENDIENTE,
+  numero_cuenta: MENSAJE_CUENTAS_WALLET_PENDIENTE,
+  saldo_minimo: MENSAJE_CUENTAS_WALLET_PENDIENTE,
+  saldo_maximo: MENSAJE_CUENTAS_WALLET_PENDIENTE,
   telegram_reportes_activos: MENSAJE_REPORTES_TELEGRAM_PENDIENTE,
 };
 
@@ -330,7 +364,7 @@ async function escribirDegradando(
 
 export type ResultadoBanca = { banca: Banca } | { error: string; pendiente?: boolean };
 
-export async function crearBanca(input: CrearBancaInput): Promise<ResultadoBanca> {
+export async function crearBanca(input: CrearBancaWalletInput): Promise<ResultadoBanca> {
   const base = { nombre: input.nombre, tipo: input.tipo, moneda: input.moneda, descripcion: input.descripcion, saldo: 0 };
   // Solo lo que venga: una banca sin color ni grupo no depende de las columnas opcionales.
   const completo: Record<string, unknown> = {
@@ -341,6 +375,11 @@ export async function crearBanca(input: CrearBancaInput): Promise<ResultadoBanca
     ...(input.telegramReportesActivos === false ? { telegram_reportes_activos: false } : {}),
     ...(input.imagenUrl ? { imagen_url: input.imagenUrl } : {}),
     ...(input.grupoWallet ? { grupo_wallet: input.grupoWallet } : {}),
+    ...(input.tipoWallet ? { tipo_wallet: input.tipoWallet } : {}),
+    ...(input.numeroCuenta ? { numero_cuenta: input.numeroCuenta } : {}),
+    // Umbrales apagados (null) no se escriben: la cuenta no depende de las columnas.
+    ...(input.saldoMinimo != null ? { saldo_minimo: input.saldoMinimo } : {}),
+    ...(input.saldoMaximo != null ? { saldo_maximo: input.saldoMaximo } : {}),
   };
   const r = await escribirDegradando(completo, c => supabaseAdmin.from('bancas').insert(c).select().single());
   if ('pendiente' in r) return { error: r.mensaje, pendiente: true };
@@ -355,7 +394,7 @@ export async function leerTelegramChatIdBanca(id: string): Promise<string | null
   return typeof valor === 'string' && valor ? valor : null;
 }
 
-export async function actualizarBanca(id: string, campos: ActualizarBancaInput): Promise<ResultadoBanca> {
+export async function actualizarBanca(id: string, campos: ActualizarBancaWalletInput): Promise<ResultadoBanca> {
   const r = await escribirDegradando(aColumnas(campos), c =>
     supabaseAdmin.from('bancas').update(c).eq('id', id).select().maybeSingle()
   );
@@ -411,11 +450,12 @@ export async function desarchivarBanca(id: string): Promise<boolean> {
 export const MENSAJE_MONEDA_NO_COINCIDE =
   'La moneda del movimiento no coincide con la de la cuenta de origen. Actualiza la pantalla e intenta de nuevo.';
 
-/** Moneda de una cuenta (mayúsculas), o null si no existe / no se puede leer. */
-async function monedaDeBanca(id: string): Promise<string | null> {
-  const { data } = await supabaseAdmin.from('bancas').select('moneda').eq('id', id).maybeSingle();
-  const moneda = (data as { moneda?: unknown } | null)?.moneda;
-  return typeof moneda === 'string' && moneda ? moneda.trim().toUpperCase() : null;
+/** Moneda y estado de una cuenta antes de insertar un movimiento manual. */
+async function leerBancaDelMovimiento(id: string): Promise<{ moneda: string; archivada: boolean } | null> {
+  const { data } = await supabaseAdmin.from('bancas').select('moneda, archivada').eq('id', id).maybeSingle();
+  const banca = data as { moneda?: unknown; archivada?: boolean | null } | null;
+  if (typeof banca?.moneda !== 'string' || !banca.moneda.trim()) return null;
+  return { moneda: banca.moneda.trim().toUpperCase(), archivada: Boolean(banca.archivada) };
 }
 
 /** Crea un movimiento de ingreso, egreso o transferencia. El trigger SQL ajusta el saldo. */
@@ -424,14 +464,17 @@ export async function crearMovimiento(
   registradoPor: string,
   /** `montoUsd`: equivalente en USD que se guarda (adelanto/anticipo desde una cuenta en Bs). Sin él, el movimiento no guarda USD. */
   extra: { montoUsd?: number | null } = {}
-): Promise<{ movimiento: Movimiento } | { error: string }> {
+): Promise<{ movimiento: Movimiento } | { error: string; codigo?: 409 }> {
   const esTransferencia = input.tipo === 'transferencia';
   // La moneda efectiva es SIEMPRE la de la cuenta de origen: la del body no se confía (evita registrar Bs como USD).
-  const monedaOrigen = await monedaDeBanca(input.bancaId);
-  if (!monedaOrigen) return { error: 'La cuenta de origen no existe.' };
-  if (input.moneda.trim().toUpperCase() !== monedaOrigen) return { error: MENSAJE_MONEDA_NO_COINCIDE };
-  if (esTransferencia && (!input.bancaDestinoId || !(await monedaDeBanca(input.bancaDestinoId)))) {
-    return { error: 'La cuenta destino no existe.' };
+  const origen = await leerBancaDelMovimiento(input.bancaId);
+  if (!origen) return { error: 'La cuenta de origen no existe.' };
+  if (origen.archivada) return { codigo: 409, error: 'La cuenta de origen está archivada.' };
+  if (input.moneda.trim().toUpperCase() !== origen.moneda) return { error: MENSAJE_MONEDA_NO_COINCIDE };
+  if (esTransferencia) {
+    const destino = input.bancaDestinoId ? await leerBancaDelMovimiento(input.bancaDestinoId) : null;
+    if (!destino) return { error: 'La cuenta destino no existe.' };
+    if (destino.archivada) return { codigo: 409, error: 'La cuenta de destino está archivada.' };
   }
   // Egreso con proveedor = adelanto; ingreso con cliente = anticipo: nace como documento del estado de cuenta (con su
   // correlativo AD-/AC- que asigna el trigger y su grupo), listo para cruzarlo con facturas.
@@ -442,7 +485,7 @@ export async function crearMovimiento(
       tipo: input.tipo,
       monto: input.monto,
       monto_destino: esTransferencia ? (input.montoDestino ?? null) : null,
-      moneda: monedaOrigen,
+      moneda: origen.moneda,
       descripcion: input.descripcion,
       banca_origen_id: input.bancaId,
       banca_destino_id: esTransferencia ? input.bancaDestinoId : null,

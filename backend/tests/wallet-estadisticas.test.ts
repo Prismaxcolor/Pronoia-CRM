@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   agruparPorCategoria, conVariacion, diasEnRango, granularidadPara, prepararFlujo, serieFlujo, tablaEfectivo, topGastos, totalesFlujo,
 } from '../../frontend/src/features/wallet/estadisticas/estadisticas-logica';
+import { bancasFueraDelFlujo } from '../../frontend/src/features/wallet/estadisticas/estadisticas-filtros';
 import { resumenActivos, saldoPorMoneda, saldosNegativos, saldosPorCuenta } from '../../frontend/src/features/wallet/estadisticas/estadisticas-saldos';
 import { tabDesdeTexto, usaMovimientos } from '../../frontend/src/features/wallet/estadisticas/estadisticas-tabs';
 import type { Banca, CategoriaWallet, Movimiento } from '../../shared/types/index.js';
@@ -22,6 +23,70 @@ const banca = (id: string, extra: Partial<Banca> = {}): Banca => ({
 const rango = { desde: '2026-11-01', hasta: '2026-11-10' };
 
 describe('prepararFlujo', () => {
+  it('trata pagos, adelantos, cobros, anticipos y préstamos como traspasos', () => {
+    const p = prepararFlujo([
+      mov({ subtipo: 'pago', moneda: 'VES' }),
+      mov({ subtipo: 'adelanto' }),
+      mov({ tipo: 'ingreso', subtipo: 'cobro' }),
+      mov({ tipo: 'ingreso', subtipo: 'anticipo' }),
+      mov({ proveedorId: 'proveedor' }),
+      mov({ tipo: 'ingreso', clienteId: 'cliente' }),
+      mov({ descripcion: 'Préstamo PRE-0042 · desembolso' }),
+      mov({ descripcion: 'Adelanto PRE-0032 · desembolso' }),
+      mov({ tipo: 'ingreso', subtipo: 'cobro', anulado: true }),
+      mov({ subtipo: 'pago', fecha: '2026-11-11' }),
+      mov({ proveedorId: 'proveedor', comisionDeId: 'pago', monto: 1.13 }),
+      mov({ subtipo: 'pago', mesaComisionDeId: 'mesa', monto: 2.25 }),
+      mov({ tipo: 'ingreso', monto: 40.11 }),
+      mov({ descripcion: 'Pago de nómina semanal', monto: 20 }),
+    ], rango, { categorias: new Map() });
+
+    expect(totalesFlujo(p)).toEqual({ ingresos: 40.11, egresos: 23.38, neto: 16.73, cantidadIngresos: 1, cantidadEgresos: 3 });
+    expect(p.traspasos).toBe(8);
+    expect(p.sinEquivalente).toBe(0);
+    expect(serieFlujo(rango, p, 'dia')[4]?.neto).toBe(16.73);
+  });
+
+  it('reconoce ajustes por categoría o por una descripción de ajuste y conserva los demás gastos', () => {
+    const categorias = new Map([['aj', cat('aj', 'Ajuste de saldo')], ['sub', cat('sub', 'Ajuste de saldo', 'otra')]]);
+    const movimientos = [
+      mov({ tipo: 'ingreso', categoriaId: 'aj', monto: 0 }),
+      mov({ descripcion: 'Ajuste de saldo: cuadre', moneda: 'VES' }),
+      mov({ tipo: 'ingreso', descripcion: 'SALDO INCIAL' }),
+      mov({ descripcion: 'ACTUALIZACIÓN' }),
+      mov({ descripcion: 'Cambio de repuesto y ajuste mecánico', categoriaId: 'sub' }),
+      mov({ descripcion: 'Prueba de calidad del equipo' }),
+    ];
+    const p = prepararFlujo(movimientos, rango, { categorias });
+
+    expect(p.traspasos).toBe(4);
+    expect(p.egresos).toHaveLength(2);
+    expect(p.ingresos).toEqual([]);
+    expect(p.sinEquivalente).toBe(0);
+    expect(prepararFlujo(movimientos, rango).egresos).toHaveLength(3);
+  });
+
+  it('excluye del flujo las cuentas Citibank sin contarlas en el resumen de traspasos', () => {
+    const bancasExcluidas = bancasFueraDelFlujo([
+      banca('c1', { nombre: 'CITI BANK PRONOIA' }),
+      banca('c2', { nombre: 'Citibank - Access Account' }),
+      banca('c3', { nombre: 'Citi Ahorros' }),
+      banca('b1', { nombre: 'Caja Efectivo' }),
+      banca('b2', { nombre: 'Citicorp Servicios' }),
+    ]);
+    const p = prepararFlujo([
+      mov({ bancaOrigenId: 'c1', subtipo: 'pago' }),
+      mov({ tipo: 'ingreso', bancaOrigenId: 'c2' }),
+      mov({ bancaOrigenId: 'c3', comisionDeId: 'otro' }),
+      mov({ bancaOrigenId: 'b2' }),
+      mov({ bancaOrigenId: 'b1' }),
+    ], rango, { categorias: new Map(), bancasExcluidas });
+
+    expect(p.egresos.map(m => m.bancaId)).toEqual(['b2', 'b1']);
+    expect(p.ingresos).toEqual([]);
+    expect(p.traspasos).toBe(0);
+  });
+
   it('excluye anulados, transferencias y fechas fuera del rango', () => {
     const p = prepararFlujo([
       mov({ tipo: 'ingreso', monto: 100 }),

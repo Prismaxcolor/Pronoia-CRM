@@ -156,7 +156,7 @@ function ListadoTerceros(props: Props) {
         <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <p className="font-medium">No se pudieron calcular los saldos.</p>
           <p className="mt-0.5 text-xs">{saldos.mensajeError} La lista de {t.plural} sigue disponible sin importes.</p>
-          <button type="button" onClick={saldos.reintentar} className="mt-2 flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-red-100">
+          <button type="button" onClick={saldos.reintentar} className="mt-2 flex items-center gap-1.5 rounded-lg border border-red-300 bg-surface px-3 py-1.5 text-xs font-medium hover:bg-red-100">
             <RefreshCw size={14} aria-hidden="true" /> Reintentar
           </button>
         </div>

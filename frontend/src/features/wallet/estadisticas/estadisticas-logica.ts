@@ -38,22 +38,50 @@ export interface MovUsd {
 export interface FlujoPreparado {
   ingresos: MovUsd[];
   egresos: MovUsd[];
+  /** Filas de terceros y ajustes de saldo del período, fuera del flujo. */
+  traspasos: number;
   /** Ingresos/egresos del rango que no se pudieron pasar a USD (no entran en ninguna suma). */
   sinEquivalente: number;
   /** De `sinEquivalente`, cuántos son egresos (los que afectan a Gastos). */
   sinEquivalenteEgresos: number;
 }
 
+export interface CriterioFlujoWallet {
+  categorias: ReadonlyMap<string, CategoriaWallet>;
+  bancasExcluidas?: ReadonlySet<string>;
+}
+
+const CATEGORIA_AJUSTE = 'ajuste de saldo';
+const SALDO_HISTORICO = /^saldo\s+(inicial|incial|actual|real|actualizado|a mantener)\b/i;
+const DESEMBOLSO_NOMINA = /^(?:préstamo|adelanto) PRE-\d+ · desembolso$/i;
+
+function esTraspaso(m: Movimiento, categorias: CriterioFlujoWallet['categorias']): boolean {
+  if (m.comisionDeId || m.mesaComisionDeId) return false;
+  if (m.subtipo || m.proveedorId || m.clienteId) return true;
+  const categoria = m.categoriaId ? categorias.get(m.categoriaId) : undefined;
+  if (categoria?.padreId === null && categoria.nombre.trim().toLowerCase() === CATEGORIA_AJUSTE) return true;
+  const descripcion = m.descripcion.trim();
+  // Las aperturas y los cuadres manuales anteriores a la categoría se registraban con estas descripciones.
+  return DESEMBOLSO_NOMINA.test(descripcion) || SALDO_HISTORICO.test(descripcion)
+    || /^ajuste de saldo\s*:/i.test(descripcion) || /^(ajuste|actualizaci[oó]n)$/i.test(descripcion);
+}
+
 /** Ingresos y egresos vigentes del rango, ya en USD. Devuelve estructuras nuevas; no toca la lista recibida. */
-export function prepararFlujo(movimientos: readonly Movimiento[], rango: RangoFechas): FlujoPreparado {
+export function prepararFlujo(movimientos: readonly Movimiento[], rango: RangoFechas, criterio?: CriterioFlujoWallet): FlujoPreparado {
   const ingresos: MovUsd[] = [];
   const egresos: MovUsd[] = [];
+  let traspasos = 0;
   let sinEquivalente = 0;
   let sinEquivalenteEgresos = 0;
   for (const m of movimientos) {
     if (m.anulado || (m.tipo !== 'ingreso' && m.tipo !== 'egreso')) continue;
+    if (criterio?.bancasExcluidas?.has(m.bancaOrigenId)) continue;
     const dia = diaDe(m);
     if (!dia || dia < rango.desde || dia > rango.hasta) continue;
+    if (criterio && esTraspaso(m, criterio.categorias)) {
+      traspasos += 1;
+      continue;
+    }
     const usd = montoUsdDe(m);
     if (usd === null) { sinEquivalente += 1; if (m.tipo === 'egreso') sinEquivalenteEgresos += 1; continue; }
     const fila: MovUsd = {
@@ -62,7 +90,7 @@ export function prepararFlujo(movimientos: readonly Movimiento[], rango: RangoFe
     };
     (m.tipo === 'ingreso' ? ingresos : egresos).push(fila);
   }
-  return { ingresos, egresos, sinEquivalente, sinEquivalenteEgresos };
+  return { ingresos, egresos, traspasos, sinEquivalente, sinEquivalenteEgresos };
 }
 
 export const sumarUsd = (items: readonly MovUsd[]): number => redondear2(items.reduce((s, i) => s + i.usd, 0));
@@ -156,7 +184,7 @@ const filaBase = (clave: string, id: string | null, nombre: string, color: strin
 
 const masGrande = (a: FilaCategoria, b: FilaCategoria): number => b.usd - a.usd || a.nombre.localeCompare(b.nombre, 'es');
 
-function raizDe(id: string | null, indice: ReadonlyMap<string, CategoriaWallet>): { raiz: CategoriaWallet | null; hoja: CategoriaWallet | null; clave: string } {
+export function raizDe(id: string | null, indice: ReadonlyMap<string, CategoriaWallet>): { raiz: CategoriaWallet | null; hoja: CategoriaWallet | null; clave: string } {
   if (id === null) return { raiz: null, hoja: null, clave: 'sin' };
   const hoja = indice.get(id);
   if (!hoja) return { raiz: null, hoja: null, clave: 'otra' };
@@ -208,7 +236,7 @@ export function conVariacion(filas: readonly FilaCategoria[], anteriores: readon
 
 /** Los `limite` gastos más grandes del período. */
 export function topGastos(egresos: readonly MovUsd[], limite: number): MovUsd[] {
-  return [...egresos].sort((a, b) => b.usd - a.usd || (a.dia < b.dia ? 1 : -1)).slice(0, limite);
+  return [...egresos].sort((a, b) => b.usd - a.usd || (a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, limite);
 }
 
 export interface FilaEfectivo {

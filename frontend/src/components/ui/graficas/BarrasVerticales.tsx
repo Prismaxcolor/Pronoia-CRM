@@ -93,7 +93,7 @@ function BarrasVerticales({ categorias, series, apilada = false, formatoValor = 
         <svg width={ancho} height={alto} aria-hidden="true" className="block">
           {modelo.eje.ticks.map((t, i) => (
             <g key={t}>
-              <line x1={izq} x2={ancho - pad.derecha} y1={y(t)} y2={y(t)} stroke={t === 0 ? COLOR_EJE : COLOR_GUIA} strokeWidth={1} />
+              <line x1={izq} x2={ancho - pad.derecha} y1={y(t)} y2={y(t)} strokeWidth={1} style={{ stroke: t === 0 ? COLOR_EJE : COLOR_GUIA }} />
               <text x={izq - 6} y={y(t) + 3.5} textAnchor="end" fontSize={10} fill={COLOR_EJE}>{modelo.etiquetasY[i]}</text>
             </g>
           ))}

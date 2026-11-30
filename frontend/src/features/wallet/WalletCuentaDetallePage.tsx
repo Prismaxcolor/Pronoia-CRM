@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Archive, ArchiveRestore, ArrowLeft, ListOrdered, Pencil, Wallet } from 'lucide-react';
 import type { Banca, TipoBanca } from '@shared/types/index.js';
@@ -6,12 +7,16 @@ import { formatearNumero } from '../../lib/formato';
 import { nombreDeColor } from '../../lib/color-banca';
 import { textoEquivalenteTotal } from '../cochinito/equivalente-usd';
 import { useTasasUsd } from '../cochinito/useTasasUsd';
-import IconoGrupo from './IconoGrupo';
+import IconoTipoCuenta from './IconoTipoCuenta';
+import RegistrosRecientes from './RegistrosRecientes';
+import { MAXIMO_DETALLE_CUENTA } from './inicio-recientes';
 import { useCuentasWallet } from './useCuentasWallet';
 import { useGestionCuentas, type GestionCuentas } from './useGestionCuentas';
 import { colorCuenta, rutaRegistros } from './wallet-cuentas-logica';
 import { MONTO_OCULTO, defGrupo, formatearMonto, grupoDeBanca } from './wallet-grupos';
 import { useWalletPrefs } from './wallet-prefs';
+import { etiquetaTipoWallet } from './wallet-tipos-cuenta';
+import SaldoCuentaDetalle, { AvisoUmbralCuenta } from './saldo/SaldoCuentaDetalle';
 
 const ETIQUETA_TIPO: Record<TipoBanca, string> = {
   banco_nacional: 'Banco nacional',
@@ -53,12 +58,16 @@ function Acciones({ banca, gestion }: { banca: Banca; gestion: GestionCuentas })
   );
 }
 
-function Contenido({ banca, gestion }: { banca: Banca; gestion: GestionCuentas }) {
-  const { ocultarCantidades, cuentasOcultas } = useWalletPrefs();
+function Contenido({ banca, gestion, onCambio }: { banca: Banca; gestion: GestionCuentas; onCambio: () => void }) {
+  const { ocultarCantidades } = useWalletPrefs();
   const tasas = useTasasUsd();
   const grupo = grupoDeBanca(banca);
-  const enmascarar = ocultarCantidades || cuentasOcultas.has(banca.id);
+  const enmascarar = ocultarCantidades;
   const colorNombre = nombreDeColor(banca.color);
+  const idsCuenta = useMemo(() => [banca.id], [banca.id]);
+  const [versionSaldo, setVersionSaldo] = useState(0);
+  // Un registro editado o anulado cambia el saldo: se recarga la cuenta y se vuelve a pedir el gráfico.
+  const alCambiarRegistro = (): void => { setVersionSaldo(v => v + 1); onCambio(); };
   return (
     <div>
       <Link to="/wallet/cuentas" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-w-acento focus:outline-none focus-visible:ring-2 focus-visible:ring-w-acento">
@@ -66,16 +75,18 @@ function Contenido({ banca, gestion }: { banca: Banca; gestion: GestionCuentas }
       </Link>
       <section aria-label="Detalle de la cuenta" className="mb-5 rounded-2xl bg-w-tarjeta p-4">
         <div className="flex items-center gap-4">
-          <IconoGrupo grupo={grupo} imagenUrl={banca.imagenUrl} colorPropio={banca.color ? colorCuenta(banca, grupo) : undefined} />
+          <IconoTipoCuenta tipoWallet={banca.tipoWallet} grupo={grupo} imagenUrl={banca.imagenUrl} tamano={88} colorPropio={colorCuenta(banca, grupo)} />
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{banca.nombre}</h2>
+            <h2 className="break-words text-xl font-semibold">{banca.nombre}</h2>
+            <p className="text-sm text-w-texto2">{banca.tipoWallet ? etiquetaTipoWallet(banca.tipoWallet) : defGrupo(grupo).etiqueta}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {banca.archivada && <Insignia forma="cuadrada" icono={<Archive size={10} />}>Archivada</Insignia>}
               {banca.puedeEditar === false && <Insignia forma="cuadrada">Solo consulta</Insignia>}
             </div>
           </div>
         </div>
-        <p className={`mt-4 text-4xl font-bold tabular-nums ${banca.saldo < 0 && !enmascarar ? 'text-w-negativo' : ''}`}>
+        <p className="mt-4 text-xs font-medium uppercase tracking-wide text-w-texto2">Hoy</p>
+        <p className={`text-4xl font-bold tabular-nums ${banca.saldo < 0 && !enmascarar ? 'text-w-negativo' : ''}`}>
           {enmascarar ? MONTO_OCULTO : formatearMonto(banca.saldo, banca.moneda)}
           {banca.saldo < 0 && !enmascarar && <span className="sr-only"> (saldo negativo)</span>}
         </p>
@@ -83,7 +94,10 @@ function Contenido({ banca, gestion }: { banca: Banca; gestion: GestionCuentas }
           <p className={`mt-1 text-sm tabular-nums ${tasas.tasas.binance ? 'text-w-texto2' : 'text-amber-800'}`}>{textoEquivalenteTotal(banca.saldo, tasas.tasas.binance)}</p>
         )}
         <p className="mt-1 text-xs text-w-texto2">Saldo actual: lo que ha entrado menos lo que ha salido.</p>
+        <AvisoUmbralCuenta banca={banca} />
+        <SaldoCuentaDetalle banca={banca} ocultar={enmascarar} version={versionSaldo} />
       </section>
+      <RegistrosRecientes idsSeleccionados={idsCuenta} idsVisibles={idsCuenta} versionDatos={0} onCambio={alCambiarRegistro} maximo={MAXIMO_DETALLE_CUENTA} />
       {banca.saldo < 0 && (
         <ul className="mb-5">
           <AlertaItem severidad="amarilla" texto="Esta cuenta tiene saldo negativo" detalle="Ha salido más dinero del que se registró como entrada. Revisa si falta registrar un ingreso o un saldo inicial." />
@@ -121,7 +135,7 @@ function WalletCuentaDetallePage() {
   }
   return (
     <>
-      <Contenido banca={banca} gestion={gestion} />
+      <Contenido banca={banca} gestion={gestion} onCambio={recargar} />
       {gestion.modal}
     </>
   );

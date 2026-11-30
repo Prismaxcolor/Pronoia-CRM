@@ -1,17 +1,26 @@
 import { supabaseAdmin } from '../config/supabase.js';
 import { falloNomina, type FalloNomina } from '../utils/nomina-errores.js';
 import { esFuncionInexistente } from '../utils/transaccion-edicion.js';
-import type { EstadoPrestamo, Prestamo, TipoPrestamo } from '../../../shared/types/nomina.js';
-import type { ActualizarPrestamoInput, CrearPrestamoInput } from '../schemas/nomina.js';
+import type { EstadoPrestamo, Prestamo, TipoPrestamo, TipoTrabajador } from '../../../shared/types/nomina.js';
+import { TIPOS_TRABAJADOR, type ActualizarPrestamoInput, type CrearPrestamoInput } from '../schemas/nomina.js';
 import { pagosDePrestamos } from './nomina-prestamo-pago-lectura.js';
 
 const LIMITE_PRESTAMOS = 1000;
-const COLUMNAS = '*, trabajador:nomina_trabajadores(nombres, apellidos)';
+const COLUMNAS = '*, trabajador:nomina_trabajadores(nombres, apellidos, tipo)';
 
 type Fila = Record<string, unknown>;
 
+function trabajadorDe(row: Fila): { nombres?: string; apellidos?: string; tipo?: string } | null {
+  return row.trabajador as { nombres?: string; apellidos?: string; tipo?: string } | null;
+}
+
+function tipoDe(row: Fila): TipoTrabajador | null {
+  const tipo = trabajadorDe(row)?.tipo;
+  return (TIPOS_TRABAJADOR as readonly string[]).includes(tipo ?? '') ? (tipo as TipoTrabajador) : null;
+}
+
 function nombreDe(row: Fila): string {
-  const t = row.trabajador as { nombres?: string; apellidos?: string } | null;
+  const t = trabajadorDe(row);
   return t ? `${t.nombres ?? ''} ${t.apellidos ?? ''}`.trim() : '';
 }
 
@@ -21,6 +30,7 @@ export function mapPrestamo(row: Fila): Prestamo {
     numero: Number(row.numero),
     trabajadorId: row.trabajador_id as string,
     trabajadorNombre: nombreDe(row),
+    trabajadorTipo: tipoDe(row),
     tipo: row.tipo as TipoPrestamo,
     montoUsd: Number(row.monto_usd),
     saldoUsd: Number(row.saldo_usd),

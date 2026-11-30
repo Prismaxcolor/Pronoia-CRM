@@ -15,14 +15,20 @@ import { MINIMO_COMISION_BANCARIA_BS, TASA_COMISION_BANCARIA } from '../utils/co
 import { requireAuth, requirePermiso, requireSuperadmin, reqTienePermiso } from '../middlewares/require-auth.js';
 import { requirePermisoOLlave } from '../middlewares/permiso-o-llave.js';
 import { cargarPermisosSiFaltan } from '../middlewares/cargar-permisos.js';
-import { cuerpoConRepetida, ejecutarOperacion, TIPO_OPERACION } from '../services/operaciones-idempotentes-cola.js';
+import { cuerpoConRepetida, ejecutarOperacion, TIPO_OPERACION, tipoDeRecurso } from '../services/operaciones-idempotentes-cola.js';
 import { anularMovimientoBanca, editarMovimientoBanca } from '../services/movimiento-edicion-service.js';
 import { anularTransaccionSchema, editarMovimientoSchema, type EditarMovimientoInput } from '../schemas/transacciones-editar.js';
 import { validarUuidParam } from '../middlewares/validate-uuid-param.js';
 import { validateBody } from '../middlewares/validate.js';
-import { crearBancaSchema, actualizarBancaSchema, crearMovimientoSchema, comisionAutomaticaSchema } from '../schemas/cochinito.js';
+import { crearMovimientoSchema, comisionAutomaticaSchema } from '../schemas/cochinito.js';
+import { actualizarBancaWalletSchema, ajustarSaldoSchema, crearBancaWalletSchema, ordenCuentasSchema } from '../schemas/banca-wallet.js';
+import { ajustarSaldoBanca } from '../services/ajuste-saldo-service.js';
+import { MENSAJE_AJUSTE_ID_REUSADO, MENSAJE_SOLO_ADMIN_AJUSTE_SALDO, mismoObjetivo } from '../utils/ajuste-saldo.js';
+import { ajusteSaldoLimiter } from '../middlewares/rate-limit.js';
+import { guardarOrdenCuentas } from '../services/orden-cuentas-service.js';
 import { guardarReglaDeBanca } from '../services/comision-automatica-service.js';
 import { registrarAuditoria } from '../services/auditoria-service.js';
+import { programarEtiquetadoDeRequest } from '../services/entidades-etiquetado-auto.js';
 import { logger, clienteIp } from '../utils/logger.js';
 import { aplicarCategoriaSiFalta, validarCategoriaDeMovimiento } from '../services/categoria-service.js';
 import { conEquivalenteUsd } from '../services/movimiento-equivalente-service.js';
@@ -45,7 +51,7 @@ router.get('/bancas', requirePermiso('cochinito', 'ver'), async (req, res) => {
 router.post(
   '/bancas',
   requirePermiso('cochinito', 'crear'),
-  validateBody(crearBancaSchema),
+  validateBody(crearBancaWalletSchema),
   async (req, res) => {
     if (req.body.telegramChatId && !puedeCambiarTelegramBanca(req.user!.rol)) {
       res.status(403).json({ error: MENSAJE_SOLO_ADMIN_TELEGRAM });
@@ -85,7 +91,7 @@ router.post(
 router.patch(
   '/bancas/:id',
   requirePermiso('cochinito', 'editar'),
-  validateBody(actualizarBancaSchema),
+  validateBody(actualizarBancaWalletSchema),
   exigirAccesoBancas(async req => [String(req.params.id)]),
   async (req, res) => {
     const id = String(req.params.id);
@@ -120,6 +126,51 @@ router.patch(
       logger.info({ evento: 'banca_telegram_chat_modificado', userId: req.user!.sub, bancaId: id, anterior: anteriorChat, nuevo: nuevoChat });
     }
     res.json(result);
+  }
+);
+
+// Orden GLOBAL de las cuentas (D-11 b): lo ven todos los usuarios. Mueve solo las cuentas indicadas dentro de sus posiciones.
+router.put(
+  '/bancas/orden',
+  requirePermiso('cochinito', 'editar'),
+  validateBody(ordenCuentasSchema),
+  exigirAccesoBancas(async req => req.body.ids as string[]),
+  async (req, res) => {
+    const result = await guardarOrdenCuentas(req.body.ids);
+    if ('error' in result) {
+      res.status(result.codigo).json({ error: result.error });
+      return;
+    }
+    logger.info({ evento: 'banca_orden_modificado', ip: clienteIp(req), userId: req.user!.sub, cuentas: req.body.ids.length });
+    res.json({ ids: result.ids });
+  }
+);
+
+// "Ajustar saldo" (D-07 b): crea un ingreso o egreso por la diferencia con categoría "Ajuste de saldo"; NO edita el saldo.
+// Solo superadmin (corrección contable sin documento de respaldo) y con tope de ritmo por usuario. Con clientRequestId un
+// doble clic o reintento no registra el ajuste dos veces (ligado a la cuenta); el mismo id con OTRO objetivo da 409.
+router.post(
+  '/bancas/:id/ajustar-saldo',
+  validarUuidParam('id'),
+  requireSuperadmin(MENSAJE_SOLO_ADMIN_AJUSTE_SALDO),
+  validateBody(ajustarSaldoSchema),
+  ajusteSaldoLimiter,
+  exigirAccesoBancas(async req => [String(req.params.id)]),
+  async (req, res) => {
+    const id = String(req.params.id);
+    const envio = await ejecutarOperacion(res, tipoDeRecurso(TIPO_OPERACION.walletMovimientoCrear, id), req.body, req.user!.sub, () =>
+      ajustarSaldoBanca(id, req.body, req.user!.sub));
+    if (!envio) return;
+    const { resultado, repetida } = envio;
+    if ('error' in resultado) {
+      res.status(resultado.codigo).json({ error: resultado.error });
+      return;
+    }
+    if (repetida && !mismoObjetivo(resultado.saldoObjetivo, req.body.saldoObjetivo)) {
+      res.status(409).json({ error: MENSAJE_AJUSTE_ID_REUSADO });
+      return;
+    }
+    res.status(repetida ? 200 : 201).json(cuerpoConRepetida(resultado, repetida));
   }
 );
 
@@ -161,7 +212,7 @@ router.put(
   }
 );
 
-router.post('/bancas/:id/archivar', requirePermiso('cochinito', 'editar'), exigirAccesoBancas(async req => [String(req.params.id)]), async (req, res) => {
+router.post('/bancas/:id/archivar', requirePermiso('cochinito', 'eliminar'), exigirAccesoBancas(async req => [String(req.params.id)]), async (req, res) => {
   const id = String(req.params.id);
   const result = await archivarBanca(id);
   if (!result.ok) {
@@ -177,7 +228,7 @@ router.post('/bancas/:id/archivar', requirePermiso('cochinito', 'editar'), exigi
   res.json({ ok: true });
 });
 
-router.post('/bancas/:id/desarchivar', requirePermiso('cochinito', 'editar'), exigirAccesoBancas(async req => [String(req.params.id)]), async (req, res) => {
+router.post('/bancas/:id/desarchivar', requirePermiso('cochinito', 'eliminar'), exigirAccesoBancas(async req => [String(req.params.id)]), async (req, res) => {
   const id = String(req.params.id);
   const ok = await desarchivarBanca(id);
   if (!ok) {
@@ -263,6 +314,8 @@ router.post(
       repetida,
     });
     res.status(repetida ? 200 : 201).json(cuerpoConRepetida(result, repetida));
+    // Etiquetado por persona tras responder y solo si NO es una repetición; nunca afecta lo ya respondido.
+    if (!repetida) programarEtiquetadoDeRequest(req, () => [result.movimiento.id, result.comision?.movimientoId]);
   }
 );
 

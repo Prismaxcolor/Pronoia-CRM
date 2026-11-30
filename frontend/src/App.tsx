@@ -100,6 +100,8 @@ const WalletCuentasPage = lazyConReintento(() => import('./features/wallet/Walle
 const WalletRegistrosPage = lazyConReintento(() => import('./features/wallet/registros/WalletRegistrosPage'));
 const WalletEstadisticasPage = lazyConReintento(() => import('./features/wallet/estadisticas/WalletEstadisticasPage'));
 const WalletTasasPage = lazyConReintento(() => import('./features/wallet/WalletTasasPage'));
+const BandejaSinIdentificarPage = lazyConReintento(() => import('./features/wallet/etiquetas/BandejaSinIdentificarPage'));
+const CatalogoPersonasPage = lazyConReintento(() => import('./features/wallet/etiquetas/CatalogoPersonasPage'));
 const WalletCuentaDetallePage = lazyConReintento(() => import('./features/wallet/WalletCuentaDetallePage'));
 const MesaCambioPage = lazyConReintento(() => import('./features/mesa-cambio/MesaCambioPage'));
 const CambistaDetallePage = lazyConReintento(() => import('./features/mesa-cambio/CambistaDetallePage'));
@@ -269,6 +271,8 @@ function AppRoutes() {
           <Route path="categorias" element={<CategoriasPage embebido />} />
           <Route path="reportes" element={<ReportesWalletPage embebido />} />
           <Route path="tasas" element={<WalletTasasPage />} />
+          <Route path="sin-identificar" element={<BandejaSinIdentificarPage />} />
+          <Route path="personas" element={<CatalogoPersonasPage />} />
         </Route>
         <Route path="/mesa-cambio" element={<ProtectedRoute recurso="mesa_cambio"><RequiereConexion seccion="Mesa de cambio"><MesaCambioPage /></RequiereConexion></ProtectedRoute>} />
         <Route path="/mesa-cambio/:id" element={<ProtectedRoute recurso="mesa_cambio"><RequiereConexion seccion="Mesa de cambio"><CambistaDetallePage /></RequiereConexion></ProtectedRoute>} />

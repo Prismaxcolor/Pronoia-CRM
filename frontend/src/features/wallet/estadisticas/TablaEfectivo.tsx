@@ -17,22 +17,22 @@ interface Fila {
 }
 
 function filasDe(ctx: ContextoEstadisticas): Fila[] {
-  const ing = tablaEfectivo(ctx.actual.ingresos, ctx.dias);
-  const egr = tablaEfectivo(ctx.actual.egresos, ctx.dias);
+  const ing = tablaEfectivo(ctx.actual.ingresos, ctx.diasPromedio);
+  const egr = tablaEfectivo(ctx.actual.egresos, ctx.diasPromedio);
   const ingreso = (v: number | null): string => (v === null ? '---' : ctx.fmt(v));
   const gasto = (v: number | null): string => (v === null ? '---' : ctx.fmt(montoConSigno(v, 'egreso')));
   return [
     { nombre: 'Cantidad', ingresos: formatearNumero(ing.cantidad), gastos: formatearNumero(egr.cantidad), esMonto: false },
-    { nombre: 'Promedio por día', ingresos: ingreso(ing.promedioPorDia), gastos: gasto(egr.promedioPorDia), esMonto: true },
-    { nombre: 'Promedio por registro', ingresos: ingreso(ing.promedioPorRegistro), gastos: gasto(egr.promedioPorRegistro), esMonto: true },
+    { nombre: 'Promedio (Día)', ingresos: ingreso(ing.promedioPorDia), gastos: gasto(egr.promedioPorDia), esMonto: true },
+    { nombre: 'Promedio (Registro)', ingresos: ingreso(ing.promedioPorRegistro), gastos: gasto(egr.promedioPorRegistro), esMonto: true },
     { nombre: 'Total', ingresos: ingreso(ing.total), gastos: gasto(egr.total), esMonto: true, fuerte: true },
   ];
 }
 
 /** Tabla de flujo de efectivo: lo que entra, lo que sale (en negativo) y el flujo final (ingresos − gastos). */
 export default function TablaEfectivo({ ctx }: { ctx: ContextoEstadisticas }) {
-  const ing = tablaEfectivo(ctx.actual.ingresos, ctx.dias);
-  const egr = tablaEfectivo(ctx.actual.egresos, ctx.dias);
+  const ing = tablaEfectivo(ctx.actual.ingresos, ctx.diasPromedio);
+  const egr = tablaEfectivo(ctx.actual.egresos, ctx.diasPromedio);
   const flujo = flujoDeEfectivo(ing.total, egr.total);
   return (
     <Tarjeta titulo="Tabla de flujo de efectivo" pregunta="¿Estoy gastando demasiado?">
@@ -45,7 +45,7 @@ export default function TablaEfectivo({ ctx }: { ctx: ContextoEstadisticas }) {
         <>
           <table className="w-full text-sm">
             <caption className="sr-only">Flujo de efectivo del período en USD. Los gastos van con signo menos.</caption>
-            <thead><tr><th scope="col" className="px-2 py-2 text-left font-medium text-w-texto2"><span className="sr-only">Concepto</span></th><th scope="col" className={TH}>Ingresos</th><th scope="col" className={TH}>Gastos</th></tr></thead>
+            <thead><tr><th scope="col" className="px-2 py-2 text-left font-bold">Resumen rápido</th><th scope="col" className={TH}>Ingresos</th><th scope="col" className={TH}>Gastos</th></tr></thead>
             <tbody>
               {filasDe(ctx).map(f => (
                 <tr key={f.nombre} className={`even:bg-w-grupo ${f.fuerte ? 'font-bold' : ''}`}>
@@ -64,7 +64,7 @@ export default function TablaEfectivo({ ctx }: { ctx: ContextoEstadisticas }) {
               </tr>
             </tfoot>
           </table>
-          <p className="mt-2 text-xs text-w-texto2">Promedio por día: total entre los {ctx.dias} días del período. Flujo de efectivo = ingresos − gastos. Montos en USD.</p>
+          <p className="mt-2 text-xs text-w-texto2">Promedio (Día): total entre {ctx.diasPromedio} días (ambos extremos incluidos, como la app: 30D = 31 días; en un mes o semana en curso, los días transcurridos hasta hoy). Promedio (Registro): total entre la cantidad de registros. Flujo de efectivo = ingresos − gastos. Montos en USD.</p>
           <AvisoSinEquivalente cantidad={ctx.actual.sinEquivalente} />
         </>
       )}

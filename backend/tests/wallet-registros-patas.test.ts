@@ -3,7 +3,7 @@ import {
   expandirPatas, flujoNetoUsdFilas, idsNavegacionDeFilas, usdParaMostrar,
 } from '../../frontend/src/features/wallet/registros/registros-patas';
 import { MONTO_OCULTO } from '../../frontend/src/features/wallet/wallet-grupos';
-import { enmascararSiOculto, filaConCuentaOculta } from '../../frontend/src/features/wallet/registros/registros-privacidad';
+import { enmascararSiOculto } from '../../frontend/src/features/wallet/registros/registros-privacidad';
 import type { Movimiento } from '../../shared/types/index.js';
 
 const mov = (id: string, extra: Partial<Movimiento> = {}): Movimiento => ({
@@ -149,17 +149,11 @@ describe('navegación anterior/siguiente', () => {
   });
 });
 
-describe('privacidad por cuenta', () => {
-  it('la fila de una cuenta oculta enmascara su monto; las demás no', () => {
-    const [o, d] = expandirPatas([usdABs], MONEDAS, []);
-    const ocultas = new Set(['ves1']);
-    expect(filaConCuentaOculta(o, ocultas)).toBe(false);
-    expect(filaConCuentaOculta(d, ocultas)).toBe(true);
-  });
-
-  it('enmascara con ocultarCantidades o con cuenta oculta', () => {
-    expect(enmascararSiOculto('$10,00', false, false)).toBe('$10,00');
-    expect(enmascararSiOculto('$10,00', true, false)).toBe(MONTO_OCULTO);
-    expect(enmascararSiOculto('$10,00', false, true)).toBe(MONTO_OCULTO);
+// Cambio (integración Oleada 1, D-04): el enmascarado por cuenta (`cuentasOcultas`, `filaConCuentaOculta`) se retiró; el único
+// enmascarado de montos es "Ocultar cantidades". Se quitó el caso de "cuenta oculta" y el parámetro `cuentaOculta`.
+describe('privacidad de montos', () => {
+  it('enmascara solo con ocultarCantidades', () => {
+    expect(enmascararSiOculto('$10,00', false)).toBe('$10,00');
+    expect(enmascararSiOculto('$10,00', true)).toBe(MONTO_OCULTO);
   });
 });

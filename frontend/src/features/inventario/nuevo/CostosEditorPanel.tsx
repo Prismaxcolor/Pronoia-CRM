@@ -435,7 +435,7 @@ export default function CostosEditorPanel({ abierto, onCerrar, onGuardado, produ
               <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
                 <p className="flex items-start gap-2 font-medium"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />No se pudieron cargar los costos.</p>
                 <p className="mt-1 text-xs">{carga.mensaje}</p>
-                <button type="button" onClick={() => setIntento(n => n + 1)} className="mt-2 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">Reintentar</button>
+                <button type="button" onClick={() => setIntento(n => n + 1)} className="mt-2 rounded-lg border border-red-300 bg-surface px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">Reintentar</button>
               </div>
             )}
 
@@ -581,7 +581,7 @@ export default function CostosEditorPanel({ abierto, onCerrar, onGuardado, produ
             <div role="alertdialog" aria-label="Cambios sin guardar" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               <span className="flex items-center gap-2"><AlertTriangle size={16} aria-hidden="true" />Tienes {formatearNumero(totales.cambios)} {totales.cambios === 1 ? 'cambio' : 'cambios'} sin guardar. Si cierras, se pierden.</span>
               <span className="flex gap-2">
-                <button type="button" autoFocus onClick={() => setConfirmandoCierre(false)} className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">Seguir editando</button>
+                <button type="button" autoFocus onClick={() => setConfirmandoCierre(false)} className="rounded-lg border border-amber-400 bg-surface px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">Seguir editando</button>
                 <button type="button" onClick={cerrarDefinitivo} className="rounded-lg bg-amber-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">Descartar y cerrar</button>
               </span>
             </div>

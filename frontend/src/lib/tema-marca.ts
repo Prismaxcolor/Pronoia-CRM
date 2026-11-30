@@ -41,7 +41,8 @@ export function aplicarTemaMarca(tema: TemaMarca | null, entorno: EntornoTema = 
   } else {
     delete entorno.root.dataset.marca;
   }
-  if (entorno.meta) entorno.meta.content = tema === 'azul' ? COLOR_TEMA.azul : COLOR_TEMA.verde;
+  // En modo oscuro la barra del navegador la maneja tema-apariencia.ts.
+  if (entorno.meta && entorno.root.dataset.theme !== 'dark') entorno.meta.content = tema === 'azul' ? COLOR_TEMA.azul : COLOR_TEMA.verde;
   try {
     if (tema === 'azul') entorno.storage?.setItem(CLAVE_MARCA, 'azul');
     else entorno.storage?.removeItem(CLAVE_MARCA);

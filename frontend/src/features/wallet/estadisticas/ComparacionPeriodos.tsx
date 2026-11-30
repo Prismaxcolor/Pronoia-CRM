@@ -3,7 +3,8 @@ import ControlSegmentado from '../../../components/ui/ControlSegmentado';
 import { formatearFecha } from '../../../lib/formato';
 import type { ContextoEstadisticas } from './contexto';
 import { Aviso, AvisoSinEquivalente, Leyenda, Tarjeta, Vacio, Variacion } from './elementos';
-import { METRICAS, mismoRango, serieComparacion, totalCurva, type MetricaComparacion, type PuntoComparacion } from './estadisticas-curvas';
+import { METRICAS, mismoTramo, serieComparacion, totalCurva, type MetricaComparacion, type PuntoComparacion } from './estadisticas-curvas';
+import { variacionNeto } from './estadisticas-libro';
 import { totalesFlujo, variacion } from './estadisticas-logica';
 import GraficaComparacion from './graficas-comparacion';
 import { CURVA_ACTUAL, CURVA_ANIO_PASADO, CURVA_ANTERIOR } from './graficas-estilos';
@@ -12,7 +13,7 @@ const OPCIONES = METRICAS.map(m => ({ valor: m.valor, etiqueta: m.etiqueta }));
 const NOMBRE_METRICA: Readonly<Record<MetricaComparacion, string>> = { flujo: 'Flujo', gastos: 'Gastos', ingresos: 'Ingresos' };
 
 function textoSinAnioPasado(ctx: ContextoEstadisticas): string {
-  return mismoRango(ctx.rangoAnioPasado, ctx.rangoAnterior)
+  return mismoTramo(ctx.rangoAnioPasado, ctx.rangoAnterior)
     ? 'En este período, el mismo período del año pasado es el período anterior, que ya está en la gráfica.'
     : 'No hay historial de hace un año para este período, por eso no se dibuja la curva del año pasado.';
 }
@@ -25,7 +26,7 @@ function Variaciones({ ctx }: { ctx: ContextoEstadisticas }) {
     <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
       <div><dt className="text-w-texto2">Ingresos</dt><dd><Variacion pct={variacion(t.ingresos, p.ingresos)} sentido="ingreso" /></dd></div>
       <div><dt className="text-w-texto2">Gastos</dt><dd><Variacion pct={variacion(t.egresos, p.egresos)} sentido="gasto" /></dd></div>
-      <div><dt className="text-w-texto2">Flujo</dt><dd><Variacion pct={variacion(t.neto, p.neto)} sentido="ingreso" /></dd></div>
+      <div><dt className="text-w-texto2">Flujo</dt><dd><Variacion pct={variacionNeto(t.neto, p.neto)} sentido="ingreso" /></dd></div>
     </dl>
   );
 }

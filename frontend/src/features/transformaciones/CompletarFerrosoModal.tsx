@@ -11,6 +11,7 @@ import AvisoBorrador from '../../components/AvisoBorrador';
 import SeleccionarEntidadModal from '../../components/SeleccionarEntidadModal';
 import SeleccionarMaterialModal from '../pesaje/SeleccionarMaterialModal';
 import { taraKgFila } from '../pesaje/material-fila';
+import { tarasDetalleDeFila } from '../pesaje/tara-multiple';
 import { formatearKgPesaje } from '../pesaje/pesaje-nuevo-logica';
 import { revocarFotos } from '../pesaje/fotos-preview';
 import { useRevocarFotosAlDesmontar } from '../pesaje/use-revocar-fotos';
@@ -108,7 +109,7 @@ function CompletarFerrosoModal({ transformacion, productos, taras, salidasComune
     const result = await completarTransformacionF4(
       variante,
       transformacion,
-      salidasParaCompletar(variante, 'ferroso_no_ferroso', filasEfectivas.map(f => ({ ...f, pesoBruto: Number(f.pesoBruto), tara: taraKgFila(f, taras) }))),
+      salidasParaCompletar(variante, 'ferroso_no_ferroso', filasEfectivas.map(f => ({ ...f, pesoBruto: Number(f.pesoBruto), tara: taraKgFila(f, taras), tarasDetalle: tarasDetalleDeFila(f, taras) }))),
       armarMermaDetalle(mermaForm),
       observacion.trim() || undefined,
     );

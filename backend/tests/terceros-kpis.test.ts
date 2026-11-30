@@ -96,13 +96,12 @@ describe('estado de cuenta', () => {
     entrada({ fecha: '2026-01-10', tipo: 'factura', referencia: 'C-0002', cargo: 50 }),
     entrada({ fecha: '2026-02-01', tipo: 'pago', abono: 120 }),
     entrada({ fecha: '2026-02-05', tipo: 'adelanto', abono: 30, adelantoAplicado: 0, adelantoDisponible: 30 }),
-    entrada({ fecha: '2026-02-06', tipo: 'cruce', montoCruzado: 10 }),
     entrada({ fecha: '2026-02-07', tipo: 'nota_debito', cargo: 0, anulada: true, montoAnulado: 99 }),
   ];
 
   it('calcula el saldo corrido (cargo suma, abono resta) y termina en el saldo total', () => {
     const c = saldoCorrido(entradas);
-    expect(c.map(e => e.saldoCorrido)).toEqual([100, 150, 30, 0, 0, 0]);
+    expect(c.map(e => e.saldoCorrido)).toEqual([100, 150, 30, 0, 0]);
     const totales = entradas.reduce((s, e) => s + e.cargo - e.abono, 0);
     expect(c[c.length - 1].saldoCorrido).toBe(totales);
   });
@@ -110,7 +109,7 @@ describe('estado de cuenta', () => {
   it('puntos de la línea: uno por día con el saldo al cierre', () => {
     const p = puntosSaldoCorrido(saldoCorrido(entradas));
     expect(p[0]).toEqual({ etiqueta: '10/01', valor: 150 });
-    expect(p).toHaveLength(5);
+    expect(p).toHaveLength(4);
   });
 
   it('con varios años en el rango, la etiqueta incluye el año', () => {
@@ -126,7 +125,7 @@ describe('estado de cuenta', () => {
     const soloPagos = filtrarEntradasPorTipo(conSaldo, 'pago');
     expect(soloPagos).toHaveLength(1);
     expect(soloPagos[0].saldoCorrido).toBe(30);
-    expect(filtrarEntradasPorTipo(conSaldo, undefined)).toHaveLength(6);
+    expect(filtrarEntradasPorTipo(conSaldo, undefined)).toHaveLength(5);
   });
 
   it('KPIs: toma los totales del servidor y suma el adelanto disponible', () => {

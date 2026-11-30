@@ -3,6 +3,7 @@
  *  Los montos de la copia son los mismos que se ven en pantalla (ya enmascarados si se ocultan las cantidades). */
 
 import { colorFondoReal, renderizarElementoAPng } from '../../../lib/compartir-imagen';
+import { CLASE_ZONA_CLARA, temaOscuroActivo, variableDeZona } from '../../../lib/tema-apariencia';
 import { TIEMPO_MAXIMO_IMAGEN_MS, conTiempoMaximo, type RotuloImagen } from './estadisticas-compartir';
 
 const MARGEN_PX = 16;
@@ -41,16 +42,21 @@ function copiaLimpia(tarjeta: HTMLElement): HTMLElement {
   return copia;
 }
 
+/** Imagen de la tarjeta; con la app en oscuro la copia se arma en una zona de tema claro (la imagen siempre sale clara). */
 export async function renderizarTarjetaAPng(tarjeta: HTMLElement, rotulo: RotuloImagen): Promise<Blob> {
-  const fondo = colorFondoReal(tarjeta);
+  const oscuro = temaOscuroActivo();
   const afuera = document.createElement('div');
+  if (oscuro) afuera.className = CLASE_ZONA_CLARA;
   // El contenedor externo se esconde fuera de pantalla; el interno (el que se fotografía) queda sin posición propia.
   Object.assign(afuera.style, { position: 'fixed', top: '0', left: '-100000px', pointerEvents: 'none' });
   afuera.setAttribute('aria-hidden', 'true');
+  document.body.append(afuera);
+  const fondo = oscuro ? variableDeZona(afuera, '--color-surface', '#FFFFFF') : colorFondoReal(tarjeta);
+  const colorTexto = oscuro ? variableDeZona(afuera, '--color-text-primary', '#111111') : getComputedStyle(tarjeta).color;
   const interno = document.createElement('div');
   Object.assign(interno.style, {
     width: `${tarjeta.offsetWidth + MARGEN_PX * 2}px`, padding: `${MARGEN_PX}px`, backgroundColor: fondo,
-    color: getComputedStyle(tarjeta).color, boxSizing: 'border-box',
+    color: colorTexto, boxSizing: 'border-box',
   });
   interno.append(
     encabezado(rotulo),
@@ -58,7 +64,6 @@ export async function renderizarTarjetaAPng(tarjeta: HTMLElement, rotulo: Rotulo
     linea(rotulo.pie, { marginTop: '10px', fontSize: '11px', color: 'var(--color-w-texto2)', textAlign: 'right' }),
   );
   afuera.append(interno);
-  document.body.append(afuera);
   try {
     // Con tiempo máximo: si el navegador no termina (imagen que no baja, tarjeta enorme), falla y el botón lo avisa con un mensaje.
     return await conTiempoMaximo(renderizarElementoAPng(interno, { fondo, conservarBotones: true }), TIEMPO_MAXIMO_IMAGEN_MS);

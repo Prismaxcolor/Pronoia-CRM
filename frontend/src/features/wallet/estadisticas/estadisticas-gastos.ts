@@ -3,10 +3,10 @@
 
 import type { Banca, CategoriaWallet } from '@shared/types/index.js';
 import { PALETA_BANCAS } from '../../../lib/color-banca';
-import { rutaRegistros } from './estadisticas-enlaces';
+import { rutaRegistros, type OrigenEnlace } from './estadisticas-enlaces';
 import { agruparPorCategoria, redondear2, serieFlujo, COLOR_SIN_CATEGORIA, type FilaCategoria, type Granularidad, type MovUsd, type PuntoFlujo } from './estadisticas-logica';
 import { colorDeCuenta } from './estadisticas-saldos';
-import type { ClavePeriodo, RangoFechas } from '../wallet-periodos';
+import type { RangoFechas } from '../wallet-periodos';
 
 export type VistaGastos = 'total' | 'tipo';
 
@@ -98,7 +98,7 @@ export function filasDeAgrupacion(a: Agrupacion, e: EntradaAgrupacion): FilaCate
  *  siempre solo egresos (esta pestaña es de gastos), de modo que "N registros" coincida con las filas de Registros.
  *  "Sin categoría" usa el filtro `cat=sin`. Sin destino: proveedor/cliente (Registros no filtra por ellos), "Otra categoría" y
  *  "X (sin subcategoría)" (Registros no puede separar el gasto directo de una categoría de sus subcategorías: abriría de más). */
-export function rutaDeFila(a: Agrupacion, fila: Pick<FilaCategoria, 'id'> & { clave?: string }, periodo: ClavePeriodo): string | null {
+export function rutaDeFila(a: Agrupacion, fila: Pick<FilaCategoria, 'id'> & { clave?: string }, periodo: OrigenEnlace): string | null {
   if (a === 'contraparte') return null;
   if (a === 'cuenta') return fila.id ? rutaRegistros({ banca: fila.id, tipo: 'egreso', periodo }) : null;
   if (fila.clave === CLAVE_SIN_CATEGORIA_FILA) return rutaRegistros({ cat: 'sin', tipo: 'egreso', periodo });

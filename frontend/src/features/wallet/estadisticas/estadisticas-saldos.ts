@@ -133,3 +133,35 @@ export function resumenActivos(bancas: readonly Banca[], tasa: number | null | u
     omitidas: filas.filter(f => f.usd === null).length,
   };
 }
+
+// ---------------------------------------------------------------- lista única de "Saldo por cuentas" (EST-07, C§2.1)
+
+export interface ListaSaldoCuentas {
+  /** Cuentas con saldo ≥ 0, de mayor a menor (las sin equivalente en USD al final). */
+  positivas: SaldoCuenta[];
+  /** Cuentas con saldo < 0 bajo "SALDO NEGATIVO", de mayor a menor magnitud (las sin equivalente al final). */
+  negativas: SaldoCuenta[];
+  /** Mayor saldo del grupo de positivas: la barra de cada una es saldo / este valor. */
+  maxPositivo: number;
+  /** Mayor magnitud del grupo de negativas: la barra es |saldo| / este valor (relativa a las negativas, no al total). */
+  maxNegativo: number;
+}
+
+const porUsd = (a: SaldoCuenta, b: SaldoCuenta, signo: 1 | -1): number =>
+  signo * ((b.usd ?? -Infinity) - (a.usd ?? -Infinity)) || a.nombre.localeCompare(b.nombre, 'es');
+
+/** Reparte las cuentas en el grupo de saldos a favor y el de saldos negativos de la app. Devuelve listas nuevas. */
+export function listaSaldoPorCuentas(filas: readonly SaldoCuenta[]): ListaSaldoCuentas {
+  const positivas = filas.filter(f => f.saldo >= 0).sort((a, b) => porUsd(a, b, 1));
+  const negativas = filas.filter(f => f.saldo < 0).sort((a, b) => ((a.usd ?? Infinity) - (b.usd ?? Infinity)) || a.nombre.localeCompare(b.nombre, 'es'));
+  return {
+    positivas,
+    negativas,
+    maxPositivo: Math.max(0, ...positivas.map(f => f.usd ?? 0)),
+    maxNegativo: Math.max(0, ...negativas.map(f => Math.abs(f.usd ?? 0))),
+  };
+}
+
+/** Ancho (0 a 100) de la barra de una cuenta respecto del mayor de su grupo; sin equivalente o grupo en cero = 0. */
+export const anchoBarraSaldo = (usd: number | null, maximo: number): number =>
+  usd === null || maximo <= 0 ? 0 : Math.min(100, (Math.abs(usd) / maximo) * 100);

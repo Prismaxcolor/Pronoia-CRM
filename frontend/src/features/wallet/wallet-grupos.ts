@@ -4,6 +4,8 @@
 import type { Banca, GrupoWallet, TipoBanca } from '@shared/types/index.js';
 import { usdDesdeBs } from '../../../../shared/types/equivalente-usd.js';
 import { formatearNumero } from '../../lib/formato';
+import type { ClaveGrupoCuentas } from '../../../../shared/types/banca-wallet.js';
+import { grupoDeTipoWallet } from './wallet-tipos-cuenta';
 
 export interface DefGrupo {
   clave: GrupoWallet;
@@ -30,24 +32,45 @@ const GRUPO_POR_TIPO: Record<TipoBanca, GrupoWallet> = {
   exchange: 'general',
 };
 
-/** Grupo guardado de la cuenta; si no tiene, se deduce del tipo. */
-export function grupoDeBanca(banca: Pick<Banca, 'tipo' | 'grupoWallet'>): GrupoWallet {
+/** Grupo "Otro" de la pantalla Cuentas (Tarjeta, Bono, Seguro, Préstamo, Hipoteca y las cuentas de terceros). Solo se deduce, no se guarda. */
+export const GRUPO_OTRO = { clave: 'otro', etiqueta: 'Otro', color: '#D32F2F' } as const;
+
+export interface DefGrupoCuentas extends Omit<DefGrupo, 'clave'> {
+  clave: ClaveGrupoCuentas;
+}
+
+/** Los 6 grupos de la pantalla Cuentas, en el orden de la app. */
+export const GRUPOS_CUENTAS: readonly DefGrupoCuentas[] = [...GRUPOS, GRUPO_OTRO];
+
+/** Grupo de la pantalla Cuentas: el del tipo de cuenta si lo tiene; si no, el guardado; si no, el que sale del tipo de banca. */
+export function grupoCuentasDeBanca(banca: Pick<Banca, 'tipo' | 'grupoWallet' | 'tipoWallet'>): ClaveGrupoCuentas {
+  if (banca.tipoWallet) return grupoDeTipoWallet(banca.tipoWallet);
   return banca.grupoWallet ?? GRUPO_POR_TIPO[banca.tipo] ?? 'general';
+}
+
+/** Grupo de 5 valores para íconos y estadísticas: las cuentas del grupo "Otro" se tratan como "general" (cambio retrocompatible). */
+export function grupoDeBanca(banca: Pick<Banca, 'tipo' | 'grupoWallet' | 'tipoWallet'>): GrupoWallet {
+  const g = grupoCuentasDeBanca(banca);
+  return g === 'otro' ? 'general' : g;
 }
 
 export function defGrupo(clave: GrupoWallet): DefGrupo {
   return GRUPOS.find(g => g.clave === clave) ?? GRUPOS[GRUPOS.length - 1];
 }
 
+export function defGrupoCuentas(clave: ClaveGrupoCuentas): DefGrupoCuentas {
+  return GRUPOS_CUENTAS.find(g => g.clave === clave) ?? GRUPOS_CUENTAS[GRUPOS_CUENTAS.length - 1];
+}
+
 export interface SeccionGrupo {
-  grupo: DefGrupo;
+  grupo: DefGrupoCuentas;
   cuentas: Banca[];
 }
 
-/** Agrupa las cuentas en el orden de GRUPOS (omite los grupos vacíos) y conserva el orden recibido dentro de cada grupo. */
+/** Agrupa las cuentas en los 6 grupos (omite los vacíos) y conserva el orden recibido dentro de cada grupo. */
 export function agruparCuentas(bancas: readonly Banca[]): SeccionGrupo[] {
-  return GRUPOS
-    .map(grupo => ({ grupo, cuentas: bancas.filter(b => grupoDeBanca(b) === grupo.clave) }))
+  return GRUPOS_CUENTAS
+    .map(grupo => ({ grupo, cuentas: bancas.filter(b => grupoCuentasDeBanca(b) === grupo.clave) }))
     .filter(s => s.cuentas.length > 0);
 }
 

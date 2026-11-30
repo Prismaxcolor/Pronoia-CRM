@@ -24,7 +24,7 @@ function TarjetaKpiError({ titulo, mensaje, onReintentar }: { titulo: string; me
       <h3 className="mb-2 text-sm font-medium text-text-secondary">{titulo}</h3>
       <p className="text-sm font-medium text-red-800">No se pudo cargar</p>
       <p className="text-xs text-red-800">{mensaje}</p>
-      <button type="button" onClick={onReintentar} className="mt-2 flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+      <button type="button" onClick={onReintentar} className="mt-2 flex items-center gap-1.5 rounded-lg border border-red-300 bg-surface px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
         <RefreshCw size={14} aria-hidden="true" /> Reintentar
       </button>
     </article>

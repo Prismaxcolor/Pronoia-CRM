@@ -315,7 +315,7 @@ function EstadoCuentaPage({ tipo }: Props) {
       </div>
 
       {/* Versión impresa: la tabla clásica y los totales, igual que antes del rediseño. */}
-      <EstadoCuentaTablaImpresion entradas={visibles} saldoFinal={conSaldo.length > 0 ? conSaldo[conSaldo.length - 1].saldoCorrido : 0} filtradoPorTipo={Boolean(tipoEntrada)} saldoActual={estado.periodo ? (estado.saldoActual ?? estado.totales.saldo) : null} />
+      <EstadoCuentaTablaImpresion tipo={tipo} entradas={visibles} saldoFinal={conSaldo.length > 0 ? conSaldo[conSaldo.length - 1].saldoCorrido : 0} filtradoPorTipo={Boolean(tipoEntrada)} saldoActual={estado.periodo ? (estado.saldoActual ?? estado.totales.saldo) : null} />
 
       {pagoAbierto && (
         <PagoCobroModal

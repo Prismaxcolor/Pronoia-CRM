@@ -12,6 +12,8 @@ const DISTANCIA_MINIMA = 60;
 const COLORES_DE_RESPALDO = ['#2563EB', '#E69F00', '#CC79A7', '#0F766E', '#6A3D9A', '#DC2626', '#56B4E9', '#8C6D46', '#65A30D', '#DB2777'];
 
 export interface ItemDonaW {
+  /** Identificador estable de la porción (para seleccionarla). Si falta se usa la etiqueta. */
+  clave?: string;
   etiqueta: string;
   valor: number;
   color: string;
@@ -20,6 +22,8 @@ export interface ItemDonaW {
 }
 
 export interface PorcionDonaW {
+  /** Clave de la porción; "otros" para la que agrupa el resto. */
+  clave: string;
   etiqueta: string;
   valor: number;
   color: string;
@@ -63,10 +67,10 @@ export function porcionesDonaW(items: readonly ItemDonaW[], max = MAX_PORCIONES_
   const tope = Math.max(1, max);
   const principales = validos.length > tope ? validos.slice(0, tope) : validos;
   const resto = validos.length > tope ? validos.slice(tope) : [];
-  const base = principales.map(i => ({ etiqueta: i.etiqueta, valor: i.valor, color: i.color, pct: (i.valor / total) * 100, esOtros: false, oculto: i.oculto === true }));
+  const base = principales.map(i => ({ clave: i.clave ?? i.etiqueta, etiqueta: i.etiqueta, valor: i.valor, color: i.color, pct: (i.valor / total) * 100, esOtros: false, oculto: i.oculto === true }));
   if (resto.length > 0) {
     const valor = resto.reduce((s, i) => s + i.valor, 0);
-    base.push({ etiqueta: 'Otros', valor, color: COLOR_OTROS, pct: (valor / total) * 100, esOtros: true, oculto: resto.some(i => i.oculto === true) });
+    base.push({ clave: 'otros', etiqueta: 'Otros', valor, color: COLOR_OTROS, pct: (valor / total) * 100, esOtros: true, oculto: resto.some(i => i.oculto === true) });
   }
   const colores = diferenciarColores(base.map(p => p.color), [COLOR_SIN_CATEGORIA, COLOR_OTROS]);
   return base.map((p, i) => ({ ...p, color: colores[i] }));

@@ -25,7 +25,7 @@ const OPCIONES: Opcion[] = [
 ];
 
 const ETIQUETA_TIPO: Record<string, string> = {
-  factura: 'Factura', pago: 'Pago', adelanto: 'Adelanto', nota_credito: 'Nota de crédito', nota_debito: 'Nota de débito', cruce: 'Cruce',
+  factura: 'Factura', pago: 'Pago', adelanto: 'Adelanto', nota_credito: 'Nota de crédito', nota_debito: 'Nota de débito',
 };
 
 type Carga<T> = { estado: 'cargando' } | { estado: 'error' } | { estado: 'listo'; datos: T };

@@ -15,7 +15,11 @@ describe('trabajador', () => {
     const r = crearTrabajadorSchema.safeParse(trabajador);
     expect(r.success).toBe(true);
   });
-  it('tipo solo ADMINISTRATIVO u OPERATIVO', () => {
+  it('acepta el personal a destajo / tiempo determinado (DESTAJO)', () => {
+    expect(crearTrabajadorSchema.safeParse({ ...trabajador, tipo: 'DESTAJO' }).success).toBe(true);
+    expect(filtroSemanaSchema.safeParse({ tipo: 'DESTAJO', semana: '2026-10-05' }).success).toBe(true);
+  });
+  it('tipo solo ADMINISTRATIVO, OPERATIVO o DESTAJO', () => {
     expect(crearTrabajadorSchema.safeParse({ ...trabajador, tipo: 'OTRO' }).success).toBe(false);
     expect(crearTrabajadorSchema.safeParse({ ...trabajador, tipo: undefined }).success).toBe(false);
   });
@@ -107,6 +111,9 @@ describe('guardar nómina', () => {
     if (!r.success) return;
     expect(r.data.confirmarNegativos).toBe(false);
     expect(r.data.lineas[0]).toMatchObject({ bonificacionUsd: 0, descuentoTrabajoUsd: 0, cuotas: [], nota: null });
+  });
+  it('acepta el tipo DESTAJO con el mismo cálculo (tarifa x jornadas)', () => {
+    expect(guardarNominaSchema.safeParse({ ...base, tipo: 'DESTAJO' }).success).toBe(true);
   });
   it('la semana debe ser un lunes', () => {
     expect(guardarNominaSchema.safeParse({ ...base, semanaInicio: '2026-10-06' }).success).toBe(false);

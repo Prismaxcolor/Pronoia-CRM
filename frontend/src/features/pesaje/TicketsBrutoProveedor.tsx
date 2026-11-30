@@ -21,7 +21,7 @@ function TicketsBrutoProveedor({ tickets, onContinuar }: Props) {
             <button
               type="button"
               onClick={() => onContinuar(t)}
-              className="shrink-0 px-2 py-1 rounded-md border border-amber-400 bg-white font-medium hover:bg-amber-100"
+              className="shrink-0 px-2 py-1 rounded-md border border-amber-400 bg-surface font-medium hover:bg-amber-100"
             >
               Continuar
             </button>

@@ -204,7 +204,7 @@ function MovimientoDetallePage() {
   }
 
   const m = detalle.movimiento;
-  const ocultar = movimientoConMontoOculto(prefs, m);
+  const ocultar = movimientoConMontoOculto(prefs);
   const vista = crearVista(ocultar);
   const { mk, tx } = vista;
   const nombreCategoria = etiquetaCategoria(m.categoriaId, categorias.indice)?.nombre ?? null;

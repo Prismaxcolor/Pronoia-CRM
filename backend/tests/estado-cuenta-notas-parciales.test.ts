@@ -6,7 +6,7 @@ const nota = (extra: Partial<NotaCruda> = {}): NotaCruda => ({
   id: 'n1', tipo: 'debito', monto: 100, motivo: 'Ajuste', anulada: false, pagada: false, fecha: '2026-10-02', numero: 1, ...extra,
 });
 const sinCruce = (aplicadas: Array<[string, number]> = []) => ({
-  cruces: [], adelantoAplicadoPorId: new Map<string, number>(), notaAplicadaPorId: new Map(aplicadas),
+  adelantoAplicadoPorId: new Map<string, number>(), notaAplicadaPorId: new Map(aplicadas),
 });
 
 describe('aplicadoDeNota (cruce parcial)', () => {
@@ -69,7 +69,7 @@ describe('construirEstadoCuenta con notas aplicadas en parte', () => {
   });
 
   it('sin datos de aplicaciones (no se pudieron leer) la nota aparece con todo su monto disponible', () => {
-    const e = construirEstadoCuenta(entidad, [], [], [nota()], { cruces: [], adelantoAplicadoPorId: new Map() });
+    const e = construirEstadoCuenta(entidad, [], [], [nota()], { adelantoAplicadoPorId: new Map() });
     expect(e.entradas[0]).toMatchObject({ notaAplicada: 0, notaDisponible: 100 });
   });
 });

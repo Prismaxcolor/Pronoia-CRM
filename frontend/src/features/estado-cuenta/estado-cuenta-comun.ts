@@ -6,33 +6,67 @@ export function fmt(n: number): string {
   return n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+/**
+ * Rótulos del estado de cuenta simple. El sentido de "entró/salió" depende de la cuenta (decisión de Julio):
+ * - Cliente: la factura de venta SALIÓ y el cobro/anticipo del cliente ENTRÓ.
+ * - Proveedor (invertido): la factura del proveedor ENTRÓ (nos entra el derecho/mercancía) y el pago/adelanto que le hacemos SALIÓ (sale de nuestra caja).
+ * Las notas vigentes suman en el lado de su tipo (débito con las facturas, crédito con los pagos). Los importes no cambian:
+ * `cargo` = facturas y `abono` = pagos/adelantos; solo cambia el rótulo.
+ */
+export interface EtiquetasEntroSalio {
+  /** Rótulo corto de lo facturado (columna cargo / tarjeta): "Entró" (proveedor) o "Salió" (cliente). */
+  tituloCargo: string;
+  /** Rótulo corto de lo pagado (columna abono / tarjeta): "Salió" (proveedor) o "Entró" (cliente). */
+  tituloAbono: string;
+  colCargo: string;
+  colAbono: string;
+  ayudaCargo: string;
+  ayudaAbono: string;
+  /** Qué incluye cada total, para el pie de la impresión. */
+  totalCargo: string;
+  totalAbono: string;
+  /** Texto de ayuda del Saldo, sin depender del sentido entró/salió. */
+  ayudaSaldo: string;
+}
+
+export function etiquetasEntroSalio(tipo: TipoEntidad): EtiquetasEntroSalio {
+  const esProveedor = tipo === 'proveedor';
+  const tituloCargo = esProveedor ? 'Entró' : 'Salió';
+  const tituloAbono = esProveedor ? 'Salió' : 'Entró';
+  const pagos = esProveedor ? 'pagos y adelantos' : 'cobros y anticipos';
+  return {
+    tituloCargo,
+    tituloAbono,
+    colCargo: `${tituloCargo} (factura)`,
+    colAbono: `${tituloAbono} (${esProveedor ? 'pago / adelanto' : 'cobro / anticipo'})`,
+    ayudaCargo: `Lo que ${tituloCargo.toLowerCase()}, en USD: las facturas (y las notas de débito vigentes). Hace subir el saldo.`,
+    ayudaAbono: `Lo que ${tituloAbono.toLowerCase()}, en USD: ${pagos} (y las notas de crédito vigentes). Hace bajar el saldo.`,
+    totalCargo: `Total ${tituloCargo.toLowerCase()} (facturas)`,
+    totalAbono: `Total ${tituloAbono.toLowerCase()} (${pagos})`,
+    ayudaSaldo: 'Lo que queda por pagar o cobrar justo después de ese movimiento, en USD. Va sumando las facturas y restando los pagos y adelantos desde la primera fila del periodo consultado. Si filtras por tipo de movimiento, el saldo sigue contando todos los movimientos.',
+  };
+}
+
 export const LABEL_POR_TIPO: Record<EntradaEstadoCuenta['tipo'], string> = {
   factura: 'Factura',
   pago: 'Pago',
   adelanto: 'Adelanto',
   nota_credito: 'Nota crédito',
   nota_debito: 'Nota débito',
-  cruce: 'Cruce',
 };
 
 /** Qué significa cada tipo de movimiento (texto del title de su insignia). */
 export const AYUDA_POR_TIPO: Record<EntradaEstadoCuenta['tipo'], string> = {
   factura: 'Factura emitida: hace subir el saldo.',
   pago: 'Pago o cobro de dinero: hace bajar el saldo.',
-  adelanto: 'Dinero entregado por adelantado y aún sin aplicar a facturas: hace bajar el saldo y se puede usar en un cruce.',
+  adelanto: 'Dinero entregado por adelantado: hace bajar el saldo.',
   nota_credito: 'Ajuste a favor de la cuenta: hace bajar el saldo.',
   nota_debito: 'Ajuste en contra de la cuenta: hace subir el saldo.',
-  cruce: 'Facturas saldadas con adelantos o notas de crédito sin mover dinero: el saldo no cambia.',
 };
 
-/** Una nota vigente que ya se aplicó en parte a pagos/cobros (cruce parcial) pero todavía tiene saldo por aplicar. */
+/** Una nota vigente que ya se aplicó en parte a pagos/cobros pero todavía tiene saldo por aplicar (no se puede anular). */
 export function notaAplicadaEnParte(e: Pick<EntradaEstadoCuenta, 'tipo' | 'anulada' | 'pagada' | 'notaAplicada'>): boolean {
   return (e.tipo === 'nota_credito' || e.tipo === 'nota_debito') && !e.anulada && !e.pagada && (e.notaAplicada ?? 0) > 0.005;
-}
-
-/** Texto de la nota aplicada en parte: "Aplicada $40,00 · disponible $60,00" (cruce parcial). */
-export function textoNotaAplicadaEnParte(e: Pick<EntradaEstadoCuenta, 'notaAplicada' | 'notaDisponible'>): string {
-  return `Aplicada $${fmt(e.notaAplicada ?? 0)} · por aplicar $${fmt(e.notaDisponible ?? 0)}`;
 }
 
 /** Tono de la insignia de cada tipo (el texto de la etiqueta es lo que lo distingue; el color solo acompaña). */
@@ -42,7 +76,6 @@ export const TONO_POR_TIPO: Record<EntradaEstadoCuenta['tipo'], Tono> = {
   adelanto: 'marca',
   nota_credito: 'info',
   nota_debito: 'neutral',
-  cruce: 'neutral',
 };
 
 /** Ruta destino del detalle imprimible de una entrada del estado de cuenta,
@@ -54,7 +87,7 @@ export function rutaDetalle(tipo: TipoEntidad, entidadId: string, e: EntradaEsta
   if ((e.tipo === 'nota_credito' || e.tipo === 'nota_debito') && e.notaId) {
     return `${tipo === 'proveedor' ? '/proveedores' : '/clientes'}/${entidadId}/notas/${e.notaId}`;
   }
-  if ((e.tipo === 'pago' || e.tipo === 'adelanto' || e.tipo === 'cruce') && e.pagoId) {
+  if ((e.tipo === 'pago' || e.tipo === 'adelanto') && e.pagoId) {
     return `${tipo === 'proveedor' ? '/proveedores' : '/clientes'}/${entidadId}/pagos/${e.pagoId}`;
   }
   return null;

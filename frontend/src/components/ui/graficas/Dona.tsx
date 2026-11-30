@@ -43,8 +43,7 @@ function Dona({ items, formatoValor = v => formatearNumero(v, 0), rotuloTotal = 
               key={p.etiqueta}
               d={rutaArco(60, 60, R_EXT, R_INT, angulos[i][0], angulos[i][1])}
               fillRule="evenodd"
-              style={{ fill: colorDe(i), opacity: activa === null || activa === i ? 1 : 0.45 }}
-              stroke="#fff"
+              style={{ fill: colorDe(i), stroke: 'var(--color-surface)', opacity: activa === null || activa === i ? 1 : 0.45 }}
               strokeWidth={porciones.length > 1 ? 1.5 : 0}
               onMouseEnter={() => setActiva(i)}
               onMouseLeave={() => setActiva(null)}

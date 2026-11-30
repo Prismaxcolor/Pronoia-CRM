@@ -1,6 +1,7 @@
 import { apiFetch } from './api-client';
 import type { Movimiento } from '@shared/types/index.js';
 import type { CrearMovimientoInput } from './banca-service';
+import { estadoDeError, resultadoDesconocido } from './resultado-desconocido';
 
 export interface ConfigComisionBancaria {
   /** false mientras la migración de comisión bancaria no esté aplicada: el formulario no ofrece la opción. */
@@ -20,6 +21,8 @@ export async function obtenerConfigComisionBancaria(): Promise<ConfigComisionBan
   }
 }
 
+export const MENSAJE_RESPUESTA_INCOMPLETA = 'El servidor respondió sin confirmar el movimiento. Verifica en Registros si quedó guardado antes de intentar de nuevo.';
+
 export interface MovimientoRegistrado {
   movimiento: Movimiento;
   /** Cargo de comisión creado junto al movimiento; null si no lleva. */
@@ -28,10 +31,18 @@ export interface MovimientoRegistrado {
 }
 
 /** Registra un movimiento y devuelve el motivo exacto si falla (saldo insuficiente con la comisión, migración pendiente...). */
-export async function registrarMovimiento(input: CrearMovimientoInput): Promise<MovimientoRegistrado | { error: string }> {
+export async function registrarMovimiento(input: CrearMovimientoInput): Promise<MovimientoRegistrado | { error: string; desconocido: boolean; status?: number }> {
   try {
-    return await apiFetch<MovimientoRegistrado>('/api/cochinito/movimientos', { method: 'POST', body: input });
+    const r = await apiFetch<MovimientoRegistrado>('/api/cochinito/movimientos', { method: 'POST', body: input });
+    // Un 200 sin movimiento NO es éxito: el servidor pudo haber guardado y la respuesta venir rota (resultado en duda).
+    if (!r?.movimiento?.id) return { error: MENSAJE_RESPUESTA_INCOMPLETA, desconocido: true };
+    return r;
   } catch (err) {
-    return { error: err instanceof Error && err.message ? err.message : 'No se pudo crear el movimiento. Verifica los datos e intenta de nuevo.' };
+    return {
+      error: err instanceof Error && err.message ? err.message : 'No se pudo crear el movimiento. Verifica los datos e intenta de nuevo.',
+      // true = no se sabe si el servidor lo guardó (sin red, 5xx): el formulario reintenta con el MISMO clientRequestId.
+      desconocido: resultadoDesconocido(err),
+      status: estadoDeError(err),
+    };
   }
 }

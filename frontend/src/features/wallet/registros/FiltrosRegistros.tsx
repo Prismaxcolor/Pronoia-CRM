@@ -6,7 +6,7 @@ interface BuscadorProps {
   onCambiar: (valor: string) => void;
 }
 
-/** Busca por descripción, referencia, correlativo (PG-0001, MV-0005…) o nombre de proveedor/cliente. */
+/** Busca por nota, cuenta, categoría y monto (como la app) y además por referencia, correlativo (PG-0001, MV-0005…) y proveedor/cliente. */
 export function BuscadorRegistros({ valor, onCambiar }: BuscadorProps) {
   return (
     <label className="relative block min-w-0 flex-1 basis-56">
@@ -16,7 +16,7 @@ export function BuscadorRegistros({ valor, onCambiar }: BuscadorProps) {
         type="search"
         value={valor}
         onChange={e => onCambiar(e.target.value)}
-        placeholder="Descripción, referencia, N° o proveedor…"
+        placeholder="Buscar por nota, cuenta, categoría o monto…"
         className="w-full rounded-lg border border-w-borde bg-w-tarjeta py-2 pl-9 pr-3 text-sm text-w-texto placeholder:text-w-texto2 focus:outline-none focus-visible:ring-2 focus-visible:ring-w-acento"
       />
     </label>

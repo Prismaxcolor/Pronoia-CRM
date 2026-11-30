@@ -1,20 +1,19 @@
 import { useMemo } from 'react';
 import { formatearPct } from '../../../lib/formato';
 import type { ContextoEstadisticas } from './contexto';
-import { AlertaItem } from '../../../components/ui/ListaAlertas';
 import { AvisoTasa, ListaBarras, TablaAccesible, Tarjeta, Vacio, type FilaBarra } from './elementos';
 import { defGrupo } from '../wallet-grupos';
+import TendenciaSaldo from './TendenciaSaldo';
 import { rutaRegistros } from './estadisticas-enlaces';
-import { saldoPorMoneda, saldosNegativos, saldosPorCuenta, type SaldoCuenta } from './estadisticas-saldos';
+import { anchoBarraSaldo, listaSaldoPorCuentas, saldoPorMoneda, saldosPorCuenta, type SaldoCuenta } from './estadisticas-saldos';
 
-// "Tendencia del saldo" queda pendiente: reconstruir el saldo histórico exacto requiere tasas históricas
-// y tener en cuenta los efectos de la mesa de cambio (en proceso / parcial), que hoy no se pueden reconstruir sin inventar.
+// La tendencia y su variación vienen del saldo histórico del servidor (TendenciaSaldo.tsx); las listas de abajo son los saldos de hoy.
 
 const COLOR_NEGATIVO = 'var(--color-w-negativo)';
 const COLOR_MONEDA: Readonly<Record<string, string>> = { USD: 'var(--color-w-acento)', VES: '#FFB300' };
 const NOMBRE_MONEDA: Readonly<Record<string, string>> = { USD: 'Dólares (USD)', VES: 'Bolívares (Bs)' };
 
-function filaCuenta(c: SaldoCuenta, ctx: ContextoEstadisticas, maximo: number): FilaBarra {
+function filaCuenta(c: SaldoCuenta, ctx: ContextoEstadisticas, maximo: number, negativa: boolean): FilaBarra {
   const nativo = c.moneda === 'USD' ? undefined : ctx.fmtCuenta(c.id, c.saldo, c.moneda);
   const partes = [defGrupo(c.grupo).etiqueta, nativo, c.usd === null ? 'sin equivalente en USD' : undefined].filter(Boolean);
   return {
@@ -22,55 +21,36 @@ function filaCuenta(c: SaldoCuenta, ctx: ContextoEstadisticas, maximo: number): 
     etiqueta: c.nombre,
     detalle: partes.join(' · '),
     valorTxt: c.usd === null ? '---' : ctx.fmtCuenta(c.id, c.usd),
-    pct: c.usd === null || maximo <= 0 ? 0 : (Math.abs(c.usd) / maximo) * 100,
-    color: c.colorCuenta,
-    enlace: rutaRegistros({ banca: c.id, periodo: ctx.periodo }),
+    pct: anchoBarraSaldo(c.usd, maximo),
+    color: negativa ? COLOR_NEGATIVO : c.colorCuenta,
+    enlace: rutaRegistros({ banca: c.id, periodo: ctx.enlace }),
     enlaceAria: `Ver los registros de ${c.nombre}`,
   };
 }
 
+/** EST-07: UNA sola lista, como la app: primero las cuentas con saldo a favor y, bajo "SALDO NEGATIVO", las que están en rojo.
+ *  Cada barra es relativa al mayor de SU grupo. Se conservan los enlaces a Registros (extra del sistema). */
 function SaldoPorCuentas({ ctx, filas }: { ctx: ContextoEstadisticas; filas: readonly SaldoCuenta[] }) {
   const total = useMemo(() => saldoPorMoneda(ctx.bancas, ctx.tasaBinance), [ctx.bancas, ctx.tasaBinance]);
-  const visibles = filas.filter(f => f.saldo >= 0);
-  const maximo = Math.max(0, ...visibles.map(f => f.usd ?? 0));
-  const barras = visibles.map(f => filaCuenta(f, ctx, maximo));
+  const lista = useMemo(() => listaSaldoPorCuentas(filas), [filas]);
+  const positivas = lista.positivas.map(f => filaCuenta(f, ctx, lista.maxPositivo, false));
+  const negativas = lista.negativas.map(f => filaCuenta(f, ctx, lista.maxNegativo, true));
   return (
-    <Tarjeta titulo="Saldo por cuentas" pregunta="¿Dónde tengo mi dinero?">
+    <Tarjeta titulo="Saldo por cuentas" pregunta="¿En qué cuentas tengo la mayoría de mi dinero?">
       <p className="text-xs uppercase tracking-wide text-w-texto2">Total en USD</p>
       <p className="mb-4 text-2xl font-bold tabular-nums">{ctx.fmtCuentas(ctx.bancas.map(b => b.id), total.totalUsd)}</p>
-      {barras.length === 0 ? <Vacio titulo="No hay cuentas con saldo" detalle="Cuando tengas cuentas con saldo aparecerán aquí." /> : (
-        <>
-          <ListaBarras filas={barras} etiquetaAria="Saldo por cuenta, de mayor a menor (tocar una cuenta abre sus registros)" />
-          <p className="mt-2 text-xs text-w-texto2">Cada barra usa el color de su cuenta; si la cuenta no tiene color, el de su grupo.</p>
-        </>
+      {positivas.length > 0 && <ListaBarras filas={positivas} etiquetaAria="Cuentas con saldo a favor, de mayor a menor (tocar una cuenta abre sus registros)" />}
+      {negativas.length > 0 && (
+        <section aria-labelledby="est-saldo-negativo" className={positivas.length > 0 ? 'mt-4' : undefined}>
+          <h3 id="est-saldo-negativo" className="mb-1 rounded-lg bg-w-grupo px-2 py-1.5 text-xs font-bold uppercase tracking-wide text-w-texto2">Saldo negativo</h3>
+          <p className="mb-2 px-2 text-xs text-w-texto2">
+            {negativas.length === 1 ? '1 cuenta tiene' : `${negativas.length} cuentas tienen`} saldo negativo: ha salido más dinero del que se registró como entrada. Revisa si falta registrar un ingreso o una transferencia.
+          </p>
+          <ListaBarras filas={negativas} etiquetaAria="Cuentas con saldo negativo, de mayor a menor magnitud (tocar una cuenta abre sus registros)" />
+        </section>
       )}
+      <p className="mt-2 text-xs text-w-texto2">Cada barra usa el color de su cuenta (rojo en las negativas) y mide contra la mayor de su grupo.</p>
       <AvisoTasa omitidas={total.omitidas} cargando={ctx.cargandoTasas} />
-    </Tarjeta>
-  );
-}
-
-function SaldoNegativo({ ctx, filas }: { ctx: ContextoEstadisticas; filas: readonly SaldoCuenta[] }) {
-  const negativas = saldosNegativos(filas);
-  const maximo = Math.max(0, ...negativas.map(f => Math.abs(f.usd ?? 0)));
-  const barras = negativas.map(f => ({ ...filaCuenta(f, ctx, maximo), color: COLOR_NEGATIVO, detalle: f.moneda === 'USD' ? 'Saldo negativo' : `${ctx.fmtCuenta(f.id, f.saldo, f.moneda)} · saldo negativo` }));
-  const unica = negativas.length === 1 ? negativas[0] : null;
-  return (
-    <Tarjeta titulo="Saldo negativo" pregunta="¿Alguna cuenta está en rojo?">
-      {barras.length === 0
-        ? <Vacio titulo="Ninguna cuenta tiene saldo negativo" detalle="Todas las cuentas tienen saldo en cero o a favor." />
-        : (
-          <>
-            <ul className="mb-3">
-              <AlertaItem
-                severidad="amarilla"
-                texto={`${negativas.length} ${negativas.length === 1 ? 'cuenta tiene' : 'cuentas tienen'} saldo negativo`}
-                detalle="Ha salido más dinero del que se registró como entrada. Revisa si falta registrar un ingreso o una transferencia."
-                enlace={unica ? { to: rutaRegistros({ banca: unica.id, periodo: ctx.periodo }), etiqueta: `Ver registros de ${unica.nombre}` } : undefined}
-              />
-            </ul>
-            <ListaBarras filas={barras} etiquetaAria="Cuentas con saldo negativo (tocar una cuenta abre sus registros)" />
-          </>
-        )}
     </Tarjeta>
   );
 }
@@ -81,7 +61,7 @@ function SaldoPorMonedas({ ctx }: { ctx: ContextoEstadisticas }) {
   // El saldo de una moneda con UNA sola cuenta es el de esa cuenta: respeta su ojo cerrado.
   const fmtMoneda = (moneda: string, saldo: number): string => ctx.fmtCuentas(ctx.bancas.filter(b => b.moneda === moneda).map(b => b.id), saldo, moneda);
   return (
-    <Tarjeta titulo="Saldo por monedas" pregunta="¿En qué moneda está mi dinero?">
+    <Tarjeta titulo="Saldo por monedas" pregunta="¿Cuánto tengo en monedas extranjeras?">
       {r.partes.length === 0 ? <Vacio titulo="No hay cuentas" detalle="Sin cuentas no hay saldos que repartir por moneda." /> : (
         <>
           {conPct && (
@@ -112,11 +92,11 @@ function SaldoPorMonedas({ ctx }: { ctx: ContextoEstadisticas }) {
 /** Pestaña SALDO. */
 export default function TabSaldo({ ctx }: { ctx: ContextoEstadisticas }) {
   const filas = useMemo(() => saldosPorCuenta(ctx.bancas, ctx.tasaBinance), [ctx.bancas, ctx.tasaBinance]);
-  if (filas.length === 0) return <Tarjeta titulo="Saldo por cuentas" pregunta="¿Dónde tengo mi dinero?"><Vacio titulo="Aún no hay cuentas" detalle="Crea una cuenta para ver cómo se reparte tu saldo." /></Tarjeta>;
+  if (filas.length === 0) return <Tarjeta titulo="Saldo por cuentas" pregunta="¿En qué cuentas tengo la mayoría de mi dinero?"><Vacio titulo="Aún no hay cuentas" detalle="Crea una cuenta, o quita la selección de cuentas, para ver cómo se reparte tu saldo." /></Tarjeta>;
   return (
     <div className="space-y-4">
+      <TendenciaSaldo ctx={ctx} />
       <SaldoPorCuentas ctx={ctx} filas={filas} />
-      <SaldoNegativo ctx={ctx} filas={filas} />
       <SaldoPorMonedas ctx={ctx} />
     </div>
   );

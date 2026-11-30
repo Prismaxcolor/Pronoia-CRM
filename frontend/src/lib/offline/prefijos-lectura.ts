@@ -16,4 +16,5 @@ export const LECTURAS = {
   vehiculos: ['/api/vehiculos', 'vehiculos'],
   pesaje: ['/api/tickets-pesaje', '/api/tomas-fisicas', 'proveedores', 'clientes', 'productos'],
   catalogos: ['clientes', 'proveedores', 'productos', 'tipos-material', 'taras', '/api/clientes', '/api/proveedores', '/api/productos'],
+  panorama: ['/api/proveedores/saldos', '/api/clientes/saldos', '/api/mesa-cambio', '/api/inventario/costos', '/api/cochinito/bancas', 'bancas:', '/api/panorama', 'tasa:', '/api/tasas'],
 } as const satisfies Record<string, readonly string[]>;

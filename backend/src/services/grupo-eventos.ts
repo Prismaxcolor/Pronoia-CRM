@@ -97,6 +97,8 @@ export interface EventoCatalogo {
   contexto?: (ctx: ContextoEvento) => ContextoRef | null;
   /** Líneas de detalle: solo campos seguros. */
   detalles?: (ctx: ContextoEvento) => string[];
+  /** El aviso es público dentro del grupo y no identifica al usuario que lo originó. */
+  omitirActor?: boolean;
   /**
    * Cuerpo con el que se arman las líneas "Cuenta origen/destino" cuando el body de la petición no trae las
    * cuentas (p. ej. el cobro de una transferencia con mesa: sus cuentas salen de la respuesta). Solo afecta a
@@ -110,6 +112,9 @@ export interface EventoCatalogo {
   /** Cambia icono/acción/clave según el resultado (ej. pesaje global por recepcionar vs completo). */
   variante?: (ctx: ContextoEvento) => Partial<Pick<EventoCatalogo, 'clave' | 'icono' | 'accion'>> | null;
   enriquecer?: Enriquecimiento;
+  /** true: una respuesta `repetida: true` (reintento idempotente) no vuelve a avisar. Solo las acciones masivas (T9): en el
+   *  resto, si la función murió antes de avisar, el reintento es la única oportunidad de que el aviso salga. */
+  omitirSiRepetida?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -263,6 +268,7 @@ function detallesEntidadComercialEditada(ctx: ContextoEvento): string[] {
 const TIPO_PERSONAL_NOMINA: Readonly<Record<string, string>> = {
   ADMINISTRATIVO: 'Personal administrativo',
   OPERATIVO: 'Personal operativo',
+  DESTAJO: 'Personal a destajo / tiempo determinado',
 };
 
 /** "2026-10-12" -> "12/10/2026"; null si no es una fecha AAAA-MM-DD. */
@@ -380,6 +386,13 @@ function detallesAnulacionNomina(ctx: ContextoEvento): string[] {
 }
 
 /** Categoría o subcategoría del Wallet según la respuesta (una subcategoría tiene categoría padre). */
+/** "Registros: 5 de 6" de una acción masiva (T9). Solo cantidades de la respuesta. */
+function detallesConteoMasivo(ctx: ContextoEvento): string[] {
+  const aplicados = num(ctx.resBody.aplicados);
+  const solicitados = num(ctx.resBody.solicitados);
+  return aplicados !== null && solicitados !== null ? [`Registros: ${aplicados} de ${solicitados}`] : [];
+}
+
 function esSubcategoriaWallet(ctx: ContextoEvento): boolean {
   return txt(rec(ctx.resBody.categoria).padreId) !== null;
 }
@@ -586,6 +599,21 @@ export const CATALOGO_EVENTOS: ReadonlyArray<EventoCatalogo> = [
   ev('banca.creada', 'POST', '/api/cochinito/bancas', 'tesoreria', 'normal', '🏦', 'Se creó una banca', { entidad: { rotulo: 'Banca', resp: 'banca' } }),
   ev('banca.editada', 'PATCH', '/api/cochinito/bancas/:id', 'tesoreria', 'normal', '✏️', 'Se editó una banca', { entidad: { rotulo: 'Banca', tabla: 'bancas' } }),
   ev('banca.comision_automatica', 'PUT', '/api/cochinito/bancas/:id/comision-automatica', 'tesoreria', 'normal', '💱', 'Se cambió la comisión automática de una banca', { entidad: { rotulo: 'Banca', tabla: 'bancas' } }),
+  // Orden global de las cuentas: solo presentación (no mueve dinero), no se avisa.
+  ev('banca.orden', 'PUT', '/api/cochinito/bancas/orden', 'tesoreria', 'ignorable', '↕️', 'Se cambió el orden de las cuentas'),
+  // Ajuste de saldo: corrección contable que mueve dinero. Solo Cuenta (entidad), Tipo, Monto y Motivo; nunca saldos antes/después.
+  ev('banca.ajuste_saldo', 'POST', '/api/cochinito/bancas/:id/ajustar-saldo', 'tesoreria', 'critica', '⚖️', 'Se AJUSTÓ el saldo de una cuenta', {
+    entidad: { rotulo: 'Cuenta', tabla: 'bancas' },
+    detalles: ctx => {
+      const movimiento = rec(ctx.resBody.movimiento);
+      const monto = num(movimiento.monto);
+      return [
+        ...linea('Tipo', txt(movimiento.tipo)),
+        ...(monto !== null ? [`Monto: ${formatMontoBanca(monto, txt(movimiento.moneda))}`] : []),
+        ...linea('Motivo', txt(ctx.reqBody.motivo)),
+      ];
+    },
+  }),
   ev('banca.archivada','POST', '/api/cochinito/bancas/:id/archivar', 'tesoreria', 'critica', '📦', 'Se ARCHIVÓ una banca', { entidad: { rotulo: 'Banca', tabla: 'bancas' } }),
   ev('banca.desarchivada', 'POST', '/api/cochinito/bancas/:id/desarchivar', 'tesoreria', 'normal', '📤', 'Se desarchivó una banca', { entidad: { rotulo: 'Banca', tabla: 'bancas' } }),
   // El aviso dice si es una CATEGORÍA o una SUBCATEGORÍA (la respuesta trae padreId solo en las subcategorías).
@@ -611,6 +639,30 @@ export const CATALOGO_EVENTOS: ReadonlyArray<EventoCatalogo> = [
     detalles: ctx => linea('Clase', claseCategoriaWallet(ctx)),
   }),
   ev('banca.movimiento_categoria', 'PATCH', '/api/cochinito/movimientos/:id/categoria', 'tesoreria', 'ruidosa', '🏷️', 'Se cambió la categoría de un movimiento de banca'),
+  // Etiquetas por persona (T6a): solo clasifican, no mueven dinero. Sin DELETE: las personas se archivan, no se borran.
+  // Asignar, quitar, posponer y reevaluar son ignorables (no avisan al grupo: pueden nombrar a personas de nómina u ocultas);
+  // el alta y la edición del catálogo son ruidosas (solo con GRUPO_INCLUIR_RUIDOSOS) y sin detalle de nombres.
+  ev('entidad_wallet.creada', 'POST', '/api/cochinito/entidades', 'tesoreria', 'ruidosa', '🏷️', 'Se agregó una persona o entidad al catálogo del Wallet'),
+  ev('entidad_wallet.editada', 'PATCH', '/api/cochinito/entidades/:id', 'tesoreria', 'ruidosa', '✏️', 'Se editó o archivó una persona o entidad del catálogo del Wallet'),
+  ev('entidad_wallet.movimiento_asignada', 'PUT', '/api/cochinito/movimientos/:id/entidades', 'tesoreria', 'ignorable', '🏷️', 'Se asignó una persona a un movimiento de banca'),
+  ev('entidad_wallet.movimiento_quitada', 'POST', '/api/cochinito/movimientos/:id/entidades/quitar', 'tesoreria', 'ignorable', '🏷️', 'Se quitó la persona de un movimiento de banca'),
+  ev('entidad_wallet.cola_pospuesta', 'POST', '/api/cochinito/entidades/cola/:movimientoId/posponer', 'tesoreria', 'ignorable', '⏭️', 'Se pospuso un movimiento de la bandeja "Sin identificar"'),
+  ev('entidad_wallet.reevaluada', 'POST', '/api/cochinito/entidades/reevaluar', 'tesoreria', 'ignorable', '🔄', 'Se reevaluaron las personas de varios movimientos'),
+  // Reglas aprendidas y sincronización (solo administración): nunca avisan al grupo (pueden implicar nombres de nómina u ocultos).
+  ev('entidad_wallet.regla_desactivada', 'POST', '/api/cochinito/entidades/reglas/:id/desactivar', 'tesoreria', 'ignorable', '⏸️', 'Se desactivó una regla aprendida de personas'),
+  ev('entidad_wallet.regla_reactivada', 'POST', '/api/cochinito/entidades/reglas/:id/reactivar', 'tesoreria', 'ignorable', '▶️', 'Se reactivó una regla aprendida de personas'),
+  ev('entidad_wallet.regla_aprobada', 'POST', '/api/cochinito/entidades/reglas/:id/aprobar', 'tesoreria', 'ignorable', '✅', 'Se aprobó una regla aprendida de personas'),
+  ev('entidad_wallet.sincronizada', 'POST', '/api/cochinito/entidades/sincronizar', 'tesoreria', 'ignorable', '🔄', 'Se sincronizó el catálogo de personas con las fichas'),
+  // Acciones masivas de Registros (T9): solo cantidades y el motivo; nunca montos ni la lista de ids.
+  ev('banca.movimientos_anulados_masivo', 'POST', '/api/cochinito/masivo/movimientos/anular', 'tesoreria', 'critica', '🗑️', 'Se ANULARON varios movimientos de banca a la vez', {
+    detalles: ctx => [...detallesConteoMasivo(ctx), ...linea('Motivo', txt(ctx.reqBody.motivo))], omitirSiRepetida: true,
+  }),
+  ev('banca.movimientos_categoria_masivo', 'POST', '/api/cochinito/masivo/movimientos/categoria', 'tesoreria', 'normal', '🏷️', 'Se cambió la categoría de varios movimientos de banca a la vez', {
+    detalles: detallesConteoMasivo, omitirSiRepetida: true,
+  }),
+  ev('banca.movimientos_nota_masivo', 'POST', '/api/cochinito/masivo/movimientos/nota', 'tesoreria', 'normal', '📝', 'Se cambió la nota de varios movimientos de banca a la vez', {
+    detalles: detallesConteoMasivo, omitirSiRepetida: true,
+  }),
   ev('banca.movimiento', 'POST', '/api/cochinito/movimientos', 'tesoreria', 'critica', '🔁', 'Se registró un movimiento de banca', {
     contexto: ctx => contextoDeEntidadTipo(ctx.reqBody.proveedorId ? 'proveedor' : 'cliente', ctx.reqBody.proveedorId ?? ctx.reqBody.clienteId),
     detalles: ctx => {
@@ -737,6 +789,13 @@ export const CATALOGO_EVENTOS: ReadonlyArray<EventoCatalogo> = [
   ev('toma_fisica.pesaje_eliminado', 'DELETE', '/api/tomas-fisicas/:id/pesajes/:detalleId', 'toma_fisica', 'normal', '❌', 'Se eliminó una pesada de la toma física', { entidad: { rotulo: 'Toma física', tabla: 'tomas_fisicas_inventario' } }),
   ev('toma_fisica.culminada', 'POST', '/api/tomas-fisicas/:id/culminar', 'toma_fisica', 'critica', '🏁', 'Se CERRÓ una toma física (ajusta el inventario)', { entidad: { rotulo: 'Toma física', tabla: 'tomas_fisicas_inventario' } }),
   ev('toma_fisica.cancelada', 'POST', '/api/tomas-fisicas/:id/cancelar', 'toma_fisica', 'critica', '🛑', 'Se CANCELÓ una toma física', { entidad: { rotulo: 'Toma física', tabla: 'tomas_fisicas_inventario' } }),
+  // El reporte ya es el aviso (lo manda el propio servicio al grupo): no genera un aviso adicional.
+  ev('toma_fisica.reporte_abiertas', 'POST', '/api/tomas-fisicas/reporte-telegram', 'toma_fisica', 'ignorable', '📋', 'Se envió el reporte de tomas físicas abiertas'),
+  ev('toma_fisica.reporte', 'POST', '/api/tomas-fisicas/:id/reporte-telegram', 'toma_fisica', 'ignorable', '📋', 'Se envió el reporte de una toma física'),
+  // Solo se avisa del archivo de una inversión, sin identificar la inversión ni al usuario.
+  ev('panorama.inversion_creada', 'POST', '/api/panorama/inversiones', 'maestros', 'ignorable', '💼', 'Se registró una inversión (reservado: no se avisa al grupo)'),
+  ev('panorama.inversion_actualizada', 'PATCH', '/api/panorama/inversiones/:id', 'maestros', 'ignorable', '💼', 'Se actualizó el valor de una inversión (reservado: no se avisa al grupo)'),
+  ev('panorama.inversion_archivada', 'DELETE', '/api/panorama/inversiones/:id', 'maestros', 'normal', '💼', 'Se archivó una inversión', { omitirActor: true }),
   ev('inventario.desechos_vaciados', 'POST', '/api/inventario/desechos/:productoId/vaciar', 'inventario', 'critica', '🗑️', 'Se vació el producto DESECHOS (basura llevada al vertedero)', { entidad: { rotulo: 'Producto', tabla: 'productos' } }),
 
   // --- Usuarios y seguridad -------------------------------------------------

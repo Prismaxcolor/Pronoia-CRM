@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const bd = vi.hoisted(() => ({
   insertado: null as Record<string, unknown> | null,
   monedas: {} as Record<string, string | undefined>,
+  archivadas: new Set<string>(),
   respuesta: { data: null as Record<string, unknown> | null, error: null as { message: string } | null },
 }));
 
@@ -13,7 +14,10 @@ vi.mock('../src/config/supabase.js', () => ({
       const c: Record<string, unknown> = {
         select: () => c,
         eq: (_k: string, v: string) => { id = v; return c; },
-        maybeSingle: () => Promise.resolve({ data: bd.monedas[id] ? { moneda: bd.monedas[id] } : null, error: null }),
+        maybeSingle: () => Promise.resolve({
+          data: bd.monedas[id] ? { moneda: bd.monedas[id], archivada: bd.archivadas.has(id) } : null,
+          error: null,
+        }),
         insert: (fila: Record<string, unknown>) => {
           bd.insertado = fila;
           return { select: () => ({ single: () => Promise.resolve(bd.respuesta) }) };
@@ -26,6 +30,7 @@ vi.mock('../src/config/supabase.js', () => ({
 
 import { subtipoAdelantoDeMovimiento } from '../src/utils/movimiento-adelanto.js';
 import { crearMovimiento } from '../src/services/banca-service.js';
+import { registrarMovimiento } from '../src/services/movimiento-comision-service.js';
 import type { CrearMovimientoInput } from '../src/schemas/cochinito.js';
 
 const P = '22222222-2222-4222-8222-222222222222';
@@ -58,6 +63,7 @@ const entrada = (extra: Partial<CrearMovimientoInput> = {}): CrearMovimientoInpu
 beforeEach(() => {
   bd.insertado = null;
   bd.monedas = { 'b-1': 'USD', 'b-2': 'USD' };
+  bd.archivadas.clear();
   bd.respuesta = { data: { id: 'm1', tipo: 'egreso', monto: 100, moneda: 'USD', banca_origen_id: 'b-1', fecha: '2026-10-24' }, error: null };
 });
 
@@ -133,6 +139,33 @@ describe('crearMovimiento: la moneda es la de la cuenta de origen', () => {
     bd.respuesta = { data: null, error: { message: 'insert into movimientos violates secret_constraint' } as never };
     const r = await crearMovimiento(entrada(), U);
     expect(JSON.stringify(r)).not.toMatch(/secret_constraint/);
+  });
+});
+
+describe('registrarMovimiento: cuentas archivadas en movimientos manuales sin comisión', () => {
+  it.each(['ingreso', 'egreso'] as const)('rechaza el %s en una cuenta de origen archivada', async (tipo) => {
+    bd.archivadas.add('b-1');
+
+    const resultado = await registrarMovimiento(entrada({ tipo }), U);
+
+    expect(resultado).toEqual({ codigo: 409, error: 'La cuenta de origen está archivada.' });
+    expect(bd.insertado).toBeNull();
+  });
+
+  it('rechaza la transferencia hacia una cuenta de destino archivada', async () => {
+    bd.archivadas.add('b-2');
+
+    const resultado = await registrarMovimiento(entrada({ tipo: 'transferencia', bancaDestinoId: 'b-2' }), U);
+
+    expect(resultado).toEqual({ codigo: 409, error: 'La cuenta de destino está archivada.' });
+    expect(bd.insertado).toBeNull();
+  });
+
+  it('registra una transferencia sin comisión entre cuentas activas', async () => {
+    const resultado = await registrarMovimiento(entrada({ tipo: 'transferencia', bancaDestinoId: 'b-2' }), U);
+
+    expect(resultado).toMatchObject({ movimiento: { id: 'm1' }, comision: null });
+    expect(bd.insertado).toMatchObject({ tipo: 'transferencia', banca_origen_id: 'b-1', banca_destino_id: 'b-2' });
   });
 });
 

@@ -32,6 +32,9 @@ vi.mock('../src/utils/logger.js', () => ({
   clienteIp: () => '127.0.0.1',
 }));
 
+// La autenticación de las lecturas se prueba en tasas-requiere-sesion.test.ts; aquí se omite para aislar la cordura.
+vi.mock('../src/middlewares/require-auth.js', () => ({ requireAuth: (_q: unknown, _s: unknown, next: () => void) => next() }));
+
 const { default: router } = await import('../src/routes/tasas.js');
 
 const realFetch = globalThis.fetch;

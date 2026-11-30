@@ -4,10 +4,13 @@ import { mensajeSaneoBorrador, sanearIdsSalida, sanearTara, type CampoTaraMinimo
 import { validarMermaForm, type MermaForm } from '../../lib/merma-tipificada';
 import { validarSalidas, type CategoriaSalida, type ContextoValidacion, type TipoSalida } from '../../lib/salida-mixta';
 import { MENSAJE_TARA_NO_VIGENTE, taraFilaNoVigente, type CampoTara } from '../pesaje/material-fila';
+import { filaTaraIncompleta } from '../pesaje/tara-multiple';
 import { netoSalida, type FilaSalida, type FilaSalidaPCB } from './salidas-fila';
 
 /** Lógica pura de los formularios "Completar transformación" (ferroso y PCB): saneo del
  *  borrador restaurado, filas efectivas y validación antes de enviar. Sin React ni red. */
+
+export const MENSAJE_TARA_INCOMPLETA = 'Selecciona la tara preconfigurada para las unidades ingresadas.';
 
 export function textoTarasReseteadas(cantidad: number): string {
   return cantidad === 1 ? 'una tara' : `${cantidad} taras`;
@@ -70,6 +73,7 @@ export function validarCompletarSalidas<F extends FilaCompletable>(
   e: EntradaValidarCompletar<F>,
 ): string | null {
   if (e.filas.some(f => taraFilaNoVigente(f, e.taras))) return MENSAJE_TARA_NO_VIGENTE;
+  if (e.filas.some(filaTaraIncompleta)) return MENSAJE_TARA_INCOMPLETA;
   const errorSalidas = validarSalidas(
     e.categoria,
     e.filas.map(f => ({ ...f, neto: netoSalida(f, e.taras), cantidadFotos: f.fotos.length })),

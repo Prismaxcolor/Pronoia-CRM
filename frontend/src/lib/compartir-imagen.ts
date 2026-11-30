@@ -7,6 +7,7 @@
  */
 
 import { nombreArchivoDocumento } from './nombre-archivo';
+import { conCopiaEnTemaClaro } from './tema-apariencia';
 
 export type ResultadoCompartir = 'compartido' | 'cancelado' | 'copiado' | 'descargado';
 
@@ -88,8 +89,12 @@ export interface OpcionesRenderizado {
   conservarBotones?: boolean;
 }
 
-/** Renderiza el elemento a un PNG. Lanza ErrorCompartirImagen si no se puede. */
-export async function renderizarElementoAPng(elemento: HTMLElement, opciones: OpcionesRenderizado = {}): Promise<Blob> {
+/** Renderiza el elemento a un PNG (siempre con el tema claro, aunque la app esté en oscuro). Lanza ErrorCompartirImagen si no se puede. */
+export function renderizarElementoAPng(elemento: HTMLElement, opciones: OpcionesRenderizado = {}): Promise<Blob> {
+  return conCopiaEnTemaClaro(elemento, (el, fondoClaro) => renderizarElementoAPngClaro(el, fondoClaro && !opciones.fondo ? { ...opciones, fondo: fondoClaro } : opciones));
+}
+
+async function renderizarElementoAPngClaro(elemento: HTMLElement, opciones: OpcionesRenderizado): Promise<Blob> {
   try {
     const { toBlob } = await import('html-to-image');
     const blob = await toBlob(elemento, {

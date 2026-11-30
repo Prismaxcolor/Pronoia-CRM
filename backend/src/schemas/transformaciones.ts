@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { mermaDetalleSchema } from './merma-tipificada.js';
 import { clienteOperacionCampos } from './cliente-operacion.js';
+import { taraDetalleSchema } from '../utils/taras-detalle.js';
 import { aplicarEntradaConsolidada, camposEntradaShape, validarYConsolidarEntrada } from './transformaciones-entrada.js';
+
+/** Desglose opcional de las taras de una salida (saca + cesta...). Su suma debe ser `tara`;
+ *  el servicio lo valida y lo guarda aparte. Omitido o vacío = una sola tara, como siempre. */
+const tarasDetalleSalida = z.array(taraDetalleSchema).max(20, 'Máximo 20 taras por salida.').optional();
 
 const textoOpcional = (max: number) =>
   z
@@ -50,6 +55,7 @@ const salidaFerrosoSchema = z.object({
   productoId: z.string().uuid('Selecciona el material de salida.'),
   pesoBruto: z.number().nonnegative(),
   tara: z.number().nonnegative().default(0),
+  tarasDetalle: tarasDetalleSalida,
   fotos: z.array(z.string()).min(1, 'Cada salida necesita al menos una foto.'),
 });
 
@@ -94,6 +100,7 @@ const salidaPCBSchema = z.object({
   almacenId: z.string().uuid('Almacén de destino inválido.').nullish(),
   pesoBruto: z.number().positive('El peso bruto debe ser mayor a 0.'),
   tara: z.number().min(0).default(0),
+  tarasDetalle: tarasDetalleSalida,
   fotos: z.array(z.string()).default([]),
 });
 
@@ -114,6 +121,7 @@ export type CompletarTransformacionPCBInput = z.infer<typeof completarTransforma
 const salidaMixtaBase = {
   pesoBruto: z.number().positive('El peso bruto debe ser mayor a 0.'),
   tara: z.number().min(0, 'La tara no puede ser negativa.').default(0),
+  tarasDetalle: tarasDetalleSalida,
   /** URLs ya subidas (mismo formato que completar-pcb / completar-ferroso). */
   fotos: z.array(z.string()).default([]),
 };

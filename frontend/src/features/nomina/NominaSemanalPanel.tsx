@@ -7,14 +7,15 @@ import { formatearFecha } from '../../lib/formato';
 import { ETIQUETA_TIPO_TRABAJADOR, TIPOS_TRABAJADOR, type NominaSemana, type TipoTrabajador } from '@shared/types/nomina';
 import { domingoDe, lunesDe, type TotalesNomina } from '@shared/types/nomina-calculo';
 import NominaEditor from './NominaEditor';
-import { desplazarSemana } from './nomina-editor';
+import { avisoTiposNoLeidos, desplazarSemana, otrosTipos, tiposNoLeidos, totalesDeOtrosTipos } from './nomina-editor';
 
 interface Datos {
   semana: NominaSemana;
   totalesOtroTipo: TotalesNomina | null;
+  /** Aviso si no se pudo leer la nómina de otro tipo (el total general saldría subestimado). */
+  avisoTotal: string | null;
 }
 
-const OTRO_TIPO: Record<TipoTrabajador, TipoTrabajador> = { ADMINISTRATIVO: 'OPERATIVO', OPERATIVO: 'ADMINISTRATIVO' };
 const OPCIONES = TIPOS_TRABAJADOR.map(t => ({ valor: t, etiqueta: ETIQUETA_TIPO_TRABAJADOR[t] }));
 
 /** Nómina semanal: cada tipo de personal se carga por separado; la semana se identifica por su lunes. */
@@ -26,10 +27,14 @@ function NominaSemanalPanel() {
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
-    const [actual, otra] = await Promise.all([obtenerNominaSemana(tipo, semana), obtenerNominaSemana(OTRO_TIPO[tipo], semana)]);
+    const otros = otrosTipos(tipo);
+    const [actual, ...otras] = await Promise.all([obtenerNominaSemana(tipo, semana), ...otros.map(t => obtenerNominaSemana(t, semana))]);
     if ('error' in actual) setError(actual.error);
     else {
-      setDatos({ semana: actual, totalesOtroTipo: !('error' in otra) && otra.nomina ? otra.nomina.totales : null });
+      const totalesOtros = otras.map(o => ('error' in o ? null : o.nomina?.totales ?? null));
+      setDatos({
+        semana: actual, totalesOtroTipo: totalesDeOtrosTipos(totalesOtros), avisoTotal: avisoTiposNoLeidos(tiposNoLeidos(otros, otras)),
+      });
       setError(null);
     }
     setCargando(false);
@@ -71,12 +76,15 @@ function NominaSemanalPanel() {
           <button type="button" onClick={() => { setCargando(true); void cargar(); }} className="ml-3 underline">Reintentar</button>
         </div>
       ) : datos && (
+        <>
+        {datos.avisoTotal && <p role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-600">{datos.avisoTotal}</p>}
         <NominaEditor
           key={`${tipo}-${semana}-${datos.semana.nomina?.id ?? 'nueva'}-${datos.semana.nomina?.version ?? 0}-${datos.semana.nomina?.estado ?? ''}`}
           tipo={tipo} semana={semana} nomina={datos.semana.nomina} candidatos={datos.semana.candidatos}
           totalesOtroTipo={datos.totalesOtroTipo}
           onRecargar={async () => { await cargar(); }}
         />
+        </>
       )}
     </div>
   );

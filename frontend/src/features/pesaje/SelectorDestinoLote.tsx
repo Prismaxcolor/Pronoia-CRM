@@ -14,14 +14,19 @@ interface Props {
   valor: string;
   onChange: (loteId: string) => void;
   titulo?: string;
+  /** Control externo del panel (p. ej. abrirlo al elegir el material). Si no se pasa, se maneja solo. */
+  abierto?: boolean;
+  onAbiertoChange?: (abierto: boolean) => void;
 }
 
 /** Selector visual de lote destino de inventario: botón con miniatura + nombre
  *  que abre un panel de tarjetas con foto (SeleccionarEntidadModal). Mismas
  *  reglas que el <select> anterior (lotes anclados excluyen al resto, lote
  *  actual visible), solo cambia la presentación. */
-function SelectorDestinoLote({ lotes, loteIdsPosibles, valor, onChange, titulo = 'Destino (inventario)' }: Props) {
-  const [abierto, setAbierto] = useState(false);
+function SelectorDestinoLote({ lotes, loteIdsPosibles, valor, onChange, titulo = 'Destino (inventario)', abierto: abiertoExterno, onAbiertoChange }: Props) {
+  const [abiertoInterno, setAbiertoInterno] = useState(false);
+  const abierto = abiertoExterno ?? abiertoInterno;
+  const setAbierto = (v: boolean) => { setAbiertoInterno(v); onAbiertoChange?.(v); };
   const { entidades, sinDisponibles } = useMemo(
     () => entidadesDestinoLote(lotes, loteIdsPosibles, valor),
     [lotes, loteIdsPosibles, valor]

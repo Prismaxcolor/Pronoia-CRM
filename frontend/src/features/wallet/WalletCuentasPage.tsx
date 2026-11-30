@@ -1,18 +1,27 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, ChevronDown, ChevronUp, Plus, Wallet } from 'lucide-react';
 import { BotonAccion, EstadoVacio } from '../../components/ui';
+import { EspacioParaBotonFlotante } from '../cochinito/formulario/BotonFlotanteNuevo';
+import { useTasasUsd } from '../cochinito/useTasasUsd';
 import FilaCuenta from './FilaCuenta';
+import FilaCuentaTercero from './FilaCuentaTercero';
 import { useCuentasWallet } from './useCuentasWallet';
+import { useTercerosCuentas, type TercerosCuentas } from './useTercerosCuentas';
+import { asegurarGrupoOtro, mensajeFuenteFallida } from './wallet-terceros-cuentas';
 import { useGestionCuentas, type GestionCuentas } from './useGestionCuentas';
-import { desplazamientoEnGrupo, totalesPorMoneda } from './wallet-cuentas-logica';
+import { accionOjoDeCuenta, bancaInicialDeSeleccion, desplazamientoEnGrupo, rutaDetalleCuenta, totalesPorMoneda } from './wallet-cuentas-logica';
 import { MONTO_OCULTO, agruparCuentas, formatearMonto, type SeccionGrupo } from './wallet-grupos';
-import { useWalletPrefs } from './wallet-prefs';
+import { PildoraSeleccion } from './InicioPartes';
+import NuevoRegistroFlotante from './NuevoRegistroFlotante';
+import { depurarSeleccion, estadoCuentaEnSeleccion, idsSeleccionables, useSeleccionCuentas, useWalletPrefs } from './wallet-prefs';
 
 const BOTON_BARRA = 'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400';
 
 /** Subtotales del grupo, una cifra por moneda (nunca se suman Bs con USD); las cuentas archivadas no cuentan. */
-function SubtotalGrupo({ seccion, ocultar }: { seccion: SeccionGrupo; ocultar: boolean }) {
-  const totales = totalesPorMoneda(seccion.cuentas.filter(c => !c.archivada));
+function SubtotalGrupo({ seccion, ocultar, tercerosUsd }: { seccion: SeccionGrupo; ocultar: boolean; tercerosUsd: readonly number[] }) {
+  const terceros = tercerosUsd.map(saldo => ({ saldo, moneda: 'USD' }));
+  const totales = totalesPorMoneda([...seccion.cuentas.filter(c => !c.archivada), ...terceros]);
   if (totales.length === 0) return null;
   return (
     <span className="text-sm font-medium tabular-nums text-w-texto">
@@ -29,10 +38,12 @@ interface BandaProps {
   idLista: string;
   ocultar: boolean;
   onAlternar: () => void;
+  /** Saldos (USD, lado de Pronoia) de los terceros que viven en este grupo ("Otro"); vacío en los demás. */
+  tercerosUsd: readonly number[];
 }
 
-function BandaGrupo({ seccion, abierto, idLista, ocultar, onAlternar }: BandaProps) {
-  const n = seccion.cuentas.length;
+function BandaGrupo({ seccion, abierto, idLista, ocultar, onAlternar, tercerosUsd }: BandaProps) {
+  const n = seccion.cuentas.length + tercerosUsd.length;
   return (
     <button
       type="button"
@@ -43,7 +54,7 @@ function BandaGrupo({ seccion, abierto, idLista, ocultar, onAlternar }: BandaPro
     >
       <span className="text-base text-w-texto2">{seccion.grupo.etiqueta}</span>
       <span className="flex items-center gap-3 text-w-texto2">
-        <SubtotalGrupo seccion={seccion} ocultar={ocultar} />
+        <SubtotalGrupo seccion={seccion} ocultar={ocultar} tercerosUsd={tercerosUsd} />
         <span className="text-sm">{n} {n === 1 ? 'cuenta' : 'cuentas'}</span>
         <span className="rounded-lg bg-w-tarjeta p-2 text-w-acento" aria-hidden="true">
           {abierto ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -77,7 +88,7 @@ function BarraCuentas({ gestion, verArchivadas, onVerArchivadas, puedeOrdenar, o
           type="button"
           onClick={() => onOrdenando(!ordenando)}
           aria-pressed={ordenando}
-          title="Mueve las cuentas para verlas en el orden que prefieras; se recuerda para tu usuario"
+          title="Mueve las cuentas dentro de su grupo; el orden se guarda para todos los usuarios y dispositivos"
           className={`${BOTON_BARRA} ${ordenando ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-border bg-surface text-text-secondary hover:bg-surface-hover'}`}
         >
           <ArrowLeftRight size={14} aria-hidden="true" /> {ordenando ? 'Listo' : 'Ordenar cuentas'}
@@ -90,15 +101,34 @@ function BarraCuentas({ gestion, verArchivadas, onVerArchivadas, puedeOrdenar, o
   );
 }
 
-/** Cuentas agrupadas por tipo, cada grupo colapsable (se recuerda), con crear, editar, archivar, restaurar y ordenar. */
+/** Avisos de terceros que no se pudieron leer (un permiso faltante no es un fallo: esa fuente simplemente no se muestra). */
+function AvisosTerceros({ terceros }: { terceros: TercerosCuentas }) {
+  if (terceros.fuentesConError.length === 0) return null;
+  return (
+    <div role="alert" className="mb-4 rounded-xl border border-w-borde bg-w-tarjeta p-3 text-sm">
+      {terceros.fuentesConError.map(f => <p key={f}>{mensajeFuenteFallida(f)}</p>)}
+      <button type="button" onClick={terceros.recargar} className="mt-2 text-xs font-medium text-w-acento underline">Reintentar</button>
+    </div>
+  );
+}
+
+/** Cuentas agrupadas por tipo en orden fijo, cada grupo colapsable (se recuerda); tocar una cuenta abre su detalle. Con crear, editar, archivar, restaurar y ordenar. */
 function WalletCuentasPage() {
-  const { ocultarCantidades, cuentasOcultas, alternarCuentaOculta, gruposColapsados, alternarGrupoColapsado } = useWalletPrefs();
+  const { ocultarCantidades, gruposColapsados, alternarGrupoColapsado } = useWalletPrefs();
+  const seleccion = useSeleccionCuentas();
+  const navigate = useNavigate();
   const [verArchivadas, setVerArchivadas] = useState(false);
   const [ordenando, setOrdenando] = useState(false);
-  const { cuentas, cargando, error, recargar, mover, restablecer, ordenPersonalizado } = useCuentasWallet(verArchivadas);
+  const { cuentas, cargando, error, recargar, mover, restablecer, ordenPersonalizado, errorOrden } = useCuentasWallet(verArchivadas);
+  const terceros = useTercerosCuentas();
   const gestion = useGestionCuentas({ cuentas, recargar });
-  const secciones = useMemo(() => agruparCuentas(cuentas), [cuentas]);
+  const tasasUsd = useTasasUsd();
+  const secciones = useMemo(() => asegurarGrupoOtro(agruparCuentas(cuentas), terceros.cuentas.length > 0), [cuentas, terceros.cuentas.length]);
+  const tercerosUsd = useMemo(() => terceros.cuentas.map(t => t.saldoUsd), [terceros.cuentas]);
   const idsGlobal = useMemo(() => cuentas.map(c => c.id), [cuentas]);
+  // Las cuentas archivadas (visibles con "Ver archivadas") nunca cuentan en la selección global.
+  const idsNoArchivadas = useMemo(() => idsSeleccionables(cuentas), [cuentas]);
+  const idsSeleccion = useMemo<ReadonlySet<string>>(() => new Set(depurarSeleccion([...seleccion.seleccionadas], idsNoArchivadas)), [seleccion.seleccionadas, idsNoArchivadas]);
 
   if (cargando && cuentas.length === 0) {
     return <div aria-busy="true" aria-label="Cargando cuentas" className="h-64 animate-pulse rounded-2xl bg-w-tarjeta" />;
@@ -130,6 +160,8 @@ function WalletCuentasPage() {
         ordenPersonalizado={ordenPersonalizado}
         onRestablecer={restablecer}
       />
+      {errorOrden && <p role="alert" className="mb-3 text-sm text-w-negativo">{errorOrden}</p>}
+      <AvisosTerceros terceros={terceros} />
 
       {secciones.length === 0 ? (
         <EstadoVacio
@@ -147,20 +179,23 @@ function WalletCuentasPage() {
             const idsGrupo = seccion.cuentas.map(c => c.id);
             return (
               <section key={clave} aria-label={seccion.grupo.etiqueta}>
-                <BandaGrupo seccion={seccion} abierto={abierto} idLista={idLista} ocultar={ocultarCantidades} onAlternar={() => alternarGrupoColapsado(clave)} />
+                <BandaGrupo seccion={seccion} abierto={abierto} idLista={idLista} ocultar={ocultarCantidades} onAlternar={() => alternarGrupoColapsado(clave)} tercerosUsd={clave === 'otro' ? tercerosUsd : []} />
                 {abierto && (
                   <ul id={idLista} className="divide-y divide-w-borde bg-w-tarjeta">
                     {seccion.cuentas.map(c => (
                       <FilaCuenta
                         key={c.id}
                         banca={c}
-                        enmascarar={ocultarCantidades || cuentasOcultas.has(c.id)}
-                        oculta={cuentasOcultas.has(c.id)}
-                        onAlternarOculta={() => alternarCuentaOculta(c.id)}
+                        enmascarar={ocultarCantidades}
+                        estado={estadoCuentaEnSeleccion(idsSeleccion, c.id)}
+                        modoMultiple={seleccion.modoMultiple}
+                        onTocarOjo={() => (accionOjoDeCuenta(c) === 'seleccionar' ? seleccion.tocar(c.id) : navigate(rutaDetalleCuenta(c.id)))}
+                        onMantenerOjo={() => (accionOjoDeCuenta(c) === 'seleccionar' ? seleccion.mantener(c.id) : navigate(rutaDetalleCuenta(c.id)))}
                         gestion={gestion}
                         orden={ordenando ? { onAntes: mueve(c.id, idsGrupo, -1), onDespues: mueve(c.id, idsGrupo, 1) } : undefined}
                       />
                     ))}
+                    {clave === 'otro' && terceros.cuentas.map(t => <FilaCuentaTercero key={t.clave} tercero={t} enmascarar={ocultarCantidades} />)}
                   </ul>
                 )}
               </section>
@@ -168,6 +203,14 @@ function WalletCuentasPage() {
           })}
         </div>
       )}
+      <EspacioParaBotonFlotante />
+      <NuevoRegistroFlotante
+        bancas={cuentas.filter(c => !c.archivada)}
+        tasasUsd={tasasUsd}
+        bancaInicialId={bancaInicialDeSeleccion([...idsSeleccion])}
+        onCreado={recargar}
+      />
+      {seleccion.modoMultiple && idsSeleccion.size > 0 && <PildoraSeleccion cantidad={idsSeleccion.size} onQuitar={seleccion.limpiar} />}
       {gestion.modal}
     </div>
   );

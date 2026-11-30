@@ -89,7 +89,7 @@ export interface EntradaMensaje {
   entidad?: string | null;
   /** Líneas adicionales (ya en texto plano; aquí se escapan). */
   detalles?: ReadonlyArray<string>;
-  actor: ActorEvento;
+  actor: ActorEvento | null;
   fecha: Date;
   zona: string;
 }
@@ -99,8 +99,10 @@ export function formatearMensaje(m: EntradaMensaje): string {
   const lineas: string[] = [`${m.icono} <b>${escaparHtml(m.accion)}</b>`];
   if (m.entidad) lineas.push(escaparHtml(m.entidad));
   for (const d of m.detalles ?? []) lineas.push(escaparHtml(d));
-  const rol = m.actor.rol ? ` (${ETIQUETA_ROL[m.actor.rol] ?? m.actor.rol})` : '';
-  lineas.push(`👤 ${escaparHtml(m.actor.nombre)}${escaparHtml(rol)}`);
+  if (m.actor) {
+    const rol = m.actor.rol ? ` (${ETIQUETA_ROL[m.actor.rol] ?? m.actor.rol})` : '';
+    lineas.push(`👤 ${escaparHtml(m.actor.nombre)}${escaparHtml(rol)}`);
+  }
   lineas.push(`🕒 ${formatearFechaLocal(m.fecha, m.zona)}`);
   return lineas.join('\n');
 }

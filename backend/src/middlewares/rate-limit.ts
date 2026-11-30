@@ -51,6 +51,34 @@ export const estadoCuentaTelegramLimiter = rateLimit({
   keyGenerator: (req) => `${req.user?.sub ?? ipKeyGenerator(req.ip ?? 'na')}::${String(req.params.id)}`,
 });
 
+/**
+ * 1 reporte de tomas físicas por Telegram por minuto por usuario (evita inundar el grupo de operaciones).
+ * Sin skipFailedRequests a propósito: un 502 parcial (parte del reporte ya salió) también gasta el cupo,
+ * si no el reintento inmediato repetiría partes en el grupo. Los rechazos previos (403, UUID inválido)
+ * ni llegan aquí porque este limitador va después de esas validaciones. El store es en memoria, por instancia.
+ */
+export const reporteTomaTelegramLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 1,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'El reporte ya se envió hace instantes. Espera un minuto antes de reenviarlo.' },
+  keyGenerator: (req) => `${req.user?.sub ?? ipKeyGenerator(req.ip ?? 'na')}::reporte-toma`,
+});
+
+/** Tope de reportes de tomas por minuto entre TODOS los usuarios: el grupo de Telegram es uno solo. */
+export const LIMITE_REPORTES_TOMA_GLOBAL_POR_MINUTO = 3;
+
+/** Límite global por instancia (store en memoria): con varias instancias el tope real es el límite × instancias. */
+export const reporteTomaTelegramGlobalLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: LIMITE_REPORTES_TOMA_GLOBAL_POR_MINUTO,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Se enviaron varios reportes al grupo hace instantes. Espera un minuto antes de reenviarlo.' },
+  keyGenerator: () => 'reporte-toma-global',
+});
+
 /** Operaciones con clientRequestId por usuario y minuto (modo sin conexión). */
 export const LIMITE_OPERACIONES_CLIENTE_POR_MINUTO = 120;
 
@@ -109,9 +137,8 @@ export const cronLimiter = rateLimit({
 });
 
 /**
- * GET públicos de tasas (/oficial, /euro, /binance, /historial): 60 por minuto por IP.
- * No se exige sesión porque el frontend los llama sin Authorization (frontend/src/services/tasa-service.ts);
- * lo que se limita es el abuso: con la caché vencida cada GET dispara un fetch externo + INSERT.
+ * GET de tasas (/oficial, /euro, /binance, /historial): 60 por minuto por IP. Exigen sesión (requireAuth,
+ * HAL-01); el límite acota el abuso incluso con sesión: con la caché vencida cada GET dispara un fetch externo + INSERT.
  */
 export const LIMITE_TASAS_PUBLICAS_POR_MINUTO = 60;
 
@@ -131,6 +158,16 @@ export const passkeyReauthLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Demasiados intentos. Espera un minuto y reintenta.' },
+  keyGenerator: (req) => req.user?.sub ?? ipKeyGenerator(req.ip ?? 'na'),
+});
+
+/** 5 ajustes de saldo por usuario por minuto (corrección contable que mueve dinero: un humano no necesita más; frena un script o un clic en ráfaga). */
+export const ajusteSaldoLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Demasiados ajustes de saldo seguidos. Espera un minuto y reintenta.' },
   keyGenerator: (req) => req.user?.sub ?? ipKeyGenerator(req.ip ?? 'na'),
 });
 

@@ -68,7 +68,7 @@ function SalidaFerrosoFila({ fila: f, numero, puedeQuitar, productos, taras, lot
             onChange={e => onActualizar(f.uid, { pesoBruto: e.target.value })}
             className={INPUT_CLASS} placeholder="0.00" />
         </div>
-        <CampoTaraSalida valor={f} taras={taras} onCambiar={campos => onActualizar(f.uid, campos)} />
+        <CampoTaraSalida valor={f} taras={taras} onCambiar={campos => onActualizar(f.uid, campos)} permitirVarias />
         <p className="text-xs text-text-muted">
           Neto: <span className="font-semibold text-text-primary">{formatearKgPesaje(neto)} kg</span>
         </p>

@@ -13,7 +13,7 @@ interface Props {
  *  (proveedores/clientes) del panel interno del staff, que usa su propio Sidebar. */
 function PortalHeader({ title, subtitle, backTo, right }: Props) {
   return (
-    <header className="bg-brand-900 text-white px-4 pt-5 pb-6 shadow-md">
+    <header className="marca-fija bg-brand-900 text-white px-4 pt-5 pb-6 shadow-md">
       <div className="max-w-2xl mx-auto flex items-center gap-3">
         {backTo && (
           <Link

@@ -127,6 +127,23 @@ export function expandirPatas(
     .filter(f => elegidas.size === 0 || elegidas.has(f.bancaId));
 }
 
+/**
+ * Orden de la app de referencia: de las dos patas de una transferencia sale PRIMERO la entrante (verde) y después la
+ * saliente (roja). Solo reordena patas contiguas del mismo movimiento; el resto queda donde estaba. No muta la entrada.
+ */
+export function ordenarEntrantePrimero(filas: readonly FilaVirtual[]): FilaVirtual[] {
+  const salida = [...filas];
+  for (let i = 0; i + 1 < salida.length; i += 1) {
+    const [a, b] = [salida[i], salida[i + 1]];
+    if (a.pata === 'origen' && b.pata === 'destino' && a.movimiento.id === b.movimiento.id) {
+      salida[i] = b;
+      salida[i + 1] = a;
+      i += 1;
+    }
+  }
+  return salida;
+}
+
 /** USD que se muestra bajo el monto: solo si la fila está en Bs y se conoce el equivalente. */
 export function usdParaMostrar(fila: Pick<FilaVirtual, 'moneda' | 'usd'>): number | null {
   return fila.moneda === 'VES' ? fila.usd : null;

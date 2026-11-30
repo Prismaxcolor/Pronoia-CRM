@@ -127,3 +127,14 @@ export async function cancelarTomaFisica(id: string): Promise<{ ok: true } | { e
     return { error: err instanceof Error ? err.message : 'No se pudo cancelar la toma física.' };
   }
 }
+
+/** Manda por Telegram (grupo de operaciones) el reporte detallado de una toma, o de todas las abiertas si no se indica id. */
+export async function enviarReporteTelegramTomaFisica(id?: string): Promise<{ ok: true; tomas: number; mensajes: number } | { error: string }> {
+  const ruta = id ? `/api/tomas-fisicas/${idRealDeToma(id) ?? id}/reporte-telegram` : '/api/tomas-fisicas/reporte-telegram';
+  try {
+    const r = await apiFetch<{ ok: true; tomas: number; mensajes: number }>(ruta, { method: 'POST' });
+    return r;
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'No se pudo enviar el reporte por Telegram.' };
+  }
+}

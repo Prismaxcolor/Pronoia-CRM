@@ -1,5 +1,6 @@
 import { apiFetch } from './api-client';
 import type { Movimiento } from '@shared/types/index.js';
+import { estadoDeError, resultadoDesconocido } from './resultado-desconocido';
 
 /** Cuerpo de POST /api/cochinito/movimientos/mesa-cambio (ver features/cochinito/transferencia-mesa.ts). */
 export interface CrearTransferenciaMesaInput {
@@ -56,11 +57,14 @@ export interface OpcionesCobroMesa {
 const mensaje = (err: unknown, respaldo: string): string => (err instanceof Error && err.message ? err.message : respaldo);
 
 /** Crea la transferencia EN PROCESO: descuenta el origen, el destino no recibe saldo hasta completarla. */
-export async function crearTransferenciaMesa(input: CrearTransferenciaMesaInput): Promise<{ transferencia: TransferenciaMesaCreada } | { error: string }> {
+export async function crearTransferenciaMesa(input: CrearTransferenciaMesaInput): Promise<{ transferencia: TransferenciaMesaCreada } | { error: string; desconocido: boolean; status?: number }> {
   try {
-    return await apiFetch<{ transferencia: TransferenciaMesaCreada }>('/api/cochinito/movimientos/mesa-cambio', { method: 'POST', body: input });
+    const r = await apiFetch<{ transferencia: TransferenciaMesaCreada }>('/api/cochinito/movimientos/mesa-cambio', { method: 'POST', body: input });
+    // Un 200 sin movimiento NO es éxito: se trata como resultado en duda.
+    if (!r?.transferencia?.movimiento?.id) return { error: 'El servidor respondió sin confirmar la transferencia. Verifica en Registros si quedó guardada antes de intentar de nuevo.', desconocido: true };
+    return r;
   } catch (err) {
-    return { error: mensaje(err, 'No se pudo registrar la transferencia con mesa de cambio.') };
+    return { error: mensaje(err, 'No se pudo registrar la transferencia con mesa de cambio.'), desconocido: resultadoDesconocido(err), status: estadoDeError(err) };
   }
 }
 

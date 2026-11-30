@@ -13,6 +13,7 @@ import PasskeysPerfil from '../../components/PasskeysPerfil';
 import PinOfflinePerfil from '../../components/PinOfflinePerfil';
 import BuscarActualizacionPerfil from '../../components/BuscarActualizacionPerfil';
 import TarjetaPerfil from './TarjetaPerfil';
+import { SelectorApariencia } from '../../components/SelectorApariencia';
 
 /** Pantalla de perfil: datos de la cuenta, conexión, Telegram, apariencia, versión de la app y cierre de sesión. */
 function PerfilPage() {
@@ -116,7 +117,9 @@ function PerfilPage() {
         </TarjetaPerfil>
 
         <TarjetaPerfil id="apariencia" titulo="Apariencia" icono={<Palette size={18} />}>
-          <p className="flex items-center gap-2 text-sm text-text-primary">
+          <SelectorApariencia />
+          <p className="mt-1 text-xs text-text-secondary">Se recuerda en este dispositivo. Lo que se imprime o se exporta sale siempre en claro.</p>
+          <p className="mt-4 flex items-center gap-2 text-sm text-text-primary">
             <span
               aria-hidden="true"
               className="inline-block h-4 w-4 rounded-full border border-border-strong"

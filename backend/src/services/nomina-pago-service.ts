@@ -15,6 +15,8 @@ import { obtenerNomina } from './nomina-service.js';
 const USO_POR_TIPO: Record<TipoTrabajador, UsoCategoria> = {
   ADMINISTRATIVO: 'nomina_administrativo',
   OPERATIVO: 'nomina_operativo',
+  // El personal a destajo / tiempo determinado comparte la categoría del obrero (operativo).
+  DESTAJO: 'nomina_operativo',
 };
 
 export const MENSAJE_NOMINA_PAGADA_POR_TRABAJADOR =

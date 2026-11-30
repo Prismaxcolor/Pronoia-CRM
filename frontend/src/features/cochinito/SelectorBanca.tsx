@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import SeleccionarEntidadModal from '../../components/SeleccionarEntidadModal';
-import { entidadesDeBancas, inicialDeBanca, type EntidadBanca } from './selector-banca';
+import { detalleBanca, entidadesDeBancas, inicialDeBanca, type EntidadBanca } from './selector-banca';
 import type { Banca } from '@shared/types/index.js';
 
 interface Props {
@@ -16,6 +16,10 @@ interface Props {
   conSaldo?: boolean;
   ariaLabel?: string;
   className?: string;
+  /** "Ocultar cantidades": las cuentas para las que devuelve true muestran solo su moneda, sin saldo (HAL-09). */
+  saldoOculto?: (bancaId: string) => boolean;
+  /** Texto cuando no hay cuentas que ofrecer (explica por qué). */
+  mensajeVacio?: string;
 }
 
 const MINIATURA = 'h-9 w-9 shrink-0 rounded-lg overflow-hidden flex items-center justify-center text-white text-sm font-bold';
@@ -32,9 +36,13 @@ function Miniatura({ entidad }: { entidad: EntidadBanca }) {
  * Selector de cuenta/caja con imagen: botón que muestra la elegida y abre el mismo panel de tarjetas
  * que los materiales de Pesaje (SeleccionarEntidadModal). Sin imagen, la tarjeta muestra color e inicial.
  */
-function SelectorBanca({ bancas, valor, onChange, titulo = 'Elegir cuenta o caja', placeholder = '— Selecciona —', conSaldo = true, ariaLabel, className = '' }: Props) {
+function SelectorBanca({ bancas, valor, onChange, titulo = 'Elegir cuenta o caja', placeholder = '— Selecciona —', conSaldo = true, ariaLabel, className = '', saldoOculto, mensajeVacio = 'No hay cuentas o cajas disponibles.' }: Props) {
   const [abierto, setAbierto] = useState(false);
-  const entidades = useMemo(() => entidadesDeBancas(bancas, conSaldo), [bancas, conSaldo]);
+  const entidades = useMemo(() => {
+    const base = entidadesDeBancas(bancas, conSaldo);
+    if (!conSaldo || !saldoOculto) return base;
+    return base.map((e, i) => (saldoOculto(e.id) ? { ...e, detalle: detalleBanca(bancas[i]!, false) } : e));
+  }, [bancas, conSaldo, saldoOculto]);
   const actual = entidades.find(e => e.id === valor);
 
   return (
@@ -64,7 +72,7 @@ function SelectorBanca({ bancas, valor, onChange, titulo = 'Elegir cuenta o caja
           titulo={titulo}
           entidades={entidades}
           seleccionadoId={valor}
-          mensajeVacio="No hay cuentas o cajas disponibles."
+          mensajeVacio={mensajeVacio}
           tamanoTarjeta="compacto"
           renderSinFoto={e => (
             <span className="flex h-full w-full items-center justify-center text-4xl font-bold text-white" style={{ backgroundColor: e.color }}>

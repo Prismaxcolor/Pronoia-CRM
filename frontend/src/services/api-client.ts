@@ -41,9 +41,12 @@ export function borrarBorradoresLocales(): void {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** El servidor indicó que la operación original sigue en curso y debe reintentarse (409 de idempotencia: NO es un rechazo). */
+  reintentar: boolean;
+  constructor(message: string, status: number, reintentar = false) {
     super(message);
     this.status = status;
+    this.reintentar = reintentar;
   }
 }
 
@@ -74,7 +77,7 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
 
   if (!resp.ok) {
     const body = data as
-      | { error?: string; detalles?: Array<{ campo?: string; mensaje?: string }> }
+      | { error?: string; reintentar?: boolean; detalles?: Array<{ campo?: string; mensaje?: string }> }
       | null;
     let msg = body?.error ?? `Error ${resp.status}`;
     if (body?.detalles?.length) {
@@ -84,7 +87,7 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
         .join(' · ');
       if (dets) msg = `${msg} (${dets})`;
     }
-    throw new ApiError(msg, resp.status);
+    throw new ApiError(msg, resp.status, body?.reintentar === true);
   }
 
   return data as T;

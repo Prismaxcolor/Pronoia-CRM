@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/use-auth-context';
 import { useCola } from '../lib/offline/cola';
 import { useVersionRemota } from '../lib/offline/use-version-remota';
 import { etiquetaRol, iniciales, motivosDeAviso } from '../lib/perfil-logica';
+import { BotonApariencia } from './SelectorApariencia';
 
 interface Props {
   onNavegar: () => void;
@@ -56,6 +57,7 @@ function BloqueUsuarioMenu({ onNavegar }: Props) {
           <span className="block truncate text-[11px] text-brand-300">{etiquetaRol(usuario.rol)}</span>
         </span>
       </Link>
+      <BotonApariencia className="flex h-12 w-10 shrink-0 items-center justify-center rounded-lg text-brand-300 transition-colors hover:bg-brand-800 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300" />
       <button
         type="button"
         onClick={() => void logout()}

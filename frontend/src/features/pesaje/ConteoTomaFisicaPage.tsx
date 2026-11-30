@@ -346,7 +346,7 @@ function ConteoTomaFisicaPage() {
                 </p>
                 <div className="flex flex-wrap gap-1">
                   {loteSeleccionado.composicion.map(c => (
-                    <span key={c.item} className="text-[11px] bg-white text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">
+                    <span key={c.item} className="text-[11px] bg-surface text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">
                       {c.item} · {c.porcentaje}% · ~{fmt(loteSeleccionado.stockKg * c.porcentaje / 100)} kg
                     </span>
                   ))}
@@ -387,7 +387,7 @@ function ConteoTomaFisicaPage() {
                 </p>
                 <div className="flex flex-wrap gap-1">
                   {loteSeleccionado.composicion.map(c => (
-                    <span key={c.item} className="text-[11px] bg-white text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">
+                    <span key={c.item} className="text-[11px] bg-surface text-amber-700 border border-amber-200 rounded-full px-2 py-0.5">
                       {c.item} · {c.porcentaje}% · ~{fmt(loteSeleccionado.stockKg * c.porcentaje / 100)} kg
                     </span>
                   ))}
@@ -449,7 +449,7 @@ function ConteoTomaFisicaPage() {
             </p>
             <div className="flex flex-wrap gap-1">
               {composicionProyectada.map(c => (
-                <span key={c.item} className="text-[11px] bg-white text-blue-700 border border-blue-200 rounded-full px-2 py-0.5">
+                <span key={c.item} className="text-[11px] bg-surface text-blue-700 border border-blue-200 rounded-full px-2 py-0.5">
                   {c.item} · ~{fmt(c.kg)} kg
                 </span>
               ))}

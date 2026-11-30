@@ -41,6 +41,7 @@ export const RECURSOS = [
   'despachos',
   'packing_list',
   'toma_fisica',
+  'panorama',
 ] as const;
 export type Recurso = (typeof RECURSOS)[number];
 
@@ -84,6 +85,7 @@ export const PERMISOS_POR_ROL: Record<RolUsuario, Permiso[]> = {
     { recurso: 'despachos', accion: 'ver' }, { recurso: 'despachos', accion: 'crear' }, { recurso: 'despachos', accion: 'editar' }, { recurso: 'despachos', accion: 'eliminar' },
     { recurso: 'packing_list', accion: 'editar' },
     { recurso: 'toma_fisica', accion: 'ver' }, { recurso: 'toma_fisica', accion: 'crear' }, { recurso: 'toma_fisica', accion: 'editar' }, { recurso: 'toma_fisica', accion: 'eliminar' },
+    { recurso: 'panorama', accion: 'ver' }, { recurso: 'panorama', accion: 'crear' }, { recurso: 'panorama', accion: 'editar' }, { recurso: 'panorama', accion: 'eliminar' },
   ],
   administracion: [
     { recurso: 'dashboard', accion: 'ver' },

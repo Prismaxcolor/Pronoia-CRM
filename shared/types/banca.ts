@@ -1,3 +1,5 @@
+import type { TipoWallet } from './banca-wallet.js';
+
 export type TipoBanca = 'banco_nacional' | 'banco_internacional' | 'exchange' | 'efectivo';
 
 /** Regla de comisión automática de una cuenta: se carga sola en cada salida de dinero (comision_auto_* en bancas). */
@@ -36,4 +38,14 @@ export interface Banca {
   puedeEditar?: boolean;
   /** Comisión automática de la cuenta; null o ausente = sin comisión automática (o migración sin aplicar). */
   comisionAuto?: ComisionAutomaticaBanca | null;
+  /** Tipo de cuenta de la Wallet nueva (10 tipos); null = se deduce de `grupoWallet`/`tipo`; ausente = migración sin aplicar. */
+  tipoWallet?: TipoWallet | null;
+  /** Número de cuenta bancaria (texto libre, opcional). */
+  numeroCuenta?: string | null;
+  /** Aviso en pantalla cuando el saldo cae por debajo de esta cantidad (moneda de la cuenta); null = apagado. Sin notificaciones push (D-21). */
+  saldoMinimo?: number | null;
+  /** Aviso en pantalla cuando el saldo supera esta cantidad; null = apagado. */
+  saldoMaximo?: number | null;
+  /** Posición GLOBAL de la cuenta (D-11 b); null = sin orden guardado; ausente = migración sin aplicar. */
+  orden?: number | null;
 }

@@ -60,7 +60,7 @@ export interface GrupoSemana {
 }
 
 /** Más reciente primero: fecha, luego hora de registro, luego id. */
-const masRecientePrimero = (a: Movimiento, b: Movimiento): number =>
+export const masRecientePrimero = (a: Movimiento, b: Movimiento): number =>
   diaDe(b).localeCompare(diaDe(a)) || (b.creadoEn ?? '').localeCompare(a.creadoEn ?? '') || b.id.localeCompare(a.id);
 
 /** Agrupa por semana ISO, de la más reciente a la más antigua. No muta la entrada. Ignora movimientos sin fecha. */

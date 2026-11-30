@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, Check, EyeOff } from 'lucide-react';
+import { ArrowLeftRight, Check } from 'lucide-react';
 import type { CategoriaWallet, Movimiento } from '@shared/types/index.js';
 import { Insignia } from '../../../components/ui';
 import { rutaDetalleMovimiento } from '../../cochinito/detalle-movimiento';
@@ -11,8 +11,11 @@ import { accionesPosibles, type ClaveAccion, type ContextoAcciones } from './reg
 import { CUENTA_NO_DISPONIBLE, esCompleto, textoFecha } from './registros-logica';
 import { usdParaMostrar, type FilaVirtual } from './registros-patas';
 import { enmascararSiOculto, textoLibreSegunPrivacidad } from './registros-privacidad';
-import { estadoVisible, terceroDeFila, textoFaltaCobrar, textoMontoFila, tituloDeFila, tonoDeFila } from './registros-texto';
+import { estadoVisible, sentidoDeMonto, sentidoDePata, terceroDeFila, textoFaltaCobrar, textoMontoFila, tituloDeFila, tonoDeFila } from './registros-texto';
 import type { TonoMonto } from './registros-logica';
+import { usePulsacionLarga } from './usePulsacionLarga';
+import { ChipPersona, ChipSinIdentificar } from '../etiquetas/ChipPersona';
+import { chipsDeMovimiento, type ParAsignaciones } from '../etiquetas/etiquetas-logica';
 
 const COLOR_TRANSFERENCIA = '#A3E635';
 const TEXTO_SOBRE_TRANSFERENCIA = '#1F2937';
@@ -37,12 +40,17 @@ interface Props {
   nombresCuentas: ReadonlyMap<string, string>;
   hoy: string;
   ocultarCantidades: boolean;
-  /** La cuenta de ESTA fila está marcada como oculta: se enmascara su monto. */
-  cuentaOculta: boolean;
   estadoNavegacion: EstadoNavegacionRegistros;
   contextoAcciones: ContextoAcciones;
   onAccion: (clave: ClaveAccion, movimiento: Movimiento) => void;
   onDenegada: (motivo: string) => void;
+  /** Selección múltiple (T9). Sin `onAlternar` la fila se comporta como siempre (p. ej. en el Inicio). */
+  onAlternar?: (id: string) => void;
+  modoSeleccion?: boolean;
+  marcada?: boolean;
+  /** Persona(s) del movimiento (etiquetas) y si ya se cargaron: sin cargarlas no se afirma "Sin identificar". Opcional (el Inicio no las usa). */
+  personas?: ParAsignaciones;
+  personasConocidas?: boolean;
 }
 
 /** Círculo con el color de la categoría. Decorativo: el nombre va siempre en texto. */
@@ -70,53 +78,52 @@ function IconoRegistro({ m, categoria }: { m: Movimiento; categoria: CategoriaWa
   );
 }
 
-/** "Origen → Destino" con la cuenta de ESTA fila en negrita; el ojo tachado avisa que su monto está oculto. */
-function LineaCuentas({ fila, nombres, oculta }: { fila: FilaVirtual; nombres: ReadonlyMap<string, string>; oculta: boolean }) {
+/** "Origen → Destino" con la cuenta de ESTA fila en negrita. */
+function LineaCuentas({ fila, nombres }: { fila: FilaVirtual; nombres: ReadonlyMap<string, string> }) {
   const m = fila.movimiento;
   const nombre = (id: string): string => nombres.get(id) ?? CUENTA_NO_DISPONIBLE;
-  const ojo = oculta && (
-    <>
-      <EyeOff size={14} aria-hidden="true" className="ml-1 inline shrink-0 text-w-texto2" />
-      <span className="sr-only"> (cuenta oculta)</span>
-    </>
-  );
   const negrita = 'font-semibold text-w-texto';
   if (fila.pata === 'unica' || !m.bancaDestinoId) {
-    return <p className="break-words text-sm text-w-texto2"><b className="font-semibold text-w-texto">{nombre(m.bancaOrigenId)}</b>{ojo}</p>;
+    return <p className="break-words text-sm text-w-texto2"><b className="font-semibold text-w-texto">{nombre(m.bancaOrigenId)}</b></p>;
   }
   const esOrigen = fila.pata === 'origen';
   return (
     <p className="break-words text-sm text-w-texto2">
-      <span className={esOrigen ? negrita : undefined}>{nombre(m.bancaOrigenId)}</span>{esOrigen && ojo}
+      <span className={esOrigen ? negrita : undefined}>{nombre(m.bancaOrigenId)}</span>
       <span aria-label=" a "> → </span>
-      <span className={esOrigen ? undefined : negrita}>{nombre(m.bancaDestinoId)}</span>{!esOrigen && ojo}
+      <span className={esOrigen ? undefined : negrita}>{nombre(m.bancaDestinoId)}</span>
     </p>
   );
 }
 
-function Etiquetas({ m, contraparte }: { m: Movimiento; contraparte: string | null }) {
+function Etiquetas({ m, contraparte, personas, conocidas }: { m: Movimiento; contraparte: string | null; personas?: ParAsignaciones; conocidas: boolean }) {
   const estado = estadoVisible(m);
   const tercero = terceroDeFila(m, contraparte);
-  if (!estado && !tercero) return null;
+  const { chips, sinIdentificar } = useMemo(() => chipsDeMovimiento(personas, { conocido: conocidas, anulado: m.anulado }), [personas, conocidas, m.anulado]);
+  if (!estado && !tercero && chips.length === 0 && !sinIdentificar) return null;
   return (
     <span className="mt-1 flex flex-wrap items-center gap-1.5">
       {estado && <Insignia tono={estado.tono}>{estado.texto}</Insignia>}
       {tercero && <Insignia tono={tercero.tono}><span className="max-w-[min(16rem,calc(100vw-10rem))] truncate">{tercero.texto}</span></Insignia>}
+      {chips.map(c => <ChipPersona key={c.clave} chip={c} />)}
+      {sinIdentificar && <ChipSinIdentificar />}
     </span>
   );
 }
 
-function ColumnaMonto({ fila, hoy, ocultarCantidades, cuentaOculta }: Pick<Props, 'fila' | 'hoy' | 'ocultarCantidades' | 'cuentaOculta'>) {
+function ColumnaMonto({ fila, hoy, ocultarCantidades }: Pick<Props, 'fila' | 'hoy' | 'ocultarCantidades'>) {
   const m = fila.movimiento;
   const tachado = m.anulado ? 'line-through' : '';
-  const ocultar = (texto: string) => enmascararSiOculto(texto, ocultarCantidades, cuentaOculta);
+  const ocultar = (texto: string) => enmascararSiOculto(texto, ocultarCantidades);
   const usd = usdParaMostrar(fila);
   const falta = textoFaltaCobrar(fila);
   const pendiente = fila.estadoCobro === 'pendiente';
   const texto = textoMontoFila(fila);
+  const sentidoMonto = sentidoDeMonto(fila);
   return (
     <span className="block text-right">
       <span className={`block whitespace-nowrap text-base font-bold tabular-nums ${m.anulado ? 'text-w-texto2' : CLASE_TONO[tonoDeFila(fila)]} ${tachado}`}>
+        {sentidoMonto && <span className="sr-only">{sentidoMonto}: </span>}
         {pendiente ? texto : ocultar(texto)}
       </span>
       {usd != null && <span className={`block whitespace-nowrap text-xs tabular-nums text-w-texto2 ${tachado}`}>≈ {ocultar(formatearMonto(usd, 'USD'))}<span className="sr-only"> en dólares</span></span>}
@@ -126,27 +133,39 @@ function ColumnaMonto({ fila, hoy, ocultarCantidades, cuentaOculta }: Pick<Props
   );
 }
 
-function FilaRegistro({ fila, categoria, contraparte, nombresCuentas, hoy, ocultarCantidades, cuentaOculta, estadoNavegacion, contextoAcciones, onAccion, onDenegada }: Props) {
+function FilaRegistro({ fila, categoria, contraparte, nombresCuentas, hoy, ocultarCantidades, estadoNavegacion, contextoAcciones, onAccion, onDenegada, onAlternar, modoSeleccion = false, marcada = false, personas, personasConocidas = false }: Props) {
   const navegar = useNavigate();
   const m = fila.movimiento;
   const titulo = tituloDeFila(fila, categoria?.nombre ?? null);
+  const sentido = sentidoDePata(fila.pata);
   const { acciones, nota } = useMemo(() => accionesPosibles(m, contextoAcciones), [m, contextoAcciones]);
+  const { manejadores, consumirClic } = usePulsacionLarga(() => onAlternar?.(m.id));
+  // Con la selección activa un toque marca o desmarca (no abre el detalle); tras una pulsación larga se ignora el clic que sigue.
+  const alClic = (e: React.MouseEvent) => {
+    if (!onAlternar) return;
+    if (consumirClic()) { e.preventDefault(); return; }
+    if (modoSeleccion) { e.preventDefault(); onAlternar(m.id); }
+  };
   const alElegir = (clave: ClaveAccion) => {
     if (clave === 'detalle') navegar(rutaDetalleMovimiento(m.id), { state: estadoNavegacion });
     else onAccion(clave, m);
   };
 
   return (
-    <li className="flex items-start hover:bg-w-grupo">
+    <li className={`flex items-start hover:bg-w-grupo ${marcada ? 'bg-w-grupo' : ''}`} aria-selected={onAlternar ? marcada : undefined}>
       {/* Cuadrícula: icono | título | monto, y debajo (a todo el ancho en móvil) cuentas, descripción y etiquetas. Así la ruta
           de una transferencia y los nombres largos se leen completos en 390 px y nada empuja el ancho de la página. */}
       <Link
         to={rutaDetalleMovimiento(m.id)}
         state={estadoNavegacion}
-        className="grid min-w-0 flex-1 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-3 pl-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-w-acento"
+        onClick={alClic}
+        {...(onAlternar ? manejadores : {})}
+        className="select-none [-webkit-touch-callout:none] grid min-w-0 flex-1 grid-cols-[2.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-3 pl-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-w-acento"
       >
         <span className="relative col-start-1 row-span-2 row-start-1 shrink-0">
-          <IconoRegistro m={m} categoria={categoria} />
+          {marcada ? (
+            <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-w-acento text-w-sobre-acento"><Check size={22} strokeWidth={3} /></span>
+          ) : <IconoRegistro m={m} categoria={categoria} />}
           {esCompleto(m) && (
             <span title="Completo" className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-w-positivo text-w-fondo ring-2 ring-w-tarjeta">
               <Check size={10} strokeWidth={4} aria-hidden="true" />
@@ -154,18 +173,25 @@ function FilaRegistro({ fila, categoria, contraparte, nombresCuentas, hoy, ocult
             </span>
           )}
         </span>
-        <span className={`col-start-2 row-start-1 line-clamp-2 min-w-0 break-words text-base font-medium ${m.anulado ? 'line-through' : ''}`}>{titulo}</span>
+        <span className={`col-start-2 row-start-1 line-clamp-2 min-w-0 break-words text-base font-medium ${m.anulado ? 'line-through' : ''}`}>
+          {titulo}{sentido && <span className="sr-only"> ({sentido})</span>}
+        </span>
         <span className="col-start-3 row-start-1 sm:row-span-2">
-          <ColumnaMonto fila={fila} hoy={hoy} ocultarCantidades={ocultarCantidades} cuentaOculta={cuentaOculta} />
+          <ColumnaMonto fila={fila} hoy={hoy} ocultarCantidades={ocultarCantidades} />
         </span>
         <span className="col-start-2 col-end-4 row-start-2 min-w-0 sm:col-end-3">
-          <LineaCuentas fila={fila} nombres={nombresCuentas} oculta={cuentaOculta} />
-          {m.descripcion && <span className="line-clamp-3 break-words text-sm italic text-w-texto2">“{textoLibreSegunPrivacidad(m.descripcion, ocultarCantidades || cuentaOculta)}”</span>}
-          <Etiquetas m={m} contraparte={contraparte} />
+          <LineaCuentas fila={fila} nombres={nombresCuentas} />
+          {m.descripcion && <span className="line-clamp-3 break-words text-sm italic text-w-texto2">“{textoLibreSegunPrivacidad(m.descripcion, ocultarCantidades)}”</span>}
+          <Etiquetas m={m} contraparte={contraparte} personas={personas} conocidas={personasConocidas} />
         </span>
       </Link>
-      <div className="shrink-0 py-2.5 pl-1 pr-2">
-        <MenuAccionesFila nombreFila={titulo} acciones={acciones} nota={nota} onSeleccionar={alElegir} onDenegada={onDenegada} />
+      <div className="flex shrink-0 items-center py-2.5 pl-1 pr-2">
+        {onAlternar && (
+          <label className={`${modoSeleccion ? 'flex' : 'hidden md:flex'} h-11 w-8 cursor-pointer items-center justify-center`}>
+            <input type="checkbox" checked={marcada} onChange={() => onAlternar(m.id)} aria-label={`Seleccionar ${sentido ? `${titulo} (${sentido})` : titulo}`} className="h-4 w-4 accent-[var(--color-w-acento)]" />
+          </label>
+        )}
+        {!modoSeleccion && <MenuAccionesFila nombreFila={sentido ? `${titulo} (${sentido})` : titulo} acciones={acciones} nota={nota} onSeleccionar={alElegir} onDenegada={onDenegada} />}
       </div>
     </li>
   );

@@ -61,6 +61,8 @@ export function filtrarMovimientos(
   movimientos: readonly Movimiento[],
   f: FiltrosCochinito,
   nombreContraparte?: NombreContraparte,
+  /** Texto extra buscable por movimiento (p. ej. nombre de cuenta o categoría). Opcional: sin él nada cambia. */
+  textoExtra?: (m: Movimiento) => string,
 ): Movimiento[] {
   const q = f.q ? normalizar(f.q.trim()) : '';
   return movimientos.filter(m => {
@@ -73,7 +75,7 @@ export function filtrarMovimientos(
     if (f.desde && dia < f.desde) return false;
     if (f.hasta && dia > f.hasta) return false;
     if (q) {
-      const texto = normalizar([m.descripcion, m.referencia, correlativoMovimiento(m), correlativoWallet(m), nombreContraparte?.(m) ?? ''].join(' '));
+      const texto = normalizar([m.descripcion, m.referencia, correlativoMovimiento(m), correlativoWallet(m), nombreContraparte?.(m) ?? '', textoExtra?.(m) ?? ''].join(' '));
       const porCorrelativo = [correlativoMovimiento(m), correlativoWallet(m)].some(c => correlativoCoincide(c, q));
       if (!texto.includes(q) && !porCorrelativo) return false;
     }

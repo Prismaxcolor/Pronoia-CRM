@@ -224,7 +224,7 @@ function NominaEditor({ tipo, semana, nomina, candidatos, totalesOtroTipo, onRec
         <NominaTotales
           id="nomina-total-general"
           titulo="Total general de la semana"
-          queEstasViendo="Esta nómina más la del otro tipo de personal de la misma semana (la otra, tal como está guardada)."
+          queEstasViendo="Esta nómina más las de los otros tipos de personal de la misma semana (las otras, tal como están guardadas)."
           totales={sumarTotales([totales, totalesOtroTipo])}
         />
       )}

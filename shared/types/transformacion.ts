@@ -1,3 +1,5 @@
+import type { TaraDetalle } from './ticket-pesaje.js';
+
 export type EstadoTransformacion = 'bruto' | 'completa';
 export type CategoriaTransformacion = 'ferroso_no_ferroso' | 'pcb';
 
@@ -28,6 +30,8 @@ export interface SalidaTransformacion {
   tipoSalida?: 'material' | 'lote' | 'material_a_lote';
   /** Precio por kg de la salida (valoración). Solo en GET /:id; ausente si la migración no está aplicada. */
   precioUnitario?: number | null;
+  /** Desglose de la tara de la salida (saca + cesta...). Ausente o vacío = una sola tara (`tara`). */
+  tarasDetalle?: TaraDetalle[] | null;
 }
 
 /** Un renglón de la merma tipificada de una transformación (basura, plástico, tierra, hierro, otro). */

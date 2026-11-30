@@ -28,7 +28,7 @@ describe('Excel: estado de cuenta', () => {
     expect(h.fila(1)[0]).toBe('Estado de cuenta');
     expect(h.fila(2)[0]).toBe('Proveedor: Fundición Ñandú');
     expect(String(h.fila(3)[0])).toContain('Periodo: todo el historial');
-    expect(h.fila(5)).toEqual(['Fecha', 'Tipo', 'Concepto', 'Referencia', 'Ref. externa', 'Factura asociada', 'Categoría', 'Cargo (USD)', 'Abono (USD)', 'Saldo (USD)', 'Estado']);
+    expect(h.fila(5)).toEqual(['Fecha', 'Tipo', 'Concepto', 'Referencia', 'Ref. externa', 'Factura asociada', 'Categoría', 'Entró (USD)', 'Salió (USD)', 'Saldo (USD)', 'Estado']);
     expect(h.negrita('A5')).toBe(true);
     expect(h.filasFijas).toBe(5);
     expect(h.fila(6)).toEqual(['2026-09-15', 'Factura', 'Factura 1', 'C-0001', undefined, undefined, undefined, 10, 0, 10]);
@@ -38,19 +38,20 @@ describe('Excel: estado de cuenta', () => {
     expect(h.fila(67)[10]).toBe('Anulada (monto original 20,00)');
     expect(h.fila(67)[9]).toBe(349.5);
     // 5 de encabezado + 62 filas + 1 en blanco -> totales
-    expect(h.fila(69)[2]).toBe('Total cargos y abonos (62 filas)');
+    expect(h.fila(69)[2]).toBe('Total facturas y pagos (62 filas)');
     expect(h.fila(69)[7]).toBe(600);
     expect(h.fila(69)[8]).toBe(250.5);
     expect(h.fila(70)[9]).toBe(349.5);
     expect(h.fila(71)[2]).toBe('Saldo actual de hoy (toda la cuenta)');
     expect(h.fila(71)[9]).toBe(349.5);
+    expect(h.fila(72)[2]).toBe('Le debemos 349,50');
   });
   it('con filtro por tipo solo salen esas filas, los totales lo dicen y el saldo final sigue siendo el de toda la cuenta', async () => {
     const todas = saldoCorrido(entradas);
     const [h] = await leerXlsx(await generarXlsx([hojaEstadoCuenta(datos({ filas: filtrarEntradasPorTipo(todas, 'pago'), tipoEntrada: 'pago', desde: '2026-10-01', hasta: '2026-10-31' }))]));
     expect(String(h.fila(3)[0])).toContain('Periodo: del 01/10/2026 al 31/10/2026 · Solo Pago');
     expect(h.fila(7)[1]).toBeUndefined();
-    expect(h.fila(8)[2]).toBe('Total cargos y abonos de las 1 filas filtradas');
+    expect(h.fila(8)[2]).toBe('Total facturas y pagos de las 1 filas filtradas');
     expect(h.fila(8)[8]).toBe(250.5);
     expect(h.fila(9)[9]).toBe(349.5);
   });
@@ -58,7 +59,6 @@ describe('Excel: estado de cuenta', () => {
     expect(textoPeriodoEstadoCuenta('2026-10-01')).toBe('Periodo: desde el 01/10/2026');
     expect(textoPeriodoEstadoCuenta(undefined, '2026-10-31')).toBe('Periodo: hasta el 31/10/2026');
     expect(estadoEntrada({ tipo: 'nota_credito', pagada: true })).toBe('Pagada');
-    expect(estadoEntrada({ tipo: 'cruce', montoCruzado: 5 })).toBe('Saldó 5,00 en facturas sin mover dinero');
     expect(estadoEntrada({ tipo: 'factura' })).toBe('');
     expect(nombreXlsxEstadoCuenta({ nombreEntidad: 'Fundición Ñandú' }, new Date('2026-10-21T15:00:00Z'))).toBe('Estado-de-cuenta-Fundicion-Nandu-2026-10-21.xlsx');
   });

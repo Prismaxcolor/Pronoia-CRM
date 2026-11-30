@@ -16,6 +16,7 @@ import { useToast } from '../../hooks/use-toast-context';
 import type { Transformacion } from '@shared/types/index.js';
 import { etiquetaSalida } from '../../lib/salida-mixta';
 import { unificarSalidas } from '../../lib/salidas-unificadas';
+import { describirTarasRenglon } from '../../lib/taras-salidas';
 import CompartirBoton from '../../components/CompartirBoton';
 import VisorFotos from '../../components/VisorFotos';
 import {
@@ -353,7 +354,12 @@ function TransformacionDetallePage() {
                       <td className="py-2.5 px-5 text-text-primary">{s.etiqueta}</td>
                       <td className="py-2.5 px-4 text-text-secondary">{s.almacenes.join(', ') || '—'}</td>
                       <td className="py-2.5 px-4 text-right tabular-nums text-text-secondary">{fmt(s.pesoBruto)}</td>
-                      <td className="py-2.5 px-4 text-right tabular-nums text-text-secondary">{fmt(s.tara)}</td>
+                      <td className="py-2.5 px-4 text-right tabular-nums text-text-secondary">
+                        {fmt(s.tara)}
+                        {describirTarasRenglon(t.salidas, s.ids, fmt) && (
+                          <span className="block text-[11px] font-normal text-text-muted">{describirTarasRenglon(t.salidas, s.ids, fmt)}</span>
+                        )}
+                      </td>
                       <td className="py-2.5 px-5 text-right tabular-nums font-medium text-text-primary">{fmt(s.pesoNeto)}</td>
                     </tr>
                   ))}
@@ -379,6 +385,9 @@ function TransformacionDetallePage() {
                   <p className="shrink-0 text-sm font-semibold tabular-nums text-text-primary">{fmt(s.pesoNeto)} kg</p>
                 </div>
                 <p className="mt-0.5 text-xs text-text-secondary">{s.almacenes.join(', ') || 'Sin almacén'} · bruto {fmt(s.pesoBruto)} kg − tara {fmt(s.tara)} kg</p>
+                {describirTarasRenglon(t.salidas, s.ids, fmt) && (
+                  <p className="mt-0.5 text-[11px] text-text-muted">Taras: {describirTarasRenglon(t.salidas, s.ids, fmt)}</p>
+                )}
               </li>
             ))}
             <li className="flex items-baseline justify-between rounded-lg bg-surface-alt px-3 py-2 text-sm">

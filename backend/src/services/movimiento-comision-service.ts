@@ -60,7 +60,7 @@ async function sinComision(input: CrearMovimientoInput, userId: string): Promise
   const equivalente = await equivalenteUsdParaAdelanto(input);
   if ('error' in equivalente) return fallo(409, equivalente.error);
   const r = await crearMovimiento(input, userId, { montoUsd: equivalente.montoUsd });
-  return 'error' in r ? fallo(400, r.error) : { movimiento: r.movimiento, comision: null };
+  return 'error' in r ? fallo(r.codigo ?? 400, r.error) : { movimiento: r.movimiento, comision: null };
 }
 
 function falloDeRpc(error: { code?: string; message?: string }): Fallo {

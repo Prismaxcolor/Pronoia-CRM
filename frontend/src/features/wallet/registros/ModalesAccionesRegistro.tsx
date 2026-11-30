@@ -21,7 +21,6 @@ interface Props {
   indiceCategorias: ReadonlyMap<string, CategoriaWallet>;
   /** Privacidad de la Wallet nueva: el resumen del modal de anular enmascara el monto igual que la lista. */
   ocultarCantidades: boolean;
-  cuentasOcultas: ReadonlySet<string>;
   onCerrar: () => void;
   /** La acción se hizo: quien abre recarga la lista. El aviso (toast) ya lo mostró este componente. */
   onHecho: () => void;
@@ -33,7 +32,7 @@ const formatoMonto = (n: number): string => n.toLocaleString('es-VE', { minimumF
  * Los mismos modales de la Wallet clásica (editar, anular con llave, cambiar categoría, cobrar transferencia de mesa)
  * abiertos desde el menú de una fila de Registros. Tras cada acción avisa con un toast y pide recargar.
  */
-function ModalesAccionesRegistro({ accion, bancas, categorias, indiceCategorias, ocultarCantidades, cuentasOcultas, onCerrar, onHecho }: Props) {
+function ModalesAccionesRegistro({ accion, bancas, categorias, indiceCategorias, ocultarCantidades, onCerrar, onHecho }: Props) {
   const toast = useToast();
   if (!accion) return null;
   const m = accion.movimiento;
@@ -52,7 +51,7 @@ function ModalesAccionesRegistro({ accion, bancas, categorias, indiceCategorias,
   if (accion.clave === 'cobrar') {
     return <CobrarTransferenciaModal movimiento={m} bancaDestino={bancas.find(b => b.id === m.bancaDestinoId)} onClose={onCerrar} onCobrado={() => terminar('Transferencia actualizada.')} />;
   }
-  const ocultar = movimientoConMontoOculto({ ocultarCantidades, cuentasOcultas }, m);
+  const ocultar = movimientoConMontoOculto({ ocultarCantidades });
   const resumenMonto = ocultar ? MONTO_OCULTO : `${m.moneda} ${formatoMonto(m.monto)}`;
   return (
     <AnularConLlaveModal

@@ -4,7 +4,7 @@ import { nombreArchivoDocumento, slugArchivo } from '../utils/nombre-archivo.js'
 import { encabezado, fmt, pieRegistroPdf, sanitizarPdf } from './document-generator.js';
 import type { PagoDetalle } from './pago-detalle-service.js';
 import type { EstadoCuentaPortal } from './portal-estado-cuenta.js';
-import { totalesEstadoCuenta } from '../utils/estado-cuenta-totales.js';
+import { lecturaSaldo, totalesEstadoCuenta } from '../utils/estado-cuenta-totales.js';
 import { formatearFechaHora } from '../utils/fecha-negocio.js';
 
 // PDFs de los documentos financieros que se mandan por Telegram al proveedor/cliente:
@@ -194,7 +194,6 @@ const ETIQUETA_TIPO_EC: Record<string, string> = {
   adelanto: 'Adelanto',
   nota_credito: 'Nota de crédito',
   nota_debito: 'Nota de débito',
-  cruce: 'Cruce',
 };
 
 export function nombreArchivoEstadoCuenta(estado: EstadoCuentaPortal, hoy: string): string {
@@ -219,6 +218,19 @@ function escribirSaldosEstadoCuenta(doc: jsPDF, y: number, estado: EstadoCuentaP
   doc.setFontSize(9).setFont('helvetica', 'normal').text('Saldo real de toda la cuenta a hoy, sin importar el rango consultado.', 56, y + 14);
 }
 
+/** Quién debe a quién según el saldo real de hoy, dicho con nombres porque el PDF lo lee el proveedor/cliente
+ *  ("Pronoia debe 80,00 USD a X" / "X debe 120,00 USD a Pronoia" / "Cuenta al día"). */
+export function textoLecturaEstadoCuenta(estado: Pick<EstadoCuentaPortal, 'entidad' | 'saldoActual'>): string {
+  const l = lecturaSaldo(estado.entidad.tipo, estado.saldoActual);
+  const nombre = sanitizarPdf(estado.entidad.nombre);
+  if (l.situacion === 'al_dia') return l.texto;
+  return l.situacion === 'le_debemos' ? `Pronoia debe ${fmt(l.monto)} USD a ${nombre}` : `${nombre} debe ${fmt(l.monto)} USD a Pronoia`;
+}
+
+function escribirLecturaSaldo(doc: jsPDF, y: number, estado: EstadoCuentaPortal): void {
+  doc.setFontSize(12).setFont('helvetica', 'bold').text(textoLecturaEstadoCuenta(estado), 56, y);
+}
+
 /** Estado de cuenta en su versión externa (misma proyección que ve el portal: sin ids
  *  internos, sin notas anuladas ni motivos internos). */
 export function generarEstadoCuentaPdf(estado: EstadoCuentaPortal, hoy: string): Buffer {
@@ -237,7 +249,7 @@ export function generarEstadoCuentaPdf(estado: EstadoCuentaPortal, hoy: string):
   y += 6;
   autoTable(doc, {
     startY: y,
-    head: [['Fecha', 'Tipo', 'Referencia', 'Cargo', 'Abono']],
+    head: [['Fecha', 'Tipo', 'Referencia', 'Facturas', esProveedor ? 'Pagos y adelantos' : 'Cobros y anticipos']],
     body: estado.entradas.map(e => [
       e.fecha.slice(0, 10),
       ETIQUETA_TIPO_EC[e.tipo] ?? e.tipo,
@@ -257,13 +269,14 @@ export function generarEstadoCuentaPdf(estado: EstadoCuentaPortal, hoy: string):
   // Totales de las MISMAS filas impresas arriba (función única compartida con pantalla y portal).
   const totales = totalesEstadoCuenta(estado.entradas);
   doc.setFontSize(10).setFont('helvetica', 'normal');
-  doc.text(`Total cargos (${totales.filas} movimientos, USD)`, 56, y);
+  doc.text(`Total facturas (${totales.filas} movimientos, USD)`, 56, y);
   doc.text(fmt(totales.totalCargos), 539, y, { align: 'right' });
   y += 16;
-  doc.text('Total abonos', 56, y);
+  doc.text(esProveedor ? 'Total pagos y adelantos' : 'Total cobros y anticipos', 56, y);
   doc.text(fmt(totales.totalAbonos), 539, y, { align: 'right' });
   y += 24;
   escribirSaldosEstadoCuenta(doc, y, estado, totales.saldoFinal);
+  escribirLecturaSaldo(doc, y + (textoPeriodoEstadoCuenta(estado.periodo) !== '' ? 58 : 22), estado);
 
   return Buffer.from(doc.output('arraybuffer'));
 }

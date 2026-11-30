@@ -156,7 +156,7 @@ function AuthPage() {
             espacio para dos columnas y el toggle de abajo ya cubre esa función. */}
         <div
           className={`
-            hidden md:flex absolute top-0 h-full w-1/2 bg-gradient-to-br from-brand-600 to-brand-900
+            hidden md:flex absolute top-0 h-full w-1/2 marca-fija bg-gradient-to-br from-brand-600 to-brand-900
             flex-col items-center justify-center text-text-on-brand p-10 z-10
             transition-transform duration-700 ease-in-out
             ${isLogin ? 'translate-x-full' : 'translate-x-0'}

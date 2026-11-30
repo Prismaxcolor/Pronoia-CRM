@@ -8,7 +8,6 @@ export interface EntradaPortal {
   referencia: string | null;
   cargo: number;
   abono: number;
-  montoCruzado?: number;
 }
 
 export interface EstadoCuentaPortal {
@@ -42,7 +41,6 @@ export function aEstadoCuentaPortal(estado: EstadoCuenta): EstadoCuentaPortal {
       referencia: e.referencia,
       cargo: e.cargo,
       abono: e.abono,
-      ...(e.montoCruzado !== undefined ? { montoCruzado: e.montoCruzado } : {}),
     }));
   return {
     entidad: estado.entidad,

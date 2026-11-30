@@ -91,7 +91,8 @@ export const COLOR_MARCA = 'var(--color-brand-600)';
 export const COLOR_MARCA_SUAVE = 'var(--color-brand-200)';
 export const COLOR_OTROS = '#B8C2CC';
 export const COLOR_EJE = '#9CA3AF';
-export const COLOR_GUIA = '#E2E5EA';
+/** Líneas guía de las gráficas: usa el borde del sistema (se oscurece en modo oscuro); se aplica con style, no como atributo. */
+export const COLOR_GUIA = 'var(--color-border)';
 
 /** Series sin significado propio (la primera es la marca). Para categorías de material usa colores-categoria.
  *  Basada en Okabe-Ito (distinguible con daltonismo); sin rojo. */

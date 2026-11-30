@@ -71,6 +71,12 @@ describe('obtenerSecreto', () => {
 });
 
 describe('asistente-service con secretos de la tabla', () => {
+  // Hermético: el .env local de quien ejecuta las pruebas puede definir estas variables y, como "env gana",
+  // taparía los valores de la tabla que estas pruebas simulan. Vacías cuentan como no definidas.
+  beforeEach(() => {
+    for (const v of ['ASISTENTE_IA_PROVIDER', 'ASISTENTE_IA_API_KEY', 'ASISTENTE_IA_MODEL']) vi.stubEnv(v, '');
+  });
+
   it('leerEntornoIA mezcla env y tabla (env gana)', async () => {
     configurarSecretosParaPruebas({
       lector: async c => ({ ASISTENTE_IA_PROVIDER: 'openai', ASISTENTE_IA_API_KEY: 'k-tabla', ASISTENTE_IA_MODEL: 'm-tabla' } as Record<string, string>)[c] ?? null,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validarMovimiento, type EntradaValidacion } from '../../frontend/src/features/cochinito/validar-movimiento';
+import { MENSAJE_FALTA_CATEGORIA, MENSAJE_FALTA_MONTO, validarMovimiento, type EntradaValidacion } from '../../frontend/src/features/cochinito/validar-movimiento';
 import {
   bloqueoPorComision, mostrarAvisoMesaSinComision, TEXTO_MESA_SIN_COMISION_BANCARIA, ofrecerComision, estadoDeConfig,
 } from '../../frontend/src/features/cochinito/comision-formulario';
@@ -29,7 +29,13 @@ describe('validarMovimiento', () => {
   it('exige tipo, cuenta y monto en ese orden', () => {
     expect(validarMovimiento(entrada({ tipo: '' }))).toMatchObject({ campo: 'general', mensaje: expect.stringContaining('tipo de movimiento') });
     expect(validarMovimiento(entrada({ banca: undefined }))).toMatchObject({ mensaje: expect.stringContaining('cuenta o caja') });
-    expect(validarMovimiento(entrada({ monto: 0 }))).toMatchObject({ mensaje: 'El monto debe ser mayor a 0.' });
+    expect(validarMovimiento(entrada({ monto: 0 }))).toEqual({ campo: 'general', mensaje: 'Por favor, introduce la cantidad.' });
+  });
+
+  it('monto vacio, NaN o negativo: el texto exacto de la app para 0 y un aviso propio para negativos', () => {
+    expect(validarMovimiento(entrada({ monto: Number.NaN }))).toEqual({ campo: 'general', mensaje: 'Por favor, introduce la cantidad.' });
+    expect(validarMovimiento(entrada({ monto: -5 }))).toEqual({ campo: 'general', mensaje: 'El monto no puede ser negativo.' });
+    expect(validarMovimiento(entrada({ monto: 0.01 }))).toBeNull();
   });
 
   it('rechaza mas de 2 decimales en el monto antes de enviarlo', () => {
@@ -52,25 +58,71 @@ describe('validarMovimiento', () => {
 
   it('la categoria faltante se reporta en su propio campo', () => {
     expect(validarMovimiento(entrada({ categoriaFalta: 'Elige una categoría' }))).toEqual({ campo: 'categoria', mensaje: 'Elige una categoría' });
+    expect(MENSAJE_FALTA_CATEGORIA).toBe('Por favor, elija una categoría');
+    expect(MENSAJE_FALTA_MONTO).toBe('Por favor, introduce la cantidad.');
+  });
+
+  it('el monto se valida antes que la categoria (como la app)', () => {
+    expect(validarMovimiento(entrada({ monto: 0, categoriaFalta: MENSAJE_FALTA_CATEGORIA }))).toMatchObject({ mensaje: MENSAJE_FALTA_MONTO });
+    expect(validarMovimiento(entrada({ categoriaFalta: MENSAJE_FALTA_CATEGORIA }))).toMatchObject({ campo: 'categoria', mensaje: MENSAJE_FALTA_CATEGORIA });
+  });
+
+  describe('comision automatica de la cuenta (Citibank)', () => {
+    const conComision = (saldo: number, total: number, comision = 3) =>
+      entrada({ banca: { moneda: 'USD', saldo }, monto: 1000, comisionAutomatica: { comision, total } });
+
+    it('el monto solo cabe pero con la comision no: se rechaza ANTES de enviar, con las cifras', () => {
+      const r = validarMovimiento(conComision(1001, 1003));
+      expect(r).toMatchObject({ campo: 'general', mensaje: expect.stringContaining('comisión bancaria automática') });
+      expect(r?.mensaje).toContain('$3,00');
+      expect(r?.mensaje).toContain('$1.003,00');
+      expect(r?.mensaje).toContain('$1.001,00');
+    });
+
+    it('si el saldo alcanza para monto + comision no hay error (incluido el justo)', () => {
+      expect(validarMovimiento(conComision(1003, 1003))).toBeNull();
+      expect(validarMovimiento(conComision(5000, 1003))).toBeNull();
+    });
+
+    it('un ingreso no paga comision: no se valida contra el saldo', () => {
+      expect(validarMovimiento({ ...conComision(10, 1003), tipo: 'ingreso' })).toBeNull();
+    });
+
+    it('si el monto solo ya excede el saldo manda el aviso de saldo insuficiente de siempre', () => {
+      expect(validarMovimiento(conComision(500, 1003))).toMatchObject({ mensaje: expect.stringMatching(/^Saldo insuficiente\. Disponible/) });
+    });
+
+    it('sin comision automatica (null u omitida) todo queda como antes', () => {
+      expect(validarMovimiento(entrada({ comisionAutomatica: null }))).toBeNull();
+      expect(validarMovimiento(entrada())).toBeNull();
+    });
+
+    it('en cuentas en Bs el mensaje usa "Bs "', () => {
+      const r = validarMovimiento(entrada({ banca: { moneda: 'VES', saldo: 1001 }, monto: 1000, comisionAutomatica: { comision: 14, total: 1014 } }));
+      expect(r?.mensaje).toContain('Bs 14,00');
+    });
   });
 
   describe('transferencias', () => {
     const t = (extra: Partial<EntradaValidacion> = {}) => entrada({ tipo: 'transferencia', ...extra });
 
     it('exige la banca destino', () => {
-      expect(validarMovimiento(t())).toMatchObject({ mensaje: 'Selecciona la banca destino.' });
+      const r = validarMovimiento(t());
+      expect(r).toMatchObject({ mensaje: 'Selecciona la banca destino.' });
+      // La cuenta destino se elige en la vista de la calculadora (sin `vista`).
+      expect(r?.vista).toBeUndefined();
     });
 
     it('entre monedas distintas exige el monto destino (a centavos)', () => {
       const base = { destino: { moneda: 'VES' }, monedasDistintas: true };
-      expect(validarMovimiento(t({ ...base, montoDestino: 0 }))).toMatchObject({ mensaje: 'Ingresa el monto que llega a la banca destino.' });
+      expect(validarMovimiento(t({ ...base, montoDestino: 0 }))).toMatchObject({ mensaje: 'Ingresa el monto que llega a la banca destino.', vista: 'detalles' });
       expect(validarMovimiento(t({ ...base, montoDestino: 10.001 }))).toMatchObject({ mensaje: expect.stringContaining('2 decimales') });
       expect(validarMovimiento(t({ ...base, montoDestino: 4000 }))).toBeNull();
     });
 
     it('con mesa de cambio exige el cambista y valida el plan', () => {
       const mesa = (cambistaId: string, montoUsd = '') => ({ activa: true, form: { ...FORMULARIO_MESA_VACIO, cambistaId, montoUsd } });
-      expect(validarMovimiento(t({ destino: { moneda: 'USD' }, mesa: mesa('') }))).toMatchObject({ mensaje: 'Elige el cambista de la mesa de cambio.' });
+      expect(validarMovimiento(t({ destino: { moneda: 'USD' }, mesa: mesa('') }))).toMatchObject({ mensaje: 'Elige el cambista de la mesa de cambio.', vista: 'detalles' });
       expect(validarMovimiento(t({ destino: { moneda: 'USD' }, mesa: mesa('c-1') }))).toBeNull();
       // VES a VES sin el equivalente en USD: el plan lo rechaza
       const ves = t({ banca: { moneda: 'VES', saldo: 500 }, destino: { moneda: 'VES' }, mesa: mesa('c-1') });

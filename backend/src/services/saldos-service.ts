@@ -98,7 +98,7 @@ function saldoDeEntidad(
     facturas.map(f => ({ id: f.id, total: f.total, descripcion: null, fecha: f.fecha })),
     agruparPagos(pagosCrudos),
     notas.map(n => ({ id: n.id, tipo: n.tipo, monto: Number(n.monto), motivo: '', anulada: n.anulada, pagada: n.pagada, fecha: n.fecha })),
-    { cruces: [], adelantoAplicadoPorId: aplicadoPorAdelanto, notaAplicadaPorId: aplicadoPorNota }
+    { adelantoAplicadoPorId: aplicadoPorAdelanto, notaAplicadaPorId: aplicadoPorNota }
   );
 
   const pendientes = facturas.filter(

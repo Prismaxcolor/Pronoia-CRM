@@ -7,7 +7,7 @@ import { logger } from '../utils/logger.js';
 import type { Prestamo } from '../../../shared/types/nomina.js';
 import type { CrearPrestamoInput, DesembolsoInput } from '../schemas/nomina.js';
 import { comisionBancariaDisponible } from './movimiento-comision-service.js';
-import { auditarSinComision, leerCuentas } from './nomina-pago-service.js';
+import { auditarSinComision, categoriaDePagoNomina, leerCuentas } from './nomina-pago-service.js';
 import { crearPrestamo, obtenerPrestamo } from './nomina-prestamo-service.js';
 
 export interface ResultadoDesembolso {
@@ -29,6 +29,8 @@ interface RespuestaPrestamoPagar {
   sinComision?: boolean;
 }
 
+const AVISO_SIN_CATEGORIA = 'El egreso quedó sin categoría; clasifícalo desde el Wallet.';
+
 /** Valida cuenta, tasa y comisión contra la BD; la función SQL vuelve a validar todo. */
 async function planDeDesembolso(montoUsd: number, d: DesembolsoInput): Promise<DesembolsoPlanificado | FalloNomina> {
   const cuentas = await leerCuentas([d.bancaId]);
@@ -38,13 +40,27 @@ async function planDeDesembolso(montoUsd: number, d: DesembolsoInput): Promise<D
   return planificarDesembolso({ cuenta, montoUsd, tasaBs: d.tasaBs, llevaComision: d.llevaComision, comisionDisponible });
 }
 
-function datosSql(d: DesembolsoInput, plan: DesembolsoPlanificado) {
+/**
+ * Categoría del Wallet del egreso según el tipo de personal del trabajador (obrero o administrativo; el personal a destajo
+ * usa la del obrero). Sin tipo, sin categoría asignada o si no se pueden leer las categorías: null, el egreso queda sin
+ * categoría (se puede clasificar después desde el Wallet) y el pago no se bloquea.
+ */
+async function categoriaDelPrestamo(prestamo: Prestamo): Promise<string | null> {
+  if (!prestamo.trabajadorTipo) return null;
+  const r = await categoriaDePagoNomina(prestamo.trabajadorTipo);
+  if ('error' in r) {
+    logger.warn({ evento: 'nomina_prestamo_categoria_no_disponible', prestamoId: prestamo.id, tipo: prestamo.trabajadorTipo });
+    return null;
+  }
+  return r.categoria?.id ?? null;
+}
+
+function datosSql(d: DesembolsoInput, plan: DesembolsoPlanificado, categoriaId: string | null) {
   return {
     bancaId: d.bancaId,
     fecha: d.fecha,
     referencia: d.referencia ?? null,
-    // El préstamo no es un gasto de nómina: el egreso queda sin categoría (se puede clasificar después desde el Wallet).
-    categoriaId: null,
+    categoriaId,
     tasaBs: plan.tasaBs,
     llevaComision: plan.llevaComision,
     comprobantes: d.comprobantes,
@@ -68,20 +84,23 @@ export async function desembolsarPrestamo(
   const plan = await planDeDesembolso(prestamo.montoUsd, input);
   if ('error' in plan) return plan;
 
+  const categoriaId = await categoriaDelPrestamo(prestamo);
+  const avisoCategoria = categoriaId ? undefined : AVISO_SIN_CATEGORIA;
   const { data, error } = await supabaseAdmin.rpc('nomina_prestamo_pagar', {
-    p_prestamo_id: prestamoId, p_datos: datosSql(input, plan), p_usuario: userId,
+    p_prestamo_id: prestamoId, p_datos: datosSql(input, plan, categoriaId), p_usuario: userId,
   });
   if (error) {
     if (esFuncionInexistente(error)) return { error: MENSAJE_PAGO_PRESTAMO_NO_HABILITADO, codigo: 503 };
     return falloNomina(error, 'nomina_prestamo_pagar', 'No se pudo registrar el pago del préstamo.');
   }
   const creado = (data as RespuestaPrestamoPagar | null) ?? {};
-  const aviso = creado.sinComision && creado.movimientoId ? await auditarSinComision([creado.movimientoId], userId) : undefined;
+  const avisoComision = creado.sinComision && creado.movimientoId ? await auditarSinComision([creado.movimientoId], userId) : undefined;
+  const aviso = [avisoComision, avisoCategoria].filter((a): a is string => Boolean(a)).join(' ') || undefined;
   const actual = await obtenerPrestamo(prestamoId);
   // El pago ya está hecho: si no se puede releer el préstamo no se responde error (invitaría a reintentar).
   if ('error' in actual) {
     logger.warn({ evento: 'nomina_prestamo_pago_sin_recarga', prestamoId });
-    return { prestamo, yaPagado: Boolean(creado.yaPagado), advertencia: 'El pago se registró; recarga los préstamos.' };
+    return { prestamo, yaPagado: Boolean(creado.yaPagado), advertencia: ['El pago se registró; recarga los préstamos.', aviso].filter(Boolean).join(' ') };
   }
   return { prestamo: actual.prestamo, yaPagado: Boolean(creado.yaPagado), ...(aviso ? { advertencia: aviso } : {}) };
 }

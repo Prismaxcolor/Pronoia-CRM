@@ -23,6 +23,7 @@ import {
 import { avanceConteo, clasificarDiferencia, contarAjustes } from '../../lib/toma-fisica-kpis';
 import type { Tono } from '../../lib/paleta';
 import TomaFisicaTablasImpresion from './TomaFisicaTablasImpresion';
+import ReporteTelegramBoton from './ReporteTelegramBoton';
 import type { FotosGaleria } from './TomaFisicaTablasDetalle';
 import { formatearFechaHora, nombreYMomento } from '../../lib/fecha-negocio';
 import { LECTURAS } from '../../lib/offline/prefijos-lectura';
@@ -172,6 +173,7 @@ function TomaFisicaDetallePage() {
       {esAbierta && puedeContar && (
         <BotonAccion to={`/pesaje/conteo/${tomaFisica.id}`} icono={<ScanLine size={18} />}>Registrar conteo</BotonAccion>
       )}
+      <ReporteTelegramBoton tomaId={tomaFisica.id} />
       <BotonAccion variante="secundario" onClick={() => descargarTomaFisicaPDF(tomaFisica, detalle, lineas)} icono={<FileDown size={16} />}>PDF</BotonAccion>
       <BotonAccion variante="secundario" onClick={() => window.print()} icono={<Printer size={16} />}>Imprimir</BotonAccion>
       <CompartirBoton titulo={`Toma física ${tomaFisica.codigo}`} />

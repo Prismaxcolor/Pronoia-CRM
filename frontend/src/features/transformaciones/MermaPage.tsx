@@ -216,7 +216,7 @@ function MermaPage() {
         <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <p className="font-medium">No se pudo cargar el histórico de merma.</p>
           <p className="mt-0.5 text-xs">{error}</p>
-          <button type="button" onClick={reintentar} className="mt-2 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-red-100">Reintentar</button>
+          <button type="button" onClick={reintentar} className="mt-2 rounded-lg border border-red-300 bg-surface px-3 py-1.5 text-xs font-medium hover:bg-red-100">Reintentar</button>
         </div>
       )}
 

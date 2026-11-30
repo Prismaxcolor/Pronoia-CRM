@@ -55,7 +55,7 @@ function Layout() {
         {/* Barra superior solo en mobile — el sidebar normal ya cumple esta función en desktop.
             Mismo azul oscuro que el sidebar (bg-brand-900): el logo es blanco sobre fondo
             transparente, en una barra clara desaparecía. */}
-        <header className="md:hidden flex items-center gap-3 px-4 h-14 bg-brand-900 shrink-0 print:hidden">
+        <header className="md:hidden flex items-center gap-3 px-4 h-14 marca-fija bg-brand-900 shrink-0 print:hidden">
           <button
             type="button"
             onClick={() => setMenuAbierto(true)}

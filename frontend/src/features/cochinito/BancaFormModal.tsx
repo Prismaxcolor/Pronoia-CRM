@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useLiberarVistasPrevias } from '../../hooks/use-liberar-vistas-previas';
 import Modal from '../../components/Modal';
 import { X, Building2, Globe, Coins, Wallet, Check, Ban } from 'lucide-react';
-import { crearBanca, actualizarBanca, guardarComisionAutomatica } from '../../services/banca-service';
+import { guardarComisionAutomatica } from '../../services/banca-service';
+import { actualizarCuentaWallet, ajustarSaldoCuenta, crearCuentaWallet } from '../../services/banca-wallet-service';
+import { useToast } from '../../hooks/use-toast-context';
+import BancaWalletCampos from './BancaWalletCampos';
+import { MAX_NOMBRE_CUENTA, MOTIVO_VALOR_INICIAL, estadoInicialWallet, resolverCamposWallet } from './banca-wallet-form';
+import { cuentasSoportanTipos } from '../wallet/wallet-tipos-cuenta';
 import { PALETA_BANCAS, hexDeColorGuardado } from '../../lib/color-banca';
 import { useAuth } from '../../hooks/use-auth-context';
 import FotoMultiplePicker from '../../components/FotoMultiplePicker';
@@ -14,8 +19,7 @@ import { errorImagenBanca, imagenParaGuardar } from './imagen-banca';
 import ComisionAutomaticaSeccion from './ComisionAutomaticaSeccion';
 import { comisionCambio, estadoInicialComision, validarComision, type EstadoComisionAuto } from './comision-automatica-form';
 import { esChatIdTelegramValido, gruposTelegramConocidos, normalizarChatIdTelegram } from './telegram-banca';
-import { GRUPOS } from '../wallet/wallet-grupos';
-import type { Banca, GrupoWallet, TipoBanca } from '@shared/types/index.js';
+import type { Banca, TipoBanca } from '@shared/types/index.js';
 
 interface TipoOption {
   value: TipoBanca;
@@ -136,7 +140,9 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
   const editando = !!banca;
   const [nombre, setNombre] = useState(banca?.nombre ?? '');
   const [tipo, setTipo] = useState<TipoBanca>(banca?.tipo ?? 'banco_nacional');
-  const [grupoWallet, setGrupoWallet] = useState<GrupoWallet | ''>(banca?.grupoWallet ?? '');
+  const toast = useToast();
+  const [wallet, setWallet] = useState(() => estadoInicialWallet(banca));
+  const walletDisponible = cuentasSoportanTipos(banca ? [banca] : bancas);
   const [moneda, setMoneda] = useState(banca?.moneda ?? 'USD');
   const [descripcion, setDescripcion] = useState(banca?.descripcion ?? '');
   const [color, setColor] = useState<string | null>(banca?.color ?? null);
@@ -186,6 +192,12 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
       return;
     }
 
+    const camposWallet = resolverCamposWallet(wallet, { creando: !editando, disponible: walletDisponible });
+    if (!camposWallet.ok) {
+      setError(camposWallet.error);
+      return;
+    }
+
     setGuardando(true);
 
     // Solo quien puede editar la cuenta cambia su imagen; el servidor lo vuelve a exigir.
@@ -197,32 +209,41 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
     }
     const imagenUrl = imagenParaGuardar(banca?.imagenUrl, subida.url);
 
-    let ok: boolean;
+    let fallo: string | null;
     if (editando && banca) {
-      ok = await actualizarBanca(banca.id, {
+      const r = await actualizarCuentaWallet(banca.id, {
         nombre: nombreTrim,
         tipo,
         descripcion: descripcion.trim(),
         color,
-        grupoWallet: grupoWallet || null,
+        ...camposWallet.campos,
         ...(imagenUrl !== undefined ? { imagenUrl } : {}),
         telegramChatId: chatId,
         ...(puedeCambiarTelegram ? { telegramReportesActivos: reportesActivos } : {}),
       });
+      fallo = r.ok ? null : r.error;
     } else {
-      const result = await crearBanca({
+      const r = await crearCuentaWallet({
         nombre: nombreTrim,
         tipo,
         moneda,
         descripcion: descripcion.trim(),
         color,
-        ...(grupoWallet ? { grupoWallet } : {}),
+        ...camposWallet.campos,
         ...(imagenUrl ? { imagenUrl } : {}),
         telegramChatId: chatId,
         ...(puedeCambiarTelegram && !reportesActivos ? { telegramReportesActivos: false } : {}),
       });
-      ok = !!result;
+      fallo = r.ok ? null : r.error;
+      // Valor inicial = ingreso de apertura por el servidor (mismo camino que "Ajustar saldo"); la cuenta ya existe aunque falle.
+      if (r.ok && camposWallet.valorInicial !== null) {
+        const apertura = await ajustarSaldoCuenta(r.dato.id, {
+          saldoObjetivo: camposWallet.valorInicial, saldoActual: 0, motivo: MOTIVO_VALOR_INICIAL, clientRequestId: crypto.randomUUID(),
+        });
+        if (!apertura.ok) toast.advertencia(`La cuenta "${nombreTrim}" SÍ se creó, pero SIN saldo inicial: no se pudo registrar el valor inicial (${apertura.error}). Para corregirlo, un superadmin debe abrir la cuenta y usar "Ajustar saldo" (no vuelvas a crearla).`);
+      }
     }
+    const ok = fallo === null;
 
     // La regla de comisión va por su propia ruta; solo se envía si cambió.
     if (ok && banca && comisionValida?.ok && comisionCambio(comision, banca)) {
@@ -239,7 +260,7 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
     if (ok) {
       onGuardado(editando ? 'editar' : 'crear');
     } else {
-      setError(`No se pudo ${editando ? 'actualizar' : 'crear'} la banca. Intenta de nuevo.`);
+      setError(fallo ?? `No se pudo ${editando ? 'actualizar' : 'crear'} la banca. Intenta de nuevo.`);
     }
   };
 
@@ -285,23 +306,13 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
           </div>
         </div>
 
-        {/* Grupo en la Wallet nueva */}
-        <div>
-          <label htmlFor="banca-grupo-wallet" className="block text-xs font-medium text-text-secondary mb-1">Grupo en la Wallet nueva</label>
-          <select id="banca-grupo-wallet" value={grupoWallet} onChange={e => setGrupoWallet(e.target.value as GrupoWallet | '')} className={inputClass}>
-            <option value="">Automático según el tipo de banca</option>
-            {GRUPOS.map(g => <option key={g.clave} value={g.clave}>{g.etiqueta}</option>)}
-          </select>
-          <p className="mt-1 text-xs text-text-muted">Ordena la cuenta dentro de la Wallet nueva (Efectivo, Cuenta corriente, Ahorros, Inversiones o General).</p>
-        </div>
-
         {/* Nombre */}
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">Nombre</label>
           <input
             type="text"
             required
-            maxLength={80}
+            maxLength={MAX_NOMBRE_CUENTA}
             value={nombre}
             onChange={e => setNombre(e.target.value)}
             className={inputClass}
@@ -329,6 +340,16 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
             </p>
           )}
         </div>
+
+        <BancaWalletCampos
+          estado={wallet}
+          onCambiar={setWallet}
+          claseInput={inputClass}
+          moneda={banca?.moneda ?? moneda}
+          creando={!editando}
+          permitirValorInicial={puedeCambiarTelegram}
+          disponible={walletDisponible}
+        />
 
         {puedeCambiarImagen && (
           <div>
@@ -388,13 +409,6 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
             placeholder="Ej: Cuenta operativa principal"
           />
         </div>
-
-        {!editando && (
-          <div className="bg-brand-50 border border-brand-200 rounded-lg p-3 text-xs text-brand-800">
-            <strong>Saldo inicial:</strong> la banca se crea con saldo 0. Para establecer un saldo inicial,
-            registra un movimiento de "Ingreso" después de crearla.
-          </div>
-        )}
 
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-3">

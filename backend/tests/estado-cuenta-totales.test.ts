@@ -23,10 +23,10 @@ describe('totalesEstadoCuenta', () => {
     expect(t).toMatchObject({ filas: 2, totalCargos: 500, totalAbonos: 200, saldoFinal: 300 });
   });
 
-  it('notas de crédito/débito y adelantos; anuladas y cruces valen 0', () => {
+  it('notas de crédito/débito y adelantos; las anuladas valen 0', () => {
     const t = totalesEstadoCuenta([
       fila('factura', 100, 0), fila('adelanto', 0, 30), fila('nota_credito', 0, 10), fila('nota_debito', 5, 0),
-      fila('nota_credito', 0, 0), fila('cruce', 0, 0),
+      fila('nota_credito', 0, 0),
     ]);
     expect(t).toMatchObject({ totalCargos: 105, totalAbonos: 40, saldoFinal: 65 });
   });
@@ -45,7 +45,7 @@ describe('totalesEstadoCuenta', () => {
   it('coincide con el saldo acumulado de la última fila', () => {
     const entradas = [
       fila('factura', 33.33, 0), fila('factura', 66.67, 0), fila('pago', 0, 12.34), fila('nota_debito', 7.1, 0),
-      fila('nota_credito', 0, 3.3), fila('adelanto', 0, 20.01), fila('cruce', 0, 0),
+      fila('nota_credito', 0, 3.3), fila('adelanto', 0, 20.01),
     ];
     const conSaldo = saldoCorrido(entradas);
     expect(totalesEstadoCuenta(entradas).saldoFinal).toBe(conSaldo[conSaldo.length - 1].saldoCorrido);
