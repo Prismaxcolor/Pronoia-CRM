@@ -92,6 +92,15 @@ describe('telegram por banca', () => {
   });
 });
 
+describe('descripción opcional de la banca', () => {
+  it('guarda texto vacío al crear o borrar la descripción', async () => {
+    bd.respuestas = [{ data: fila, error: null }, { data: fila, error: null }];
+    await crearBanca(base);
+    await actualizarBanca('b1', { descripcion: null });
+    expect(bd.escrituras.map(cambios => cambios.descripcion)).toEqual(['', '']);
+  });
+});
+
 describe('schemas de banca con telegramChatId', () => {
   it('acepta ids numéricos de grupo, vacío => null', () => {
     expect(crearBancaSchema.parse({ ...base, telegramChatId: ' -1001234567890 ' }).telegramChatId).toBe('-1001234567890');

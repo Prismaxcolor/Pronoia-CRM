@@ -21,3 +21,5 @@ El dueño genera una entrada de un solo uso al pulsar «Entrar como dueño». El
 - Asignar un gerente a cada destino. Probar que cada token funciona solo con su propia API, que un enlace de dueño no se puede reutilizar y que la revocación rechaza una petición con un token previamente emitido.
 - Registrar producto, pesaje, compra, cobro y egreso en cada destino. Verificar totales independientes, adjuntos privados, reportes, portal, notificaciones y colas offline. Abrir los enlaces de adjuntos desde una sesión del otro destino y sin sesión.
 - Revisar que la operación principal y sus integraciones siguen usando el mismo esquema, dominio y credenciales anteriores. Mantener fuera a usuarios reales hasta completar el piloto.
+
+El envío a Telegram de los movimientos de cualquier tipo de los galpones administrados está pendiente. Mantener sus avisos desactivados hasta que exista el grupo separado y se pueda verificar su destino.

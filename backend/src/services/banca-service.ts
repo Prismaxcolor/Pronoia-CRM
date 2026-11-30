@@ -365,7 +365,7 @@ async function escribirDegradando(
 export type ResultadoBanca = { banca: Banca } | { error: string; pendiente?: boolean };
 
 export async function crearBanca(input: CrearBancaWalletInput): Promise<ResultadoBanca> {
-  const base = { nombre: input.nombre, tipo: input.tipo, moneda: input.moneda, descripcion: input.descripcion, saldo: 0 };
+  const base = { nombre: input.nombre, tipo: input.tipo, moneda: input.moneda, descripcion: input.descripcion ?? '', saldo: 0 };
   // Solo lo que venga: una banca sin color ni grupo no depende de las columnas opcionales.
   const completo: Record<string, unknown> = {
     ...base,
@@ -395,7 +395,8 @@ export async function leerTelegramChatIdBanca(id: string): Promise<string | null
 }
 
 export async function actualizarBanca(id: string, campos: ActualizarBancaWalletInput): Promise<ResultadoBanca> {
-  const r = await escribirDegradando(aColumnas(campos), c =>
+  const cambios = campos.descripcion === null ? { ...campos, descripcion: '' } : campos;
+  const r = await escribirDegradando(aColumnas(cambios), c =>
     supabaseAdmin.from('bancas').update(c).eq('id', id).select().maybeSingle()
   );
   if ('pendiente' in r) return { error: r.mensaje, pendiente: true };
@@ -486,7 +487,7 @@ export async function crearMovimiento(
       monto: input.monto,
       monto_destino: esTransferencia ? (input.montoDestino ?? null) : null,
       moneda: origen.moneda,
-      descripcion: input.descripcion,
+      descripcion: input.descripcion ?? '',
       banca_origen_id: input.bancaId,
       banca_destino_id: esTransferencia ? input.bancaDestinoId : null,
       fecha: input.fecha,

@@ -152,7 +152,7 @@ begin
     delete from public.galpon_gerentes where usuario_id = (p_operacion->>'usuarioId')::uuid returning usuario_id into v_id;
     if v_id is not null then
       perform set_config('pronoia.galpon_gestion', 'on', true);
-      update public.users set activo = false, rol = 'trabajador', permisos = null,
+      update public.users set activo = false, rol = 'trabajador', permisos = '[]'::jsonb,
         email = v_id::text || '@retirado.invalid' where id = v_id;
       insert into public.galpon_auditoria_administracion (accion, duenio_id, usuario_id)
       values ('gerente_retirado', v_instancia.duenio_id, v_id);

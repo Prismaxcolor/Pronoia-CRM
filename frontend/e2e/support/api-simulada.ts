@@ -192,6 +192,7 @@ export class ApiSimulada {
     }
     if (p === '/api/auth/me') return ok({ usuario: this.usuarioActual() });
     if (p === '/api/auth/offline-config') return ok({ activo: this.offlineActivo, ahoraServidor: Date.now() });
+    if (p === '/api/galpon-instancia/info') return ok({ nombre: 'Galpón de prueba' });
 
     // --- Catalogos (GET)
     if (metodo === 'GET') {
