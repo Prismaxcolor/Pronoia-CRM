@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
+    "start": "node --import dotenv/config dist/backend/src/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "verificar:stock": "tsx scripts/verificar-stock.ts",
