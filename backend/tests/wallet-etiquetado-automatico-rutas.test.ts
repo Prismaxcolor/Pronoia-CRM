@@ -118,7 +118,7 @@ const esperarMotor = () => vi.waitFor(() => expect(s.reevaluar).toHaveBeenCalled
 /** Deja correr el trabajo en segundo plano para comprobar que NO llamó al motor. */
 const dejarCorrer = () => new Promise(r => setTimeout(r, 30));
 
-const movimiento = { tipo: 'egreso', bancaId: BANCA, monto: 10, moneda: 'VES', fecha: '2026-10-11', llevaComision: true };
+const movimiento = { tipo: 'egreso', bancaId: BANCA, categoriaId: '11111111-1111-4111-8111-111111111111', monto: 10, moneda: 'VES', fecha: '2026-10-11', llevaComision: true };
 const registrado = { movimiento: { id: MOV, tipo: 'egreso' }, comision: { monto: 14, movimientoId: COM } };
 const mesa = { cambistaId: CAMB, bancaId: BANCA, bancaDestinoId: DEST, monto: 100, fecha: '2026-10-11' };
 const mesaCreada = { transferencia: { movimiento: { id: MOV }, asientoId: 'a-1' } };

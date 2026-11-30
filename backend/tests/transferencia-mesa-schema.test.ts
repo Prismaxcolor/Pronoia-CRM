@@ -62,7 +62,7 @@ describe('crearTransferenciaMesaSchema', () => {
 });
 
 describe('crearMovimientoSchema', () => {
-  const mov = { tipo: 'egreso', bancaId: U2, monto: 10, moneda: 'USD', fecha: '2026-10-11' };
+  const mov = { tipo: 'egreso', bancaId: U2, categoriaId: U3, monto: 10, moneda: 'USD', fecha: '2026-10-11' };
 
   it('rechaza una fecha inexistente', () => {
     const r = crearMovimientoSchema.safeParse({ ...mov, fecha: '2026-02-31' });

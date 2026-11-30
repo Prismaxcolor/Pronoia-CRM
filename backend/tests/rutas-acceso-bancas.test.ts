@@ -89,6 +89,10 @@ vi.mock('../src/services/banca-service.js', () => ({
   leerTelegramChatIdBanca: s.leerTelegramChatIdBanca,
 }));
 vi.mock('../src/services/movimiento-edicion-service.js', () => ({ anularMovimientoBanca: vi.fn(), editarMovimientoBanca: vi.fn() }));
+vi.mock('../src/services/categoria-service.js', () => ({
+  validarCategoriaDeMovimiento: vi.fn(async () => null),
+  aplicarCategoriaSiFalta: vi.fn(async (r: unknown) => r),
+}));
 vi.mock('../src/services/usuario-service.js', () => ({
   listarUsuarios: vi.fn(), crearUsuarioAdmin: vi.fn(), actualizarUsuarioAdmin: vi.fn(),
   desactivarUsuario: vi.fn(), reactivarUsuario: vi.fn(), borrarUsuario: vi.fn(),
@@ -403,7 +407,7 @@ describe('GET /api/packing-lists/:id: proyección solo con facturacion:ver', () 
 
 describe('ver vs editar en cochinito', () => {
   const mov = (bancaId: string, extra: object = {}) => ({
-    tipo: 'egreso', bancaId, monto: 10, moneda: 'USD', fecha: '2026-10-01', ...extra,
+    tipo: 'egreso', bancaId, categoriaId: ID_B, monto: 10, moneda: 'USD', fecha: '2026-10-01', ...extra,
   });
 
   it('GET /bancas marca puedeEditar según el acceso de edición', async () => {
@@ -427,6 +431,13 @@ describe('ver vs editar en cochinito', () => {
     s.bancasPermitidas.mockResolvedValue(new Set([BANCA]));
     s.crearMovimiento.mockResolvedValue({ movimiento: { id: MOV, tipo: 'egreso' } });
     expect((await llamar('POST', '/api/cochinito/movimientos', 'cajero', mov(BANCA))).status).toBe(201);
+  });
+
+  it('POST /movimientos rechaza el alta manual sin categoría antes de registrar', async () => {
+    s.bancasPermitidas.mockResolvedValue(new Set([BANCA]));
+    const r = await llamar('POST', '/api/cochinito/movimientos', 'cajero', mov(BANCA, { categoriaId: null }));
+    expect(r.status).toBe(400);
+    expect(s.crearMovimiento).not.toHaveBeenCalled();
   });
 });
 

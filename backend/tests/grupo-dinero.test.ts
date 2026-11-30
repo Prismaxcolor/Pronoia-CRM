@@ -113,7 +113,7 @@ describe('detallesExtraDinero / htmlATextoPlano', () => {
 });
 
 describe('comprobante opcional en el movimiento de banca', () => {
-  const base = { tipo: 'ingreso', bancaId: '5b1f1c9e-6a1e-4a52-9d69-0a6c3b0b1f11', monto: 10, moneda: 'USD', fecha: '2026-10-07' };
+  const base = { tipo: 'ingreso', bancaId: '5b1f1c9e-6a1e-4a52-9d69-0a6c3b0b1f11', categoriaId: '11111111-1111-4111-8111-111111111111', monto: 10, moneda: 'USD', fecha: '2026-10-07' };
   it('sin comprobantes es válido y queda []', () => {
     const r = crearMovimientoSchema.safeParse(base);
     expect(r.success && r.data.comprobantes).toEqual([]);
@@ -152,7 +152,7 @@ describe('esUrlComprobanteValida (validación compartida de entrada)', () => {
     expect(esUrlComprobanteValida('https://evil.test/a.jpg', '')).toBe(false);
   });
   it('el esquema de movimientos rechaza comprobantes fuera del bucket', () => {
-    const base = { tipo: 'ingreso', bancaId: '11111111-1111-4111-8111-111111111111', monto: 5, moneda: 'USD', fecha: '2026-10-07' };
+    const base = { tipo: 'ingreso', bancaId: '11111111-1111-4111-8111-111111111111', categoriaId: '22222222-2222-4222-8222-222222222222', monto: 5, moneda: 'USD', fecha: '2026-10-07' };
     expect(crearMovimientoSchema.safeParse({ ...base, comprobantes: ['https://evil.test/a.jpg'] }).success).toBe(false);
     expect(crearMovimientoSchema.safeParse({ ...base, comprobantes: [url('a.jpg')] }).success).toBe(true);
   });

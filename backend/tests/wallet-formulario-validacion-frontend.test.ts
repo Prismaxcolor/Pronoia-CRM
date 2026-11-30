@@ -58,7 +58,7 @@ describe('validarMovimiento', () => {
 
   it('la categoria faltante se reporta en su propio campo', () => {
     expect(validarMovimiento(entrada({ categoriaFalta: 'Elige una categoría' }))).toEqual({ campo: 'categoria', mensaje: 'Elige una categoría' });
-    expect(MENSAJE_FALTA_CATEGORIA).toBe('Por favor, elija una categoría');
+    expect(MENSAJE_FALTA_CATEGORIA).toBe('Selecciona una categoría para guardar el movimiento.');
     expect(MENSAJE_FALTA_MONTO).toBe('Por favor, introduce la cantidad.');
   });
 

@@ -76,13 +76,17 @@ describe('filtros de reportes', () => {
 
 describe('crearMovimientoSchema con categoría', () => {
   const base = { tipo: 'egreso', bancaId: U1, monto: 5, moneda: 'USD', fecha: '2026-10-05' };
-  it('acepta categoriaId uuid, null u omitido', () => {
+  it('exige una categoría para ingresos y egresos manuales', () => {
     expect(crearMovimientoSchema.parse({ ...base, categoriaId: U2 }).categoriaId).toBe(U2);
-    expect(crearMovimientoSchema.parse({ ...base, categoriaId: null }).categoriaId).toBeNull();
-    expect(crearMovimientoSchema.parse(base).categoriaId).toBeUndefined();
+    for (const tipo of ['ingreso', 'egreso']) {
+      expect(crearMovimientoSchema.safeParse({ ...base, tipo }).success).toBe(false);
+      expect(crearMovimientoSchema.safeParse({ ...base, tipo, categoriaId: null }).success).toBe(false);
+      expect(crearMovimientoSchema.safeParse({ ...base, tipo, categoriaId: U2 }).success).toBe(true);
+    }
   });
   it('rechaza categoriaId que no es uuid y en transferencias', () => {
     expect(crearMovimientoSchema.safeParse({ ...base, categoriaId: 'x' }).success).toBe(false);
     expect(crearMovimientoSchema.safeParse({ ...base, tipo: 'transferencia', bancaDestinoId: U2, categoriaId: U2 }).success).toBe(false);
+    expect(crearMovimientoSchema.safeParse({ ...base, tipo: 'transferencia', bancaDestinoId: U2 }).success).toBe(true);
   });
 });

@@ -107,12 +107,12 @@ describe('resolverFiltroCategoria + filtrarMovimientos', () => {
 });
 
 describe('categorias siempre visibles (sin categorias creadas)', () => {
-  it('sin categorias del tipo no se exige elegir y el selector se muestra deshabilitado', () => {
+  it('sin categorías compatibles no hay opciones para ofrecer en el selector', () => {
     expect(hayOpcionesCategoria([], 'egreso')).toBe(false);
     expect(hayOpcionesCategoria([cat('ven', 'Ventas', 'INGRESO')], 'egreso')).toBe(false);
     expect(hayOpcionesCategoria([], 'ingreso')).toBe(false);
   });
-  it('con categorias del tipo hay que elegir', () => {
+  it('detecta categorías compatibles con el tipo de movimiento', () => {
     expect(hayOpcionesCategoria(todas, 'egreso')).toBe(true);
     expect(hayOpcionesCategoria(todas, 'ingreso')).toBe(true);
   });

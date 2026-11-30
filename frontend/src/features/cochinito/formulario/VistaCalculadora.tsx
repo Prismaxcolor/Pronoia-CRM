@@ -23,7 +23,7 @@ function BotonCategoria({ f }: { f: FormularioMovimiento }) {
   const texto = categoria.cargando ? 'Cargando categorías…' : sinOpciones ? AVISO_SIN_CATEGORIAS : detalle?.nombre ?? 'Selecciona la categoría';
   return (
     <div>
-      <span className={ETIQUETA}>Categoría</span>
+      <span className={ETIQUETA}>Categoría (obligatoria)</span>
       <button
         type="button"
         disabled={sinOpciones}

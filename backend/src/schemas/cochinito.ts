@@ -105,14 +105,19 @@ export const crearMovimientoSchema = z.object({
   clienteId: z.string().uuid('Cliente inválido.').optional().nullable(),
   /** Imagen(es) OPCIONAL(es) del comprobante, ya subidas vía POST /api/uploads/comprobantes. */
   comprobantes: z.array(comprobanteUrlSchema).max(10, 'Máximo 10 comprobantes.').default([]),
-  /** Categoría o subcategoría del Wallet (ingreso o egreso). Opcional: sin valor = sin categoría. */
+  /** Categoría o subcategoría obligatoria para ingresos y egresos manuales. Las transferencias no la usan. */
   categoriaId: z.string().uuid('Categoría inválida.').optional().nullable(),
   /** Egreso o transferencia desde una cuenta en Bs: si lleva la comisión bancaria del 0.3% (mínimo 14 Bs). Sin valor por defecto. */
   llevaComision: z.boolean().optional(),
   /** Idempotencia: un doble clic o reintento con el mismo id no registra el movimiento dos veces. */
   ...clienteOperacionCampos,
 }).superRefine((data, ctx) => {
-  if (data.tipo !== 'transferencia') return;
+  if (data.tipo !== 'transferencia') {
+    if (!data.categoriaId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['categoriaId'], message: 'Selecciona una categoría para guardar el movimiento.' });
+    }
+    return;
+  }
   if (data.categoriaId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['categoriaId'], message: 'Las transferencias no llevan categoría.' });
   }

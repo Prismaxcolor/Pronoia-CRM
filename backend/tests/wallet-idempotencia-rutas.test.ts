@@ -154,7 +154,7 @@ describe('POST /api/cochinito/movimientos/mesa-cambio', () => {
 });
 
 describe('POST /api/cochinito/movimientos', () => {
-  const cuerpo = { tipo: 'egreso', bancaId: U2, monto: 10, moneda: 'VES', fecha: '2026-10-11', llevaComision: true };
+  const cuerpo = { tipo: 'egreso', bancaId: U2, categoriaId: U3, monto: 10, moneda: 'VES', fecha: '2026-10-11', llevaComision: true };
   const registrado = { movimiento: { id: 'm-9', tipo: 'egreso' }, comision: { monto: 14, movimientoId: 'c-9' } };
 
   it('con el mismo clientRequestId registra (y cobra la comision) una sola vez', async () => {

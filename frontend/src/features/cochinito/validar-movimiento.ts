@@ -48,7 +48,7 @@ export interface EntradaValidacion {
 }
 
 export const MENSAJE_FALTA_MONTO = 'Por favor, introduce la cantidad.';
-export const MENSAJE_FALTA_CATEGORIA = 'Por favor, elija una categoría';
+export const MENSAJE_FALTA_CATEGORIA = 'Selecciona una categoría para guardar el movimiento.';
 const MENSAJE_MONTO_NEGATIVO = 'El monto no puede ser negativo.';
 const MENSAJE_DECIMALES = 'El monto admite como máximo 2 decimales (centavos).';
 const TOLERANCIA = 1e-6;

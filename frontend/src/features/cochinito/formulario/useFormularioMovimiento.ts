@@ -163,7 +163,7 @@ export function useFormularioMovimiento({ bancas: todas, tasasUsd, bancaInicialI
     lectura: c.lectura, categoriasCargando: categoria.cargando, fecha, usuarioId: usuario?.id,
     validacion: {
       tipo, banca: bancaActual, monto: c.montoNum, bloqueoComision: c.bloqueoComision, planComision: c.planComision,
-      categoriaFalta: categoria.mostrar && !categoria.actual ? MENSAJE_FALTA_CATEGORIA : null,
+      categoriaFalta: categoria.tipoCat && !categoria.actual ? MENSAJE_FALTA_CATEGORIA : null,
       destino: bancaDestino, monedasDistintas: c.monedasDistintas, montoDestino: c.destino.numero, mesa: { activa: c.mesa.activa, form: c.mesa.form },
       comisionAutomatica: c.comisionAuto, ocultarSaldo: !!bancaActual && ocultarSaldoDe(bancaActual.id),
     },
