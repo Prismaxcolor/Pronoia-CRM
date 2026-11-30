@@ -1,10 +1,10 @@
 import { borrarTodosLosBorradores } from '../lib/borrador';
 import { reportarResultadoRed } from '../lib/offline/conexion';
 import { iniciarTrabajoEnVuelo } from '../lib/trabajo-en-vuelo';
+import { API_URL } from '../lib/api-url';
 
 export { esErrorDeRed } from '../lib/offline/conexion';
 
-const API_URL =import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 const TOKEN_KEY = 'pronoia_token';
 
 export function getToken(): string | null {

@@ -1,7 +1,7 @@
 import { getToken } from './api-client';
 import { rastrearTrabajo } from '../lib/trabajo-en-vuelo';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+import { API_URL } from '../lib/api-url';
 
 async function subirArchivo(tipo: 'productos' | 'tickets' | 'taras' | 'comprobantes' | 'traslados' | 'clientes' | 'proveedores' | 'almacenes' | 'lotes' | 'bancas' | 'categorias', file: File): Promise<string | null> {
   const formData = new FormData();

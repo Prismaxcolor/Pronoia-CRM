@@ -21,6 +21,8 @@ import {
 } from '../services/passkey-service.js';
 import { logger, clienteIp } from '../utils/logger.js';
 import { obtenerOfflineConfig } from '../services/offline-config-service.js';
+import { instanciaGalpon } from '../config/galpones.js';
+import { darAccesoArchivosGalpon, quitarAccesoArchivosGalpon } from '../utils/galpon-archivos.js';
 
 const router = Router();
 
@@ -40,10 +42,19 @@ router.post('/login', loginLimiter, validateBody(loginSchema), async (req, res) 
   }
 
   logger.info({ evento: 'login_exitoso', ip: clienteIp(req), userId: result.usuario.id });
+  darAccesoArchivosGalpon(res, result.token);
   res.json(result);
 });
 
+if (instanciaGalpon) {
+  router.post('/salir-galpon', (_req, res) => {
+    quitarAccesoArchivosGalpon(res);
+    res.sendStatus(204);
+  });
+}
+
 router.post('/register', registerLimiter, validateBody(registerSchema), async (req, res) => {
+  if (instanciaGalpon) { res.status(403).json({ error: 'El dueño asigna el acceso a este galpón.' }); return; }
   const { email, password, nombre } = req.body;
 
   const result = await registro({ email, password, nombre });
@@ -172,6 +183,7 @@ router.post(
       return;
     }
     logger.info({ evento: 'login_exitoso', metodo: 'passkey', ip: clienteIp(req), userId: result.usuario.id });
+    darAccesoArchivosGalpon(res, result.token);
     res.json(result);
   },
 );

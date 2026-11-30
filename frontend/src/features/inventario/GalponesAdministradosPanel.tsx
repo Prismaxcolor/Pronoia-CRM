@@ -1,0 +1,129 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Bloque } from '../../components/ui';
+import { ApiError, apiFetch } from '../../services/api-client';
+
+const ruta = '/api/galpones-administrados';
+const accion = 'rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-alt disabled:opacity-50';
+const campo = 'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm';
+type Galpon = { id: string; nombre: string; listo: boolean; web: string | null };
+type Gerente = { id: string; nombre: string; email: string };
+const mensaje = (error: unknown) => error instanceof ApiError && error.message && !error.message.startsWith('Error ')
+  ? error.message : 'No se pudo completar la operación. Intenta nuevamente.';
+
+function operacion<T>(id: string, body: unknown) {
+  return apiFetch<T>(`${ruta}/${id}/operacion`, { method: 'POST', body, timeoutMs: 15000 });
+}
+
+function GalponAdministrado({ galpon, despuesDeCrear }: { galpon: Galpon; despuesDeCrear: (g: Galpon) => void }) {
+  const [gerentes, setGerentes] = useState<Gerente[] | null>(null);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const ejecutar = async (fn: () => Promise<void>) => {
+    setOcupado(true);
+    setError('');
+    try { await fn(); } catch (e) { setError(mensaje(e)); } finally { setOcupado(false); }
+  };
+  const cargar = async () => setGerentes((await operacion<{ gerentes: Gerente[] }>(galpon.id, { tipo: 'gerentes' })).gerentes);
+  const alta = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formulario = e.currentTarget;
+    const datos = new FormData(formulario);
+    void ejecutar(async () => {
+      await operacion(galpon.id, { tipo: 'alta', ...Object.fromEntries(datos) });
+      formulario.reset();
+      await cargar();
+    });
+  };
+
+  return (
+    <li className="rounded-xl border border-border p-4">
+      <h3 className="font-medium">{galpon.nombre}</h3>
+      <div className="my-3 flex flex-wrap gap-2">
+        {galpon.listo ? (
+          <>
+            <button className={accion} disabled={ocupado || !galpon.web} onClick={() => void ejecutar(async () => {
+              const { url } = await operacion<{ url: string }>(galpon.id, { tipo: 'entrada' });
+              window.location.assign(url);
+            })}>Entrar como dueño</button>
+            <button className={accion} disabled={ocupado || !galpon.web} onClick={() => void ejecutar(cargar)}>Gerentes</button>
+            {galpon.web && <a href={galpon.web} className={accion}>Enlace para gerentes</a>}
+          </>
+        ) : (
+          <button className={accion} disabled={ocupado} onClick={() => void ejecutar(async () => {
+            despuesDeCrear((await apiFetch<{ galpon: Galpon }>(ruta, {
+              method: 'POST', body: { nombre: galpon.nombre }, timeoutMs: 15000,
+            })).galpon);
+          })}>Reintentar activación</button>
+        )}
+      </div>
+      {error && <p role="alert" className="mb-3 text-sm">{error}</p>}
+      {gerentes && <div className="space-y-3">
+        <p className="text-sm text-text-muted">{gerentes.length} de 2 gerentes asignados</p>
+        {gerentes.map(g => <div key={g.id} className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm">{g.nombre} · {g.email}</span>
+          <button className={accion} disabled={ocupado} onClick={() => {
+            if (!window.confirm(`¿Retirar el acceso de ${g.nombre} a este galpón?`)) return;
+            void ejecutar(async () => {
+              await operacion(galpon.id, { tipo: 'baja', usuarioId: g.id });
+              await cargar();
+            });
+          }}>Retirar acceso</button>
+        </div>)}
+        {gerentes.length < 2 && <form onSubmit={alta} className="grid gap-2 sm:grid-cols-2">
+          <label className="text-sm">Nombre<input name="nombre" className={campo} required maxLength={80} /></label>
+          <label className="text-sm">Correo<input name="email" className={campo} type="email" required maxLength={254} /></label>
+          <label className="text-sm">Contraseña inicial<input name="password" className={campo} type="password" required minLength={12} autoComplete="new-password" /></label>
+          <button className={accion} disabled={ocupado}>Asignar gerente</button>
+        </form>}
+      </div>}
+    </li>
+  );
+}
+
+export default function GalponesAdministradosPanel() {
+  const [galpones, setGalpones] = useState<Galpon[] | null>(null);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => {
+    let cancelado = false;
+    void apiFetch<{ galpones: Galpon[] }>(ruta).then(r => {
+      if (!cancelado) setGalpones(r.galpones);
+    }).catch(e => {
+      if (!cancelado && (!(e instanceof ApiError) || e.status !== 404)) setError(mensaje(e));
+    });
+    return () => { cancelado = true; };
+  }, []);
+
+  const recordar = (g: Galpon) => setGalpones(previa => [...(previa ?? []).filter(p => p.id !== g.id), g]);
+  const crear = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formulario = e.currentTarget;
+    setOcupado(true);
+    setError('');
+    try {
+      const { galpon } = await apiFetch<{ galpon: Galpon }>(ruta, {
+        method: 'POST', body: { nombre: new FormData(formulario).get('nombre') }, timeoutMs: 15000,
+      });
+      recordar(galpon);
+      formulario.reset();
+    } catch (e) {
+      setError(mensaje(e));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  if (!galpones && !error) return null;
+  return <Bloque titulo="Galpones con administración propia" queEstasViendo="Cada galpón usa las herramientas de Pronoia y guarda sus propios registros.">
+    {error && <p role="alert" className="mb-3 text-sm">{error}</p>}
+    {galpones && <>
+      <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={crear}>
+        <label className="text-sm">Nombre del galpón<input name="nombre" className={campo} required maxLength={80} /></label>
+        <button className={accion} disabled={ocupado}>Crear galpón administrado</button>
+      </form>
+      <ul className="space-y-3">
+        {galpones.map(g => <GalponAdministrado key={g.id} galpon={g} despuesDeCrear={recordar} />)}
+      </ul>
+    </>}
+  </Bloque>;
+}

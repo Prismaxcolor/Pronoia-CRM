@@ -1,3 +1,6 @@
+import { instanciaGalpon } from '../config/galpones.js';
+import { NOMBRE_ARCHIVO_GALPON } from './galpon-archivos.js';
+
 /**
  * Validación de URLs de comprobantes: solo imágenes que este mismo sistema subió al bucket
  * público "comprobantes" de Supabase (POST /api/uploads/comprobantes). El body lo controla el
@@ -26,6 +29,11 @@ export function esUrlDeBucketValida(valor: unknown, supabaseUrl: string, bucket:
   if (!supabaseUrl || typeof valor !== 'string' || SECUENCIAS_PROHIBIDAS.test(valor)) return false;
   const url = aUrl(valor);
   if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return false;
+  if (instanciaGalpon) {
+    const prefijo = `/api/uploads/privado/${bucket}/`;
+    return url.origin === instanciaGalpon.web && url.pathname.startsWith(prefijo)
+      && NOMBRE_ARCHIVO_GALPON.test(url.pathname.slice(prefijo.length));
+  }
 
   const rutaBucket = `/storage/v1/object/public/${bucket}/`;
   const base = aUrl(supabaseUrl);

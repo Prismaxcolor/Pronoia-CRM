@@ -172,7 +172,7 @@ function AuthPage() {
                 : 'Regístrate para empezar a gestionar tus compras y tesorería'
               }
             </p>
-            <button
+            {!import.meta.env.VITE_GALPON_INSTANCIA && <button
               type="button"
               onClick={toggleMode}
               className="px-8 py-3 border-2 border-white rounded-full text-sm font-semibold
@@ -180,7 +180,7 @@ function AuthPage() {
                          uppercase tracking-wider"
             >
               {isLogin ? 'Crear cuenta' : 'Iniciar sesión'}
-            </button>
+            </button>}
           </div>
 
           {/* Círculos decorativos */}
@@ -269,13 +269,13 @@ function AuthPage() {
           )}
 
           {/* Botón mobile toggle */}
-          <button
+          {!import.meta.env.VITE_GALPON_INSTANCIA && <button
             type="button"
             onClick={toggleMode}
             className="mt-6 text-sm text-brand-600 hover:text-brand-800 md:hidden"
           >
             ¿No tienes cuenta? Regístrate
-          </button>
+          </button>}
         </div>
 
         {/* Formulario de Registro */}

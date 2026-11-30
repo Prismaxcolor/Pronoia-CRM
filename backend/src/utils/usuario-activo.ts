@@ -5,6 +5,7 @@
  *  invalida al desactivar/reactivar/borrar en esta instancia. En otras instancias (serverless) un
  *  cambio tarda como máximo TTL_USUARIO_ACTIVO_MS en notarse. */
 import { supabaseAdmin } from '../config/supabase.js';
+import { instanciaGalpon } from '../config/galpones.js';
 
 export const TTL_USUARIO_ACTIVO_MS = 30_000;
 const MAX_ENTRADAS = 1000;
@@ -33,7 +34,7 @@ export interface EstadoUsuario {
 /** Estado real en la BD (activo + rol), con caché de 30 s. Lanza ErrorVerificarUsuario si la BD falla (no se cachea). */
 export async function estadoUsuario(id: string, ahora: number = Date.now()): Promise<EstadoUsuario> {
   const previa = cache.get(id);
-  if (previa && previa.expiraEn > ahora) return { activo: previa.activo, rol: previa.rol };
+  if (!instanciaGalpon && previa && previa.expiraEn > ahora) return { activo: previa.activo, rol: previa.rol };
 
   const { data, error } = await supabaseAdmin.from('users').select('activo, rol, permisos').eq('id', id).maybeSingle();
   if (error) throw new ErrorVerificarUsuario(error.message);
@@ -41,7 +42,7 @@ export async function estadoUsuario(id: string, ahora: number = Date.now()): Pro
   const activo = Boolean(data?.activo);
   const rol = data?.rol ? String(data.rol) : null;
   if (cache.size >= MAX_ENTRADAS) cache.clear();
-  cache.set(id, { activo, rol, expiraEn: ahora + TTL_USUARIO_ACTIVO_MS });
+  if (!instanciaGalpon) cache.set(id, { activo, rol, expiraEn: ahora + TTL_USUARIO_ACTIVO_MS });
   return { activo, rol, permisosFrescos: data?.permisos ?? null };
 }
 

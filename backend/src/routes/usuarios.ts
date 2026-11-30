@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { instanciaGalpon } from '../config/galpones.js';
+import { supabaseAdmin } from '../config/supabase.js';
 import {
   listarUsuarios,
   crearUsuarioAdmin,
@@ -23,6 +25,21 @@ import { logger, clienteIp } from '../utils/logger.js';
 const router = Router();
 
 router.use(requireAuth);
+
+if (instanciaGalpon) {
+  router.use(async (req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD') { next(); return; }
+    const id = req.path.split('/')[1];
+    if (!id || id === 'me' || !/^[0-9a-f-]{36}$/i.test(id)) { next(); return; }
+    const { data, error } = await supabaseAdmin.from('users').select('galpon_cuenta_gestionada').eq('id', id).maybeSingle();
+    if (error) { res.sendStatus(503); return; }
+    if (data?.galpon_cuenta_gestionada) {
+      res.status(403).json({ error: 'Esta cuenta se administra desde la operación principal.' });
+      return;
+    }
+    next();
+  });
+}
 
 router.get('/', requirePermiso('usuarios', 'ver'), async (req, res) => {
   const usuarios = await listarUsuarios({ verChatId: req.user!.rol === 'superadmin' });

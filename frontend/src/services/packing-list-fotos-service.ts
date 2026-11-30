@@ -4,7 +4,7 @@ import { leerGet } from './lectura-service';
 import { comprimirImagen } from '../lib/image-compress';
 import { rastrearTrabajo } from '../lib/trabajo-en-vuelo';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+import { API_URL } from '../lib/api-url';
 
 export const MENSAJE_FOTO_SIN_CONEXION =
   'Sin conexión: la foto no se puede subir ahora. Agrégala cuando vuelva la conexión (el resto del packing list sí se puede guardar).';

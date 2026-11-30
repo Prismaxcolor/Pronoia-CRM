@@ -22,7 +22,7 @@ export type { EstadoCola, ManejadorTipo, NuevaOperacion, OperacionCola } from '.
 export type { PlanImportacion } from './cola-respaldo';
 export type { ResumenImportacion } from './cola-seguridad';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+import { API_URL } from '../api-url';
 const CLAVE_CONTADOR = 'pronoia-cola-contador';
 const CANAL = 'pronoia-cola';
 const INTERVALO_REINTENTO_MS = 15_000;

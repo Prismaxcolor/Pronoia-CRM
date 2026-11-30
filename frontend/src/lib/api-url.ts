@@ -1,0 +1,4 @@
+/** Los galpones sirven aplicación y API desde el mismo origen, también para los adjuntos privados. */
+export const API_URL = import.meta.env.VITE_GALPON_INSTANCIA
+  ? ''
+  : import.meta.env.VITE_API_URL ?? 'http://localhost:3000';

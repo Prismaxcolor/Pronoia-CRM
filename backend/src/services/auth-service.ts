@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { supabaseAdmin } from '../config/supabase.js';
 import { ENV } from '../config/env.js';
+import { instanciaGalpon } from '../config/galpones.js';
 import { normalizarTemaMarca, type TemaMarca } from '../utils/tema-marca.js';
 
 const TOKEN_EXPIRY = '7d';
@@ -62,11 +63,17 @@ function toPublico(row: UsuarioRow): UsuarioPublico {
 
 function firmarToken(usuario: UsuarioRow): string {
   const payload: JwtPayload = { sub: usuario.id, email: usuario.email, rol: usuario.rol };
-  return jwt.sign(payload, ENV.JWT_SECRET, { expiresIn: TOKEN_EXPIRY });
+  return jwt.sign(payload, ENV.JWT_SECRET, {
+    expiresIn: instanciaGalpon ? '8h' : TOKEN_EXPIRY,
+    ...(instanciaGalpon ? { issuer: `pronoia-galpon:${instanciaGalpon.id}` } : {}),
+  });
 }
 
 export function verificarToken(token: string): JwtPayload {
-  return jwt.verify(token, ENV.JWT_SECRET) as JwtPayload;
+  const payload = jwt.verify(token, ENV.JWT_SECRET, { algorithms: ['HS256'] });
+  const emisor = instanciaGalpon ? `pronoia-galpon:${instanciaGalpon.id}` : undefined;
+  if (typeof payload === 'string' || payload.iss !== emisor) throw new Error('Sesión de otra operación.');
+  return payload as JwtPayload;
 }
 
 /**

@@ -6,6 +6,8 @@ import { requireAuth, requirePermiso } from '../middlewares/require-auth.js';
 import { logger, clienteIp } from '../utils/logger.js';
 import type { Accion, Recurso } from '../utils/permisos.js';
 import { detectarFormatoImagen, infoFormatoImagen, limitesSubidaImagen, mimeCoincideConFirma } from '../utils/firma-imagen.js';
+import { instanciaGalpon } from '../config/galpones.js';
+import { leerAccesoArchivosGalpon, NOMBRE_ARCHIVO_GALPON, urlArchivoGalpon } from '../utils/galpon-archivos.js';
 
 const MIME_PERMITIDOS = new Set(['image/jpeg', 'image/png', 'image/webp']);
 /** Igual que MAX_BYTES_IMAGEN del cliente (frontend/src/lib/borrador-imagenes.ts): el teléfono sube hasta 6 MB. */
@@ -73,6 +75,20 @@ function subirArchivoMiddleware(req: Request, res: Response, next: NextFunction)
 
 const router = Router();
 
+if (instanciaGalpon) {
+  router.get('/privado/:bucket/:nombre', leerAccesoArchivosGalpon, requireAuth, async (req, res, next) => {
+    const tipo = Object.values(TIPOS).find(t => t.bucket === req.params.bucket);
+    if (!tipo || !NOMBRE_ARCHIVO_GALPON.test(String(req.params.nombre))) { res.sendStatus(404); return; }
+    void requirePermiso(tipo.recurso, 'ver')(req, res, async () => {
+      try {
+        const { data, error } = await supabaseAdmin.storage.from(tipo.bucket).download(String(req.params.nombre));
+        if (error || !data) { res.sendStatus(404); return; }
+        res.set('Cache-Control', 'private, no-store').type(data.type).send(Buffer.from(await data.arrayBuffer()));
+      } catch (error) { next(error); }
+    }).catch(next);
+  });
+}
+
 router.use(requireAuth);
 
 router.post('/:tipo', resolverTipo, subirArchivoMiddleware, async (req, res) => {
@@ -107,7 +123,7 @@ router.post('/:tipo', resolverTipo, subirArchivoMiddleware, async (req, res) => 
     return;
   }
 
-  const { data } = supabaseAdmin.storage.from(bucket).getPublicUrl(nombre);
+  const url = urlArchivoGalpon(bucket, nombre) ?? supabaseAdmin.storage.from(bucket).getPublicUrl(nombre).data.publicUrl;
 
   logger.info({
     evento: 'archivo_subido',
@@ -117,7 +133,7 @@ router.post('/:tipo', resolverTipo, subirArchivoMiddleware, async (req, res) => 
     archivo: nombre,
   });
 
-  res.status(201).json({ url: data.publicUrl });
+  res.status(201).json({ url });
 });
 
 export default router;

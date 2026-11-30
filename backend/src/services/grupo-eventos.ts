@@ -530,6 +530,11 @@ function entidadComercial(
 export const CATALOGO_EVENTOS: ReadonlyArray<EventoCatalogo> = [
   // --- Acceso (ignorables) --------------------------------------------------
   ev('auth.login', 'POST', '/api/auth/login', 'acceso', 'ignorable', '🔐', 'Inicio de sesión'),
+  ev('auth.salir_galpon', 'POST', '/api/auth/salir-galpon', 'acceso', 'ignorable', '🔐', 'Cierre de sesión del galpón'),
+  ev('galpon.reservar', 'POST', '/api/galpones-administrados', 'acceso', 'ignorable', '🔐', 'Reserva de galpón'),
+  ev('galpon.operacion', 'POST', '/api/galpones-administrados/:id/operacion', 'acceso', 'ignorable', '🔐', 'Administración del galpón'),
+  ev('galpon.gestion_instancia', 'POST', '/api/galpon-instancia/gestion', 'acceso', 'ignorable', '🔐', 'Gestión privada del galpón'),
+  ev('galpon.entrada', 'POST', '/api/galpon-instancia/entrada', 'acceso', 'ignorable', '🔐', 'Entrada del dueño al galpón'),
   ev('auth.registro', 'POST', '/api/auth/register', 'acceso', 'ignorable', '🔐', 'Registro público'),
   ev('auth.passkey_registro_opciones', 'POST', '/api/auth/passkey/register/options', 'acceso', 'ignorable', '🔑', 'Inicio de registro de passkey'),
   ev('auth.passkey_registro', 'POST', '/api/auth/passkey/register/verify', 'acceso', 'normal', '🔑', 'Se registró una passkey'),

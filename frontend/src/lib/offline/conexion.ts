@@ -10,7 +10,7 @@ import {
 export { esErrorDeRed };
 export type { EstadoConexion };
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+import { API_URL } from '../api-url';
 const URL_SALUD = `${API_URL}/health`;
 /** Con red aparente se re-comprueba cada tanto; sin red se reintenta más seguido para recuperarse rápido. */
 const INTERVALO_ONLINE_MS = 60_000;

@@ -283,6 +283,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Cierra la sesión de verdad. La cola de pendientes nunca se toca; los borradores solo si se pide. */
   const salirDefinitivamente = async (borrarBorradores: boolean) => {
+    if (import.meta.env.VITE_GALPON_INSTANCIA) {
+      await apiFetch('/api/auth/salir-galpon', { method: 'POST', auth: false, timeoutMs: 3000 }).catch(() => undefined);
+    }
     clearToken();
     await limpiarSesionOffline();
     await purgarCacheDeLectura();

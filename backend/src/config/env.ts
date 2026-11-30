@@ -16,7 +16,7 @@ const N8N_BASE_PRODUCCION = 'https://evo-n8n-pronoia.xgwlbt.easypanel.host/webho
  *  proveedores o clientes. Para probar en local hay que fijar la variable explícitamente. */
 function webhookN8n(valor: string | undefined, rutaProduccion: string): string {
   if (valor) return valor;
-  return ES_PRODUCCION ? `${N8N_BASE_PRODUCCION}/${rutaProduccion}` : '';
+  return ES_PRODUCCION && !process.env.GALPON_INSTANCIA_ID ? `${N8N_BASE_PRODUCCION}/${rutaProduccion}` : '';
 }
 
 export const ENV = {
@@ -35,7 +35,7 @@ export const ENV = {
   /** Nombre que muestra el sistema operativo al crear/usar la passkey. */
   WEBAUTHN_RP_NAME: process.env.WEBAUTHN_RP_NAME || 'Pronoia',
   /** Username del bot de Telegram (sin @) para vincular proveedores/clientes. */
-  TELEGRAM_BOT_USERNAME: process.env.TELEGRAM_BOT_USERNAME || 'PronAIScrapbot',
+  TELEGRAM_BOT_USERNAME: process.env.TELEGRAM_BOT_USERNAME || (process.env.GALPON_INSTANCIA_ID ? '' : 'PronAIScrapbot'),
   /** Webhook de n8n que recibe {tipoDocumento, chatId, nombreEntidad, url, nombreArchivo}
    *  y hace la entrega real por Telegram. Si falta, notificarDocumento no hace nada
    *  (no rompe el flujo de negocio que lo dispara). */
@@ -76,7 +76,7 @@ export const ENV = {
   /** Zona horaria (IANA) con la que se muestra la hora en los mensajes del grupo. */
   GRUPO_ZONA_HORARIA: process.env.GRUPO_ZONA_HORARIA || 'America/Caracas',
   /** Base del portal para armar el link de acceso (ej. https://portal.pronoiascrap.com). */
-  PORTAL_URL: process.env.PORTAL_URL || 'https://pronoia-crm.vercel.app',
+  PORTAL_URL: process.env.PORTAL_URL || process.env.GALPON_WEB_ORIGEN || 'https://pronoia-crm.vercel.app',
   /** Secreto para firmar sesiones del portal de proveedores/clientes — deliberadamente
    *  distinto del JWT_SECRET del staff (un token robado de un lado nunca sirve en el
    *  otro). Sin variable propia, se deriva de JWT_SECRET (que ya es obligatorio) para

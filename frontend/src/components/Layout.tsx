@@ -9,6 +9,7 @@ import IndicadorPendientes from '../features/pendientes/IndicadorPendientes';
 import { useAuth } from '../hooks/use-auth-context';
 import { useSolicitudesLlavePendientes } from '../hooks/use-solicitudes-llave-pendientes';
 import { instalarTituloSelects } from '../lib/titulo-selects';
+import { apiFetch } from '../services/api-client';
 
 function Layout() {
   // El contenedor externo estaba en min-h-screen (crece con el contenido en
@@ -22,6 +23,16 @@ function Layout() {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const { usuario } = useAuth();
   const llavesPendientes = useSolicitudesLlavePendientes(usuario?.rol === 'superadmin');
+  const [galpon, setGalpon] = useState<string | null>(null);
+  const usuarioId = usuario?.id;
+  useEffect(() => {
+    if (!import.meta.env.VITE_GALPON_INSTANCIA || !usuarioId) return;
+    let cancelado = false;
+    void apiFetch<{ nombre: string }>('/api/galpon-instancia/info').then(info => {
+      if (!cancelado) setGalpon(info.nombre);
+    }).catch(() => undefined);
+    return () => { cancelado = true; };
+  }, [usuarioId]);
 
   useEffect(() => {
     mainRef.current?.scrollTo(0, 0);
@@ -67,6 +78,9 @@ function Layout() {
           <img src="/logo-pronoia.png" alt="Pronoia" className="w-6 h-6" />
           <span className="font-semibold text-white">Pronoia</span>
         </header>
+        {import.meta.env.VITE_GALPON_INSTANCIA && <div className="border-b border-border bg-surface px-4 py-2 text-sm font-medium">
+          {galpon ?? 'Galpón con administración propia'}
+        </div>}
         <BannerVincularTelegram />
         {/* overscroll-y-contain: al llegar al borde de este scroll, no
             encadena el scroll hacia el body de atrás (rebote raro en mobile). */}

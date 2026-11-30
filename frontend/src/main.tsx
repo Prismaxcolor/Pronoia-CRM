@@ -7,6 +7,7 @@ import { iniciarVersionRemota } from './lib/offline/actualizador-servicio.ts'
 import { aplicarTemaMarcaGuardado } from './lib/tema-marca.ts'
 import { iniciarTemaApariencia } from './lib/tema-apariencia.ts'
 import { registrarTiposF4 } from './lib/offline/f4/servicio-f4.ts'
+import { apiFetch, setToken } from './services/api-client'
 
 // Pinta la marca recordada antes del primer render (evita parpadeo de color).
 aplicarTemaMarcaGuardado()
@@ -17,8 +18,22 @@ iniciarVersionRemota()
 // Tipos de operación de la cola (toma física, altas, transformaciones, packing list): antes de que se envíe nada.
 registrarTiposF4()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+async function arrancar() {
+  const root = createRoot(document.getElementById('root')!)
+  const codigo = /^#galpon-entrada=([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1]
+  if (codigo && import.meta.env.VITE_GALPON_INSTANCIA) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    try {
+      const { token } = await apiFetch<{ token: string }>('/api/galpon-instancia/entrada', {
+        method: 'POST', auth: false, body: { codigo }, timeoutMs: 10000,
+      })
+      setToken(token, false)
+    } catch {
+      root.render(<main className="p-6" role="alert">El acceso al galpón venció o ya se usó. Vuelve a abrirlo desde la operación principal.</main>)
+      return
+    }
+  }
+  root.render(<StrictMode><App /></StrictMode>)
+}
+
+void arrancar()

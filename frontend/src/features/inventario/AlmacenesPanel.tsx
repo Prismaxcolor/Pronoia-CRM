@@ -19,12 +19,13 @@ import {
 } from '../../lib/almacenes-kpis';
 import AlmacenFormModal from './AlmacenFormModal';
 import AlmacenTarjeta from './AlmacenTarjeta';
+import GalponesAdministradosPanel from './GalponesAdministradosPanel';
 import type { Almacen } from '@shared/types/index.js';
 
 type Lectura<T> = { estado: 'cargando' } | { estado: 'ok'; dato: T } | { estado: 'error'; mensaje: string };
 
 function AlmacenesPanel() {
-  const { tienePermiso } = useAuth();
+  const { tienePermiso, usuario } = useAuth();
   const toast = useToast();
   const puedeCrear = tienePermiso('almacenes', 'crear');
   const puedeEditar = tienePermiso('almacenes', 'editar');
@@ -193,6 +194,8 @@ function AlmacenesPanel() {
           </p>
         )}
       </Bloque>
+
+      {usuario?.rol === 'superadmin' && !import.meta.env.VITE_GALPON_INSTANCIA && <GalponesAdministradosPanel />}
 
       {formAbierto.abierto && (
         <AlmacenFormModal

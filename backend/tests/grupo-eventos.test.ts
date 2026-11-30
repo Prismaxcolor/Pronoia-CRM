@@ -13,22 +13,35 @@ const SRC = path.resolve(import.meta.dirname, '../src');
 /** Rutas mutantes reales: método + ruta completa, leyendo routes/*.ts y los montajes de app.ts. */
 function rutasMutantesReales(): string[] {
   const app = readFileSync(path.join(SRC, 'app.ts'), 'utf8');
-  const importes = new Map<string, string>(); // variable -> archivo
-  for (const m of app.matchAll(/import (\w+) from '\.\/routes\/([\w-]+)\.js'/g)) importes.set(m[1], m[2]);
-  const montajes = new Map<string, string>(); // archivo -> prefijo
+  const importes = new Map<string, { archivo: string; declaracion: string }>();
+  for (const m of app.matchAll(/import (\w+|\{[\w ,]+\}) from '\.\/routes\/([\w-]+)\.js'/g)) {
+    if (!m[1].startsWith('{')) {
+      importes.set(m[1], { archivo: m[2], declaracion: 'router' });
+      continue;
+    }
+    for (const nombre of m[1].slice(1, -1).split(',').map(s => s.trim()).filter(Boolean)) {
+      importes.set(nombre, { archivo: m[2], declaracion: nombre });
+    }
+  }
+  const montajes = new Map<string, Array<{ prefijo: string; declaracion: string }>>();
   for (const m of app.matchAll(/app\.use\('([^']+)',\s*(\w+)\)/g)) {
-    const archivo = importes.get(m[2]);
-    if (archivo) montajes.set(archivo, m[1]);
+    const encontrado = importes.get(m[2]);
+    if (!encontrado) continue;
+    const { archivo, declaracion } = encontrado;
+    montajes.set(archivo, [...(montajes.get(archivo) ?? []), { prefijo: m[1], declaracion }]);
   }
   const out: string[] = [];
   for (const f of readdirSync(path.join(SRC, 'routes'))) {
     const archivo = f.replace(/\.ts$/, '');
-    const prefijo = montajes.get(archivo);
-    if (prefijo === undefined) continue;
+    const registrados = montajes.get(archivo);
+    if (!registrados) continue;
     const codigo = readFileSync(path.join(SRC, 'routes', f), 'utf8');
-    for (const m of codigo.matchAll(/router\.(post|put|patch|delete)\(\s*['"`]([^'"`]+)['"`]/g)) {
-      const ruta = m[2] === '/' ? prefijo : `${prefijo}${m[2]}`;
-      out.push(`${m[1].toUpperCase()} ${ruta}`);
+    for (const { prefijo, declaracion } of registrados) {
+      for (const m of codigo.matchAll(/\b(\w+)\.(post|put|patch|delete)\(\s*['"`]([^'"`]+)['"`]/g)) {
+        if (m[1] !== declaracion) continue;
+        const ruta = m[3] === '/' ? prefijo : `${prefijo}${m[3]}`;
+        out.push(`${m[2].toUpperCase()} ${ruta}`);
+      }
     }
   }
   return out;

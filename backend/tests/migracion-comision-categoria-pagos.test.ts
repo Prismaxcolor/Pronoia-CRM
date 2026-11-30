@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const leer = (archivo: string): string => readFileSync(resolve(__dirname, '../../docs', archivo), 'utf-8');
+const leer = (archivo: string): string =>
+  readFileSync(resolve(__dirname, '../../docs', archivo), 'utf-8').replace(/\r\n/g, '\n');
 
 describe('migration_categoria_comisiones_bancarias.sql', () => {
   const sql = leer('migration_categoria_comisiones_bancarias.sql');
