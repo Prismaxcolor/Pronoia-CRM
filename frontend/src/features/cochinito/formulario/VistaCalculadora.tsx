@@ -121,6 +121,14 @@ function VistaCalculadora({ f }: { f: FormularioMovimiento }) {
   return (
     <div className="space-y-3 p-4">
       <SelectoresDeCuenta f={f} />
+      <button
+        type="button"
+        onClick={() => f.setVista('detalles')}
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-w-borde bg-w-grupo px-3 py-2.5 text-left text-sm text-w-texto focus:outline-none focus-visible:ring-2 focus-visible:ring-w-acento"
+      >
+        <span>Descripción y comprobantes</span>
+        <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-w-texto2" />
+      </button>
       <FranjaCantidadObjetivo f={f} />
       <BloqueComisiones f={f} />
       <div className="flex items-start gap-2">

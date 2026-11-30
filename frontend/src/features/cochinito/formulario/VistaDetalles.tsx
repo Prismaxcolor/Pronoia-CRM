@@ -99,12 +99,11 @@ function CampoAtribucion({ f }: { f: FormularioMovimiento }) {
   );
 }
 
-function CamposDeTexto({ f }: { f: FormularioMovimiento }) {
-  const aviso = avisoFechaFutura(f.fecha, hoyNegocio());
+function DescripcionYComprobantes({ f }: { f: FormularioMovimiento }) {
   return (
     <>
       <div>
-        <label htmlFor="nota-movimiento" className={ETIQUETA}>Nota <span className="text-w-texto2">(opcional)</span></label>
+        <label htmlFor="nota-movimiento" className={ETIQUETA}>Descripción <span className="text-w-texto2">(opcional)</span></label>
         <TextareaAutoCrecimiento
           id="nota-movimiento"
           unaLinea
@@ -115,6 +114,15 @@ function CamposDeTexto({ f }: { f: FormularioMovimiento }) {
           placeholder="Descripción"
         />
       </div>
+      <FotoMultiplePicker fotos={f.imagenes.comprobantes} onAgregar={f.imagenes.agregar} onQuitar={f.imagenes.quitar} label="Imágenes del comprobante (opcional)" />
+    </>
+  );
+}
+
+function CamposDeTexto({ f }: { f: FormularioMovimiento }) {
+  const aviso = avisoFechaFutura(f.fecha, hoyNegocio());
+  return (
+    <>
       <div>
         <label htmlFor="fecha-movimiento" className={ETIQUETA}>Fecha</label>
         <input id="fecha-movimiento" type="date" value={f.fecha} onChange={e => f.setFecha(e.target.value)} className={ENTRADA} />
@@ -132,6 +140,7 @@ function CamposDeTexto({ f }: { f: FormularioMovimiento }) {
 function VistaDetalles({ f }: { f: FormularioMovimiento }) {
   return (
     <div className="space-y-4 p-4">
+      <DescripcionYComprobantes f={f} />
       <PanelTasaYDestino f={f} />
       {f.tipo === 'transferencia' && f.mesa.disponible && (
         <MesaCambioCampos
@@ -145,7 +154,6 @@ function VistaDetalles({ f }: { f: FormularioMovimiento }) {
       <CamposDeTexto f={f} />
       <CampoAtribucion f={f} />
       <CampoPersona f={f} />
-      <FotoMultiplePicker fotos={f.imagenes.comprobantes} onAgregar={f.imagenes.agregar} onQuitar={f.imagenes.quitar} label="Imagen del comprobante (opcional)" />
     </div>
   );
 }
