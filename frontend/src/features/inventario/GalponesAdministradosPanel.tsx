@@ -54,44 +54,46 @@ function GalponAdministrado({ galpon, compartido, despuesDeCrear }: { galpon: Ga
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#2449c5] text-white"><Warehouse size={22} aria-hidden /></span>
           <h3 className="truncate text-lg font-semibold tracking-tight">{galpon.nombre}</h3>
         </div>
-      <div className="flex flex-wrap gap-2">
-        {galpon.listo ? (
-          <>
-            <button className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#2449c5] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1c3ca8] disabled:opacity-50" disabled={ocupado || !galpon.web} onClick={() => void ejecutar(async () => {
-              if (compartido && galpon.web) {
-                const { token } = await apiFetch<{ token: string }>(`${apiGalpon}/sesion`, { method: 'POST' });
-                guardarSesionDeGalpon(galpon.id, token);
-                window.location.assign(galpon.web);
-                return;
-              }
-              const { url } = await operacion<{ url: string }>(galpon.id, { tipo: 'entrada' });
-              window.location.assign(url);
-            })}>Abrir panel <ArrowUpRight size={16} aria-hidden /></button>
-            <button className={`${accion} inline-flex items-center gap-2`} aria-expanded={gerentes !== null} disabled={ocupado || !galpon.web}
-              onClick={() => { if (gerentes) setGerentes(null); else void ejecutar(cargar); }}>
-              <UsersRound size={16} aria-hidden /> Gestionar accesos
-            </button>
-          </>
-        ) : compartido ? <p className="text-sm text-text-muted">Pendiente de activación</p> : (
-          <button className={accion} disabled={ocupado} onClick={() => void ejecutar(async () => {
-            const { galpon: actualizado } = await apiFetch<{ galpon: Galpon }>(ruta, {
-              method: 'POST', body: { nombre: galpon.nombre }, timeoutMs: 15000,
-            });
-            despuesDeCrear?.(actualizado);
-          })}>Reintentar activación</button>
-        )}
-      </div>
+        <div className="flex flex-wrap gap-2">
+          {galpon.listo ? (
+            <>
+              <button className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#2449c5] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1c3ca8] disabled:opacity-50" disabled={ocupado || !galpon.web} onClick={() => void ejecutar(async () => {
+                if (compartido && galpon.web) {
+                  const { token } = await apiFetch<{ token: string }>(`${apiGalpon}/sesion`, { method: 'POST' });
+                  guardarSesionDeGalpon(galpon.id, token);
+                  window.location.assign(galpon.web);
+                  return;
+                }
+                const { url } = await operacion<{ url: string }>(galpon.id, { tipo: 'entrada' });
+                window.location.assign(url);
+              })}>Abrir panel <ArrowUpRight size={16} aria-hidden /></button>
+              <button className={`${accion} inline-flex items-center gap-2`} aria-expanded={gerentes !== null} disabled={ocupado || !galpon.web}
+                onClick={() => { if (gerentes) setGerentes(null); else void ejecutar(cargar); }}>
+                <UsersRound size={16} aria-hidden /> Gestionar accesos
+              </button>
+            </>
+          ) : compartido ? <p className="text-sm text-text-muted">Pendiente de activación</p> : (
+            <button className={accion} disabled={ocupado} onClick={() => void ejecutar(async () => {
+              const { galpon: actualizado } = await apiFetch<{ galpon: Galpon }>(ruta, {
+                method: 'POST', body: { nombre: galpon.nombre }, timeoutMs: 15000,
+              });
+              despuesDeCrear?.(actualizado);
+            })}>Reintentar activación</button>
+          )}
+        </div>
       </div>
       {error && <p role="alert" className="mb-3 text-sm">{error}</p>}
-      {gerentes && <div className="mt-4 space-y-3 border-t border-border pt-4 motion-safe:animate-[content-in_0.25s_ease-out]">
-        {galpon.web && <button className={`${accion} inline-flex items-center gap-2`} type="button" onClick={() => {
-          const url = new URL(galpon.web!, window.location.origin).href;
-          if (!navigator.clipboard) { setEnlace('visible'); return; }
-          void navigator.clipboard.writeText(url).then(() => setEnlace('copiado'), () => setEnlace('visible'));
-        }}>{enlace === 'copiado' ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
-          {enlace === 'copiado' ? 'Enlace copiado' : 'Copiar enlace de inicio de sesión'}</button>}
+      {gerentes && <div className="mt-4 space-y-4 border-t border-border pt-4 motion-safe:animate-[content-in_0.25s_ease-out]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-text-secondary">{gerentes.length} de 2 gerentes asignados</p>
+          {galpon.web && <button className={`${accion} inline-flex items-center gap-2`} type="button" onClick={() => {
+            const url = new URL(galpon.web!, window.location.origin).href;
+            if (!navigator.clipboard) { setEnlace('visible'); return; }
+            void navigator.clipboard.writeText(url).then(() => setEnlace('copiado'), () => setEnlace('visible'));
+          }}>{enlace === 'copiado' ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+            {enlace === 'copiado' ? 'Enlace copiado' : 'Copiar enlace de inicio de sesión'}</button>}
+        </div>
         {enlace === 'visible' && galpon.web && <a className="block break-all text-sm text-brand-600 underline" href={galpon.web}>{new URL(galpon.web, window.location.origin).href}</a>}
-        <p className="text-sm text-text-muted">{gerentes.length} de 2 gerentes asignados</p>
         {gerentes.map(g => <div key={g.id} className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm">{g.nombre} · {g.email}</span>
           <button className={accion} disabled={ocupado} onClick={() => {
@@ -103,11 +105,11 @@ function GalponAdministrado({ galpon, compartido, despuesDeCrear }: { galpon: Ga
             });
           }}>Retirar acceso</button>
         </div>)}
-        {gerentes.length < 2 && <form onSubmit={alta} className="grid gap-2 sm:grid-cols-2">
+        {gerentes.length < 2 && <form onSubmit={alta} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1.2fr_1fr_auto]">
           <label className="text-sm">Nombre<input name="nombre" className={campo} required maxLength={80} /></label>
           <label className="text-sm">Correo<input name="email" className={campo} type="email" required maxLength={254} /></label>
           <label className="text-sm">Contraseña inicial<input name="password" className={campo} type="password" required minLength={12} autoComplete="new-password" /></label>
-          <button className={accion} disabled={ocupado}>Asignar gerente</button>
+          <button className={`${accion} justify-self-start font-medium`} disabled={ocupado}>Asignar gerente</button>
         </form>}
       </div>}
     </li>
