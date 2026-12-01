@@ -28,6 +28,7 @@ interface UsuarioApi {
   creadoEn: string;
   temaMarca?: 'azul' | null;
   telegramVinculado?: boolean;
+  puedeVolverAlPanelGeneral?: boolean;
   telegramLinkedAt?: string | null;
   telegramChatId?: string | null;
 }
@@ -48,6 +49,7 @@ function mapUsuario(api: UsuarioApi): Usuario {
     creadoEn: api.creadoEn,
     temaMarca: normalizarTemaMarca(api.temaMarca),
     telegramVinculado: Boolean(api.telegramVinculado),
+    puedeVolverAlPanelGeneral: api.puedeVolverAlPanelGeneral === true,
     telegramLinkedAt: api.telegramLinkedAt ?? null,
     telegramChatId: api.telegramChatId ?? null,
   };

@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test';
+import { USUARIOS } from '../fixtures/datos';
 import { abrir } from '../support/app';
 
 const id = 'b2341432-dfaa-4ace-8947-dff9a7f5b815';
@@ -21,12 +22,17 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
     json: { galpones: [{ id, nombre: 'ALCOVEN', habilitado: true, gerentes: [] }] },
   }));
   await context.route(`**/api/galpones-compartidos/${id}/sesion`, route => route.fulfill({ json: { token: 'alcoven-sintetico' } }));
+  await context.route('**/api/auth/me', route => route.fulfill({ json: { usuario: {
+    ...USUARIOS.superadmin,
+    puedeVolverAlPanelGeneral: route.request().headers().authorization === 'Bearer alcoven-sintetico',
+  } } }));
   await abrir(page, '/inventario-legacy?pestana=almacenes');
   const tokenPrincipal = await page.evaluate(() => localStorage.getItem('pronoia_token'));
   await page.getByRole('button', { name: 'Abrir panel' }).click();
   await expect(page).toHaveURL(new RegExp(`/galpones/alcoven/${id}`));
   const operacion = page.getByRole('region', { name: 'Operación activa' });
   await expect(operacion.getByText('ALCOVEN', { exact: true })).toBeVisible();
+  await expect(operacion.getByRole('link', { name: 'Volver al panel general' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-operacion', 'alcoven');
   await expect(operacion).toHaveCSS('background-color', 'rgb(36, 73, 197)');
   await expect(page.getByRole('heading', { name: 'ALCOVEN', exact: true })).toBeAttached();
@@ -82,9 +88,13 @@ test('el gerente se autentica solo contra ALCOVEN', async ({ env: { context, pag
     return route.fulfill({ json: { token: 'gerente-alcoven-sintetico' } });
   });
   await abrir(page, `/galpones/alcoven/${id}`);
+  await context.route('**/api/auth/me', route => route.fulfill({ json: { usuario: {
+    ...USUARIOS.superadmin, puedeVolverAlPanelGeneral: false,
+  } } }));
   await page.locator('#login-email').fill('gerente@e2e.test');
   await page.locator('#login-password').fill('gerente-sintetico');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Operación activa' })).toContainText('ALCOVEN');
   expect(loginPrincipal).toEqual([]);
+  await expect(page.getByRole('link', { name: 'Volver al panel general' })).toHaveCount(0);
 });

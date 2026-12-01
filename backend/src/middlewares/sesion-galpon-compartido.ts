@@ -44,7 +44,14 @@ export async function sesionGalponCompartido(req: Request, res: Response, next: 
     const usuario = rol ? await obtenerUsuarioPorId(ambito.sub) : null;
     if (!usuario) { res.status(403).json({ error: 'No tienes acceso a este galpón.' }); return; }
     if (ruta === '/api/auth/me') {
-      res.json({ usuario: { ...usuario, rol: 'superadmin', telegramChatId: null, telegramLinkedAt: null, telegramVinculado: false } });
+      res.json({ usuario: {
+        ...usuario,
+        rol: 'superadmin',
+        puedeVolverAlPanelGeneral: rol === 'duenio',
+        telegramChatId: null,
+        telegramLinkedAt: null,
+        telegramVinculado: false,
+      } });
       return;
     }
     const cliente = clienteCatalogoGalpon(ambito);

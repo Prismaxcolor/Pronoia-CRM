@@ -14,6 +14,7 @@ export interface Usuario {
   temaMarca?: 'azul' | null;
   /** Telegram enlazado (para avisos privados). El chat id solo llega al propio usuario y a superadmin. */
   telegramVinculado?: boolean;
+  puedeVolverAlPanelGeneral?: boolean;
   telegramLinkedAt?: string | null;
   telegramChatId?: string | null;
 }

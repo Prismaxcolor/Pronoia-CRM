@@ -83,7 +83,9 @@ function Layout() {
         </header>
         {esGalpon && <section aria-label="Operación activa" className="flex items-center justify-between border-b border-border bg-brand-600 px-4 py-2 text-sm font-semibold text-white">
           <span>{operacionGalpon?.alcoven ? 'ALCOVEN' : galpon ?? 'Galpón con administración propia'}</span>
-          {operacionGalpon && <a href="/inventario-legacy?pestana=almacenes" className="underline">Volver al panel general</a>}
+          {operacionGalpon && usuario?.puedeVolverAlPanelGeneral && (
+            <a href="/inventario-legacy?pestana=almacenes" className="underline">Volver al panel general</a>
+          )}
         </section>}
         {!operacionGalpon && <BannerVincularTelegram />}
         {/* overscroll-y-contain: al llegar al borde de este scroll, no
