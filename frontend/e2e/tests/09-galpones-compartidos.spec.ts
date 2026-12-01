@@ -77,7 +77,7 @@ test('integra el selector con las acciones y compara compras por operación', as
   expect(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.endsWith(':pronoia_token')))).toBe(false);
 });
 
-test('el gerente se autentica solo contra ALCOVEN', async ({ env: { context, page } }) => {
+test('el gerente entra a ALCOVEN y crea una cuenta sin grupo de Telegram', async ({ env: { context, page } }) => {
   const loginPrincipal: string[] = [];
   await context.route('**/api/auth/login', route => {
     loginPrincipal.push(route.request().url());
@@ -97,4 +97,23 @@ test('el gerente se autentica solo contra ALCOVEN', async ({ env: { context, pag
   await expect(page.getByRole('region', { name: 'Operación activa' })).toContainText('ALCOVEN');
   expect(loginPrincipal).toEqual([]);
   await expect(page.getByRole('link', { name: 'Volver al panel general' })).toHaveCount(0);
+
+  await context.route('**/api/cochinito/bancas', route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const body = route.request().postDataJSON();
+    expect(body).toMatchObject({ nombre: 'Caja de ALCOVEN', tipo: 'efectivo', moneda: 'USD' });
+    expect(body).not.toHaveProperty('telegramChatId');
+    expect(body).not.toHaveProperty('telegramReportesActivos');
+    expect(route.request().headers().authorization).toBe('Bearer gerente-alcoven-sintetico');
+    return route.fulfill({ status: 201, json: { banca: { id, saldo: 0, ...body } } });
+  });
+  await abrir(page, `/galpones/alcoven/${id}/wallet`);
+  await page.getByRole('button', { name: 'Crear la primera cuenta', exact: true }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Nueva banca' });
+  await expect(dialogo.getByText(/Grupo de Telegram/)).toHaveCount(0);
+  await dialogo.getByRole('button', { name: /Efectivo/ }).click();
+  await dialogo.getByPlaceholder('Ej: BNC USD, Binance USDT, Caja chica').fill('Caja de ALCOVEN');
+  await dialogo.getByRole('button', { name: 'Crear banca' }).click();
+  await expect(page.getByText('Cuenta creada.', { exact: true })).toBeVisible();
+  await expect(dialogo).toHaveCount(0);
 });

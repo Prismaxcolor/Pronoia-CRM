@@ -19,6 +19,7 @@ import { errorImagenBanca, imagenParaGuardar } from './imagen-banca';
 import ComisionAutomaticaSeccion from './ComisionAutomaticaSeccion';
 import { comisionCambio, estadoInicialComision, validarComision, type EstadoComisionAuto } from './comision-automatica-form';
 import { esChatIdTelegramValido, gruposTelegramConocidos, normalizarChatIdTelegram } from './telegram-banca';
+import { esGalpon } from '../../lib/operacion-galpon';
 import type { Banca, TipoBanca } from '@shared/types/index.js';
 
 interface TipoOption {
@@ -136,7 +137,7 @@ function SelectorGrupoTelegram(
 
 function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
   const { usuario: currentUser } = useAuth();
-  const puedeCambiarTelegram = currentUser?.rol === 'superadmin';
+  const esSuperadmin = currentUser?.rol === 'superadmin';
   const editando = !!banca;
   const [nombre, setNombre] = useState(banca?.nombre ?? '');
   const [tipo, setTipo] = useState<TipoBanca>(banca?.tipo ?? 'banco_nacional');
@@ -158,7 +159,7 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
   // La regla solo se edita en cuentas existentes y por quien puede editarlas (el servidor lo vuelve a exigir).
   const veComision = editando && !!banca && puedeEditarBanca(banca);
   // La comisión automática la cambia solo un superadmin (el backend lo exige); el resto la ve en solo lectura.
-  const puedeCambiarComision = veComision && puedeCambiarTelegram;
+  const puedeCambiarComision = veComision && esSuperadmin;
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -180,7 +181,7 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
       return;
     }
 
-    const chatId = normalizarChatIdTelegram(grupoSel === OPCION_OTRO ? grupoOtro : grupoSel);
+    const chatId = esGalpon ? null : normalizarChatIdTelegram(grupoSel === OPCION_OTRO ? grupoOtro : grupoSel);
     if (chatId !== null && !esChatIdTelegramValido(chatId)) {
       setError('El id del grupo de Telegram debe ser numérico (ej. -1001234567890).');
       return;
@@ -218,8 +219,8 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
         color,
         ...camposWallet.campos,
         ...(imagenUrl !== undefined ? { imagenUrl } : {}),
-        telegramChatId: chatId,
-        ...(puedeCambiarTelegram ? { telegramReportesActivos: reportesActivos } : {}),
+        ...(!esGalpon ? { telegramChatId: chatId } : {}),
+        ...(!esGalpon && esSuperadmin ? { telegramReportesActivos: reportesActivos } : {}),
       });
       fallo = r.ok ? null : r.error;
     } else {
@@ -231,8 +232,8 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
         color,
         ...camposWallet.campos,
         ...(imagenUrl ? { imagenUrl } : {}),
-        telegramChatId: chatId,
-        ...(puedeCambiarTelegram && !reportesActivos ? { telegramReportesActivos: false } : {}),
+        ...(!esGalpon ? { telegramChatId: chatId } : {}),
+        ...(!esGalpon && esSuperadmin && !reportesActivos ? { telegramReportesActivos: false } : {}),
       });
       fallo = r.ok ? null : r.error;
       // Valor inicial = ingreso de apertura por el servidor (mismo camino que "Ajustar saldo"); la cuenta ya existe aunque falle.
@@ -347,7 +348,7 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
           claseInput={inputClass}
           moneda={banca?.moneda ?? moneda}
           creando={!editando}
-          permitirValorInicial={puedeCambiarTelegram}
+          permitirValorInicial={esSuperadmin}
           disponible={walletDisponible}
         />
 
@@ -366,17 +367,19 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
 
         <SelectorColor valor={color} onCambiar={setColor} />
 
-        <SelectorGrupoTelegram
-          editable={puedeCambiarTelegram}
-          valor={grupoSel}
-          otroTexto={grupoOtro}
-          grupos={grupos}
-          onValor={setGrupoSel}
-          onOtroTexto={setGrupoOtro}
-          claseInput={inputClass}
-        />
+        {!esGalpon && (
+          <SelectorGrupoTelegram
+            editable={esSuperadmin}
+            valor={grupoSel}
+            otroTexto={grupoOtro}
+            grupos={grupos}
+            onValor={setGrupoSel}
+            onOtroTexto={setGrupoOtro}
+            claseInput={inputClass}
+          />
+        )}
 
-        {puedeCambiarTelegram && (
+        {!esGalpon && esSuperadmin && (
           <SwitchAvisosTelegram
             id="banca-avisos-telegram"
             checked={reportesActivos}
