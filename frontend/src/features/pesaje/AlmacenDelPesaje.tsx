@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
 import type { Almacen } from '@shared/types/index.js';
+import { operacionGalpon } from '../../lib/operacion-galpon';
 import { INPUT_CLASS, LABEL_CLASS } from './pesaje-clases';
 
 interface Props {
@@ -12,7 +13,8 @@ interface Props {
 
 /** Almacén de una compra o venta: selector si hay varios, texto fijo si hay uno predeterminado, aviso si no hay ninguno. */
 function AlmacenDelPesaje({ tipo, almacenes, almacenPredeterminado, almacenOrigenId, setAlmacenOrigenId }: Props) {
-  if (almacenes.length > 1) {
+  const nombreFijo = operacionGalpon?.alcoven ? 'Roosvelt' : undefined;
+  if (!nombreFijo && almacenes.length > 1) {
     return (
       <div>
         <label className={LABEL_CLASS}>Almacén</label>
@@ -35,10 +37,11 @@ function AlmacenDelPesaje({ tipo, almacenes, almacenPredeterminado, almacenOrige
       </div>
     );
   }
-  if (almacenPredeterminado) {
+  const nombreAlmacen = nombreFijo ?? almacenPredeterminado?.nombre;
+  if (nombreAlmacen) {
     return (
       <div className="select-none px-3 py-2 bg-surface-alt border border-border rounded-lg">
-        <p className="text-sm font-medium text-text-primary">Almacén: {almacenPredeterminado.nombre}</p>
+        <p className="text-sm font-medium text-text-primary">Almacén: {nombreAlmacen}</p>
         <p className="text-xs text-text-muted mt-0.5">
           {tipo === 'compra'
             ? 'Esta compra entra al inventario de este almacén.'

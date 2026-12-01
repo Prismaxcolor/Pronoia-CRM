@@ -12,6 +12,7 @@ import { subirLotesTraslado, subirMaterialesTicket, subirMaterialesTraslado, sub
 import { sumaPesajesGlobales, type PesajeGlobalFila } from './pesaje-global-fila';
 import type { LoteTrasladoFila } from './lote-traslado-fila';
 import type { FotoMaterial, MaterialFila } from './material-fila';
+import { operacionGalpon } from '../../lib/operacion-galpon';
 
 const MENSAJE_FALLO_FOTOS = 'No se pudieron guardar las fotos. Revisa la conexión y el espacio del teléfono; tu formulario sigue intacto.';
 
@@ -113,7 +114,7 @@ export function usePesajeGuardado(a: Args) {
       payload: {
         tipo: a.tipo === 'venta' ? ('venta' as const) : ('compra' as const),
         entidadId: a.entidadId,
-        almacenId: almacenIdDeTicket(a.almacenes, a.almacenOrigenId),
+        almacenId: operacionGalpon?.alcoven ? null : almacenIdDeTicket(a.almacenes, a.almacenOrigenId),
         fecha: a.fecha,
         pesoGlobal: a.sinPesajeGlobal ? null : sumaPesajesGlobales(a.pesajesGlobales),
         pesajesGlobales,

@@ -44,6 +44,15 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
     principal: localStorage.getItem('pronoia_token'),
     galpon: sessionStorage.getItem(key),
   }), `galpon:${id}:pronoia_token`)).toEqual({ principal: tokenPrincipal, galpon: 'alcoven-sintetico' });
+
+  await context.route('**/api/almacenes', route => route.fulfill({ json: { almacenes: [{
+    id, nombre: 'Roosvelt', activo: true, esPredeterminado: true, fotos: [], createdAt: '2026-12-01T00:00:00Z',
+  }] } }));
+  await abrir(page, `/galpones/alcoven/${id}/inventario-legacy?pestana=almacenes`);
+  await expect(page.getByRole('heading', { name: 'Roosvelt' })).toBeVisible();
+  await expect(page.getByText('Todos los pesajes de ALCOVEN se registran en Roosvelt.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nuevo almacén' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Editar Roosvelt' })).toHaveCount(0);
 });
 
 test('integra el selector con las acciones y compara compras por operación', async ({ env: { context, page } }) => {

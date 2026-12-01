@@ -1,4 +1,4 @@
-import { esGalpon } from '../../lib/operacion-galpon';
+import { esGalpon, operacionGalpon } from '../../lib/operacion-galpon';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Layers, Plus, Star, Warehouse } from 'lucide-react';
 import {
@@ -28,8 +28,9 @@ type Lectura<T> = { estado: 'cargando' } | { estado: 'ok'; dato: T } | { estado:
 function AlmacenesPanel() {
   const { tienePermiso, usuario } = useAuth();
   const toast = useToast();
-  const puedeCrear = tienePermiso('almacenes', 'crear');
-  const puedeEditar = tienePermiso('almacenes', 'editar');
+  const almacenFijo = operacionGalpon?.alcoven;
+  const puedeCrear = !almacenFijo && tienePermiso('almacenes', 'crear');
+  const puedeEditar = !almacenFijo && tienePermiso('almacenes', 'editar');
   const puedeVerKg = tienePermiso('productos', 'ver');
 
   const [almacenes, setAlmacenes] = useState<Almacen[]>([]);
@@ -161,7 +162,9 @@ function AlmacenesPanel() {
       )}
       <Bloque
         titulo="Almacenes"
-        queEstasViendo="Cada tarjeta es un almacén (galpón) con su foto, los kg que tiene hoy y la fecha de su última toma física. Las compras y ventas suman o restan en el almacén predeterminado; los traslados mueven material de un almacén a otro."
+        queEstasViendo={almacenFijo
+          ? 'Todos los pesajes de ALCOVEN se registran en Roosvelt.'
+          : 'Cada tarjeta es un almacén (galpón) con su foto, los kg que tiene hoy y la fecha de su última toma física. Las compras y ventas suman o restan en el almacén predeterminado; los traslados mueven material de un almacén a otro.'}
         acciones={accionNuevo}
       >
         {almacenes.length === 0 ? (
