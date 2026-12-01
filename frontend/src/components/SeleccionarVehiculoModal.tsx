@@ -1,3 +1,4 @@
+import ImagenDeOperacion from './ImagenDeOperacion';
 import { useState } from 'react';
 import Modal from './Modal';
 import { X, Search, Car, ZoomIn, Check, PencilLine } from 'lucide-react';
@@ -136,7 +137,7 @@ function SeleccionarVehiculoModal({ vehiculos, elegidoId, textoTercero, onClose,
                         title="Ampliar foto"
                         aria-label={`Ampliar foto de ${v.placa ?? v.nombre}`}
                       >
-                        <img src={v.fotos[0]} alt={`Foto de ${v.placa ?? v.nombre}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                        <ImagenDeOperacion src={v.fotos[0]} alt={`Foto de ${v.placa ?? v.nombre}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                         <span className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white">
                           <ZoomIn size={14} />
                         </span>

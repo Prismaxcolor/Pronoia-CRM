@@ -1,3 +1,4 @@
+import ImagenDeOperacion from './ImagenDeOperacion';
 import { useEffect, type ReactNode } from 'react';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSwipe } from '../hooks/use-swipe';
@@ -59,7 +60,7 @@ export default function VisorFotos({ fotos, indice, onCambiar, onCerrar, pie, al
         </button>
       )}
       <div className="flex flex-col items-center gap-2 max-w-full max-h-full" onClick={e => e.stopPropagation()}>
-        <img
+        <ImagenDeOperacion
           decoding="async"
           src={fotos[indice]}
           alt={alt}

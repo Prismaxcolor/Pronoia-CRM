@@ -1,3 +1,4 @@
+import ImagenDeOperacion from './ImagenDeOperacion';
 import { useState, type ReactNode } from 'react';
 import Modal from './Modal';
 import { X, User, Search, Check, Maximize2 } from 'lucide-react';
@@ -63,7 +64,7 @@ function SeleccionarEntidadModal<T extends EntidadConFoto>({ titulo, entidades, 
         <button type="button" onClick={() => onSeleccionar(e.id)} className="block w-full text-left">
           <div className={`w-full ${claseImagen} bg-brand-100 flex items-center justify-center text-brand-700`}>
             {e.fotos?.[0] ? (
-              <img src={e.fotos[0]} alt={e.nombre} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+              <ImagenDeOperacion src={e.fotos[0]} alt={e.nombre} loading="lazy" decoding="async" className="w-full h-full object-cover" />
             ) : (
               renderSinFoto ? renderSinFoto(e) : <User size={28} />
             )}

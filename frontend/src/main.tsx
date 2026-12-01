@@ -8,8 +8,10 @@ import { aplicarTemaMarcaGuardado } from './lib/tema-marca.ts'
 import { iniciarTemaApariencia } from './lib/tema-apariencia.ts'
 import { registrarTiposF4 } from './lib/offline/f4/servicio-f4.ts'
 import { apiFetch, setToken } from './services/api-client'
+import { operacionGalpon } from './lib/operacion-galpon'
 
 // Pinta la marca recordada antes del primer render (evita parpadeo de color).
+if (operacionGalpon?.alcoven) document.documentElement.dataset.operacion = 'alcoven'
 aplicarTemaMarcaGuardado()
 // Apariencia (claro/oscuro/automático): el script de index.html ya la aplicó; aquí se sincroniza y sigue al sistema.
 iniciarTemaApariencia()

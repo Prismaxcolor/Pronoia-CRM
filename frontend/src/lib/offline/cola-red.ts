@@ -3,6 +3,7 @@
  *  respuesta HTTP (aunque sea 4xx/5xx) se devuelve con su estado. */
 import type { RespuestaHttp, ResultadoSubida } from './cola-motor';
 import { motivoDestinoNoPermitido, motivoOperacionNoPermitida } from './cola-seguridad';
+import { baseApiGalpon } from '../operacion-galpon';
 
 export const TIMEOUT_ENVIO_MS = 30_000;
 export const TIMEOUT_SUBIDA_FOTO_MS = 60_000;
@@ -69,13 +70,15 @@ export function crearSubidorFotos(deps: DepsRed) {
   return async (archivo: File): Promise<ResultadoSubida> => {
     const datos = new FormData();
     datos.append('file', archivo);
-    const resp = await conTimeout(deps, `${deps.apiUrl}${ENDPOINT_SUBIDA_FOTOS}`, {
+    const endpoint = baseApiGalpon ? `${baseApiGalpon}/comprobantes` : ENDPOINT_SUBIDA_FOTOS;
+    const resp = await conTimeout(deps, `${deps.apiUrl}${endpoint}`, {
       method: 'POST',
       headers: cabeceras(deps, false),
       body: datos,
     }, TIMEOUT_SUBIDA_FOTO_MS);
-    const cuerpo = (await leerCuerpo(resp)) as { url?: unknown; error?: unknown } | null;
-    if (resp.ok && typeof cuerpo?.url === 'string') return { ok: true, url: cuerpo.url };
+    const cuerpo = (await leerCuerpo(resp)) as { ruta?: unknown; url?: unknown; error?: unknown } | null;
+    const url = baseApiGalpon ? cuerpo?.ruta : cuerpo?.url;
+    if (resp.ok && typeof url === 'string') return { ok: true, url };
     const mensaje = typeof cuerpo?.error === 'string' ? cuerpo.error : `Error ${resp.status}`;
     // Un 2xx sin URL es una respuesta inservible: se trata como fallo reintentable del servidor.
     return { ok: false, status: resp.ok ? 502 : resp.status, mensaje };

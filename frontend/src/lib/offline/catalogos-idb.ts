@@ -1,3 +1,4 @@
+import { claveOperacion } from '../operacion-galpon';
 /** Almacén de catálogos sobre IndexedDB (base 'pronoia-offline', almacén 'catalogos').
  *  La base la comparten otras piezas offline (cola, etc.): la versión sube
  *  solo para AÑADIR almacenes, nunca para borrar los de otros dueños. */
@@ -7,7 +8,7 @@ import { NOMBRE_BD_OFFLINE, TIENDA_CATALOGOS, type AlmacenCatalogos, type Regist
  *  versión para no provocar un VersionError; solo crea su almacén si falta. */
 function abrir(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(NOMBRE_BD_OFFLINE);
+    const req = indexedDB.open(claveOperacion(NOMBRE_BD_OFFLINE));
     req.onsuccess = () => {
       const bd = req.result;
       if (bd.objectStoreNames.contains(TIENDA_CATALOGOS)) {
@@ -16,7 +17,7 @@ function abrir(): Promise<IDBDatabase> {
       }
       const siguiente = bd.version + 1;
       bd.close();
-      const up = indexedDB.open(NOMBRE_BD_OFFLINE, siguiente);
+      const up = indexedDB.open(claveOperacion(NOMBRE_BD_OFFLINE), siguiente);
       up.onupgradeneeded = () => {
         if (!up.result.objectStoreNames.contains(TIENDA_CATALOGOS)) {
           up.result.createObjectStore(TIENDA_CATALOGOS, { keyPath: 'clave' });

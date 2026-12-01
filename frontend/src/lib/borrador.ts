@@ -1,4 +1,5 @@
-/** Lógica pura de borradores persistentes de formularios (localStorage).
+import { localOperacion, sesionOperacion } from './operacion-galpon';
+/** Lógica pura de borradores persistentes de formularios (localOperacion).
  *
  *  Sin React ni acceso directo a `window`: todas las funciones reciben el
  *  "storage" (interfaz mínima compatible con localStorage) y el reloj, para
@@ -25,7 +26,7 @@ export const TTL_BORRADOR_MS = 24 * 60 * 60 * 1000;
 /** TTL de los formularios de alta de maestros (proveedores, clientes, productos),
  *  donde no hay pesos ni dinero que se vuelvan obsoletos y reescribirlos cuesta más. */
 export const TTL_ALTA_BORRADOR_MS = 7 * 24 * 60 * 60 * 1000;
-/** Tope de caracteres del borrador serializado (localStorage ronda 5 MB por
+/** Tope de caracteres del borrador serializado (localOperacion ronda 5 MB por
  *  origen y se comparte con el resto de la app). Un borrador de texto, aun el
  *  de un pesaje con muchas filas, queda muy por debajo. */
 export const MAX_CARACTERES_BORRADOR = 200_000;
@@ -410,18 +411,18 @@ function probarStorage(candidato: () => StorageMinimo | undefined): StorageMinim
   }
 }
 
-/** Dónde se guardan los borradores: sessionStorage si la sesión es solo de la
+/** Dónde se guardan los borradores: sesionOperacion si la sesión es solo de la
  *  pestaña (el usuario no marcó "Recordarme": al cerrar el navegador no debe
  *  quedar nada suyo), localStorage en caso contrario. null en modo
  *  privado/bloqueado o fuera del navegador. */
 export function storageSeguro(soloSesion = false): StorageMinimo | null {
   return probarStorage(() => {
-    if (soloSesion) return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
-    return typeof localStorage === 'undefined' ? undefined : localStorage;
+    if (soloSesion) return typeof sessionStorage === 'undefined' ? undefined : sesionOperacion;
+    return typeof localStorage === 'undefined' ? undefined : localOperacion;
   });
 }
 
-/** Borra todos los borradores (de cualquier usuario) de localStorage y de sessionStorage. */
+/** Borra todos los borradores (de cualquier usuario) de localOperacion y de sesionOperacion. */
 export function borrarTodosLosBorradores(): void {
   borrarBorradoresDeUsuario(storageSeguro(false));
   borrarBorradoresDeUsuario(storageSeguro(true));

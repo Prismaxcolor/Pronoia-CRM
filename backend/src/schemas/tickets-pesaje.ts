@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fotoPesajeSchema } from './comprobantes.js';
 import { clienteOperacionCampos } from './cliente-operacion.js';
 import { MAX_TICKETS_UNIDOS } from '../services/ticket-union.js';
 import { desgloseTaraCoincide, tarasDetalleSchema, TOLERANCIA_TARAS_KG } from '../utils/taras-detalle.js';
@@ -24,7 +25,7 @@ export const materialSchema = z
     loteId: z.string().uuid('Lote inválido.').optional().nullable(),
     /** Fotos de este material específico (Bloque 46) — cada material lleva
      *  las suyas, ya no hay una sola foto general para todo el ticket. */
-    fotos: z.array(z.string()).default([]),
+    fotos: z.array(fotoPesajeSchema).default([]),
   })
   .refine(m => m.pesoBruto - m.tara - m.devolucion >= 0, {
     message: 'El peso neto de un material no puede ser negativo.',
@@ -52,7 +53,7 @@ export const materialSchema = z
 export const pesajeGlobalSchema = z.object({
   peso: z.number().nonnegative('El peso no puede ser negativo.'),
   tara: z.number().nonnegative('La tara no puede ser negativa.').default(0),
-  fotos: z.array(z.string()).default([]),
+  fotos: z.array(fotoPesajeSchema).default([]),
 });
 
 export const crearTicketSchema = z
@@ -84,14 +85,14 @@ export const crearTicketSchema = z
      *  suma de materiales para reconciliar contra el peso global. */
     devolucion: z.number().nonnegative('La devolución no puede ser negativa.').default(0),
     /** Fotos de la devolución del ticket completo (no por material). */
-    fotosDevolucion: z.array(z.string()).default([]),
+    fotosDevolucion: z.array(fotoPesajeSchema).default([]),
     /**
      * 'bruto': se guarda sin materiales/destinos (pesaje pendiente de completar).
      * No mueve inventario ni se puede facturar hasta pasar a 'completo'.
      */
     estado: z.enum(['bruto', 'completo']).default('completo'),
     materiales: z.array(materialSchema).default([]),
-    fotos: z.array(z.string()).default([]),
+    fotos: z.array(fotoPesajeSchema).default([]),
     observaciones: z
       .string()
       .trim()
@@ -139,7 +140,7 @@ export const completarTicketSchema = z
     ...clienteOperacionCampos,
     materiales: z.array(materialSchema).min(1, 'Agrega al menos un material.'),
     devolucion: z.number().nonnegative('La devolución no puede ser negativa.').default(0),
-    fotosDevolucion: z.array(z.string()).default([]),
+    fotosDevolucion: z.array(fotoPesajeSchema).default([]),
     /** Notas opcionales al completar (se muestran en el detalle y en la impresión). */
     notas: z.string().trim().max(1000, 'Las notas no pueden pasar de 1000 caracteres.').optional().nullable(),
     /** Opcional: otros tickets en bruto del mismo proveedor cuyos pesos globales
@@ -160,7 +161,7 @@ export const editarTicketSchema = z
   .object({
     materiales: z.array(materialSchema).min(1, 'Agrega al menos un material.'),
     devolucion: z.number().nonnegative('La devolución no puede ser negativa.').default(0),
-    fotosDevolucion: z.array(z.string()).default([]),
+    fotosDevolucion: z.array(fotoPesajeSchema).default([]),
     observaciones: z
       .string()
       .trim()

@@ -64,7 +64,8 @@ export function aplicarTema(preferencia: PreferenciaTema, entorno: EntornoAparie
   const tema = resolverTema(preferencia, entorno.sistemaOscuro());
   entorno.root.dataset.theme = tema;
   if (entorno.meta) {
-    const marca = entorno.root.dataset.marca === 'azul' ? COLOR_TEMA.azul : COLOR_TEMA.verde;
+    const marca = entorno.root.dataset.operacion === 'alcoven' ? COLOR_TEMA.alcoven
+      : entorno.root.dataset.marca === 'azul' ? COLOR_TEMA.azul : COLOR_TEMA.verde;
     entorno.meta.content = tema === 'dark' ? COLOR_BARRA_OSCURA : marca;
   }
   return tema;

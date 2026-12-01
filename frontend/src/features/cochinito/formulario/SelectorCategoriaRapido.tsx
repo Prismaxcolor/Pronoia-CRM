@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../../components/ImagenDeOperacion';
 import { useId, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import type { CategoriaWallet } from '@shared/types/index.js';
@@ -22,7 +23,7 @@ const FILA = 'flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left focu
 function Circulo({ item, grande = false }: { item: ItemCategoria; grande?: boolean }) {
   const tam = grande ? 'h-12 w-12 text-lg' : 'h-9 w-9 text-sm';
   const clase = `${tam} flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold`;
-  if (item.imagenUrl) return <img src={item.imagenUrl} alt="" loading="lazy" decoding="async" className={`${clase} bg-surface object-cover`} />;
+  if (item.imagenUrl) return <ImagenDeOperacion src={item.imagenUrl} alt="" loading="lazy" decoding="async" className={`${clase} bg-surface object-cover`} />;
   return <span aria-hidden="true" className={clase} style={{ backgroundColor: item.color, color: colorTextoSobre(item.color) }}>{item.nombre.trim().charAt(0).toUpperCase() || '?'}</span>;
 }
 

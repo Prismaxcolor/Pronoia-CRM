@@ -1,8 +1,8 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { supabaseAdmin } from '../config/supabase.js';
+import { almacenamientoDeGalpon, supabaseAdmin } from '../config/supabase.js';
 import { requireAuth, requireSuperadmin } from '../middlewares/require-auth.js';
 import { validarUuidParam } from '../middlewares/validate-uuid-param.js';
 import { loginLimiter } from '../middlewares/rate-limit.js';
@@ -10,12 +10,13 @@ import { validateBody } from '../middlewares/validate.js';
 import { loginSchema } from '../schemas/auth.js';
 import { listarCatalogoGalpon } from '../services/producto-service.js';
 import {
-  clienteCatalogoGalpon, comprobarAmbitoGalpon, firmarSesionGalpon, leerSesionGalpon, nombreGalpon, prepararActorGalpon, type AmbitoGalpon,
+  clienteCatalogoGalpon, comprobarAmbitoGalpon, firmarSesionGalpon, leerSesionGalpon, prepararActorGalpon, type AmbitoGalpon,
 } from '../services/sesion-galpon-compartido.js';
 import { subirArchivoMiddleware } from './uploads.js';
 import { NOMBRE_ARCHIVO_GALPON } from '../utils/galpon-archivos.js';
 import { detectarFormatoImagen, infoFormatoImagen, mimeCoincideConFirma } from '../utils/firma-imagen.js';
 import { esObjetoInexistente } from '../utils/migracion-pendiente.js';
+import { esRutaFotoPacking } from '../utils/packing-list-fotos.js';
 
 const router = Router();
 const claveGerente = z.string().min(12).refine(p => Buffer.byteLength(p) <= 72, 'La contraseña ocupa más de 72 bytes.');
@@ -126,13 +127,6 @@ router.get('/:id/productos', async (_req, res) => {
   }
 });
 
-async function almacenamientoPrivado(ambito: AmbitoGalpon) {
-  const nombre = nombreGalpon(ambito);
-  const { data, error } = await supabaseAdmin.storage.getBucket(nombre);
-  if (error || data?.public !== false) return null;
-  return supabaseAdmin.storage.from(nombre);
-}
-
 router.post('/:id/comprobantes', subirArchivoMiddleware, async (req, res) => {
   if (!req.file || !mimeCoincideConFirma(req.file.mimetype, req.file.buffer)) {
     res.status(400).json({ error: 'Sube una imagen válida en formato JPG, PNG o WEBP.' });
@@ -142,7 +136,7 @@ router.post('/:id/comprobantes', subirArchivoMiddleware, async (req, res) => {
   if (!formato) { res.sendStatus(400); return; }
   const info = infoFormatoImagen(formato);
   const ambito = res.locals.ambitoGalpon as AmbitoGalpon;
-  const storage = await almacenamientoPrivado(ambito);
+  const storage = await almacenamientoDeGalpon(ambito.galpon);
   const nombre = `${randomUUID()}.${info.extension}`;
   if (!storage || (await storage.upload(nombre, req.file.buffer, { contentType: info.mime, upsert: false })).error) {
     res.status(503).json({ error: 'No se pudo guardar el comprobante privado.' });
@@ -151,10 +145,8 @@ router.post('/:id/comprobantes', subirArchivoMiddleware, async (req, res) => {
   res.status(201).json({ ruta: `/api/galpones-compartidos/${ambito.galpon}/comprobantes/${nombre}` });
 });
 
-router.get('/:id/comprobantes/:nombre', async (req, res) => {
-  const nombre = String(req.params.nombre);
-  if (!NOMBRE_ARCHIVO_GALPON.test(nombre)) { res.sendStatus(404); return; }
-  const storage = await almacenamientoPrivado(res.locals.ambitoGalpon as AmbitoGalpon);
+async function descargarImagen(res: Response, nombre: string) {
+  const storage = await almacenamientoDeGalpon((res.locals.ambitoGalpon as AmbitoGalpon).galpon);
   if (!storage) { res.sendStatus(404); return; }
   const { data, error } = await storage.download(nombre);
   if (error || !data) { res.sendStatus(404); return; }
@@ -162,6 +154,18 @@ router.get('/:id/comprobantes/:nombre', async (req, res) => {
   const formato = detectarFormatoImagen(contenido);
   if (!formato) { res.sendStatus(404); return; }
   res.set('Cache-Control', 'private, no-store').type(infoFormatoImagen(formato).mime).send(contenido);
+}
+
+router.get('/:id/comprobantes/:nombre', async (req, res) => {
+  const nombre = String(req.params.nombre);
+  if (!NOMBRE_ARCHIVO_GALPON.test(nombre)) { res.sendStatus(404); return; }
+  await descargarImagen(res, nombre);
+});
+
+router.get('/:id/packing-fotos/:nombre', async (req, res) => {
+  const nombre = `pl/${String(req.params.nombre)}`;
+  if (!esRutaFotoPacking(nombre)) { res.sendStatus(404); return; }
+  await descargarImagen(res, nombre);
 });
 
 export default router;

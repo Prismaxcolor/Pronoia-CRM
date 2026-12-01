@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useState } from 'react';
 import type { FotoPaletaPacking } from '@shared/types/index.js';
 import FotoMultiplePicker from '../../components/FotoMultiplePicker';
@@ -48,7 +49,7 @@ function PackingListFotosPaleta({ fotos, puedeEditar, onAgregar, onQuitar }: Pro
             <li key={f.ruta}>
               {f.url
                 ? <a href={f.url} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border">
-                  <img src={f.url} alt={`Foto ${i + 1} de la paleta`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <ImagenDeOperacion src={f.url} alt={`Foto ${i + 1} de la paleta`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 </a>
                 : <span className="text-xs text-text-muted">Foto {i + 1} no disponible</span>}
             </li>

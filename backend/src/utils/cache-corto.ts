@@ -1,3 +1,5 @@
+import { contextoGalponActual } from '../config/contexto-galpon.js';
+
 /**
  * Caché de memoria de vida muy corta con deduplicación de cálculos en curso.
  * Pensada para lecturas pesadas que varios usuarios piden casi a la vez (p. ej. el resumen de
@@ -41,7 +43,8 @@ export function crearCacheCorto<T>(opts: OpcionesCacheCorto<T>): CacheCorto<T> {
   }
 
   return {
-    obtener(clave, calcular) {
+    obtener(claveSolicitada, calcular) {
+      const clave = JSON.stringify([contextoGalponActual()?.id ?? null, claveSolicitada]);
       const hit = guardadas.get(clave);
       if (hit && hit.vence > ahora()) return Promise.resolve(hit.valor);
       const previa = enCurso.get(clave);

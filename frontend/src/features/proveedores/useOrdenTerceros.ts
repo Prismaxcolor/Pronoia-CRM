@@ -1,3 +1,4 @@
+import { localOperacion } from '../../lib/operacion-galpon';
 import { useCallback, useMemo, useState } from 'react';
 import type { TipoTercero } from '../../lib/terceros-kpis';
 import { leerOrdenGuardado, moverEnOrden, ordenarBancas } from '../cochinito/orden-bancas';
@@ -7,12 +8,12 @@ export const claveOrdenTerceros = (tipo: TipoTercero, usuarioId: string): string
 
 function leer(clave: string | null): string[] {
   if (!clave) return [];
-  try { return leerOrdenGuardado(window.localStorage.getItem(clave)); } catch { return []; }
+  try { return leerOrdenGuardado(localOperacion.getItem(clave)); } catch { return []; }
 }
 
 function guardar(clave: string | null, orden: readonly string[]): void {
   if (!clave) return;
-  try { window.localStorage.setItem(clave, JSON.stringify(orden)); } catch { /* sin almacenamiento: el orden vale solo en esta sesión */ }
+  try { localOperacion.setItem(clave, JSON.stringify(orden)); } catch { /* sin almacenamiento: el orden vale solo en esta sesión */ }
 }
 
 /**

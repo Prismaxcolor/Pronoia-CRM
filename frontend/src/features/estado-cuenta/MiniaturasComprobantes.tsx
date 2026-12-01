@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useState } from 'react';
 import VisorFotos from '../../components/VisorFotos';
 
@@ -23,7 +24,7 @@ function MiniaturasComprobantes({ comprobantes }: Props) {
           title="Ver comprobante"
           className="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
         >
-          <img loading="lazy" decoding="async" src={url} alt="" className="h-full w-full object-cover" />
+          <ImagenDeOperacion loading="lazy" decoding="async" src={url} alt="" className="h-full w-full object-cover" />
         </button>
       ))}
       {abierta !== null && (

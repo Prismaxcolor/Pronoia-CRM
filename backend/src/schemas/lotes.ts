@@ -1,3 +1,4 @@
+import { fotoUrlSchema } from './comprobantes.js';
 import { z } from 'zod';
 import { CLASES_LOTE } from '../utils/lote-clasificacion.js';
 import { CLAVES_COLOR_LOTE } from '../utils/packing-list-lotes.js';
@@ -7,13 +8,13 @@ const MAX_PRECIO_ESTIMADO_KG = 999_999;
 
 export const crearLoteSchema = z.object({
   nombre: z.string().trim().min(1, 'El nombre es obligatorio.').max(80),
-  fotos: z.array(z.string().url()).default([]),
+  fotos: z.array(fotoUrlSchema()).default([]),
 });
 
 export const actualizarLoteSchema = crearLoteSchema
   .extend({
     // Sin default: un PATCH que no menciona las fotos NO debe borrarlas (el default del crear las vaciaba).
-    fotos: z.array(z.string().url()).optional(),
+    fotos: z.array(fotoUrlSchema()).optional(),
     activo: z.boolean().optional(),
     clase: z.enum(CLASES_LOTE, { message: 'Clase de lote inválida.' }).optional(),
     /** Color predeterminado del lote en el packing list (clave del catálogo). null lo quita. */

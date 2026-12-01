@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import { Printer, FileDown, Pencil, Ban } from 'lucide-react';
@@ -226,7 +227,7 @@ function PagoDetallePage({ tipoEntidad }: Props) {
                 <div className="flex flex-wrap gap-2 mt-2">
                   {b.comprobantes?.map((url, idx) => (
                     <a key={idx} href={url} target="_blank" rel="noreferrer">
-                      <img decoding="async" src={url} alt={`Comprobante ${idx + 1} de ${b.bancaNombre ?? 'la banca'}`} className="max-h-40 rounded-lg border border-border" />
+                      <ImagenDeOperacion decoding="async" src={url} alt={`Comprobante ${idx + 1} de ${b.bancaNombre ?? 'la banca'}`} className="max-h-40 rounded-lg border border-border" />
                     </a>
                   ))}
                 </div>
@@ -250,7 +251,7 @@ function PagoDetallePage({ tipoEntidad }: Props) {
           <div className="flex flex-wrap gap-3">
             {pago.comprobantes.map((url, idx) => (
               <a key={idx} href={url} target="_blank" rel="noreferrer">
-                <img decoding="async" src={url} alt={`Comprobante ${idx + 1}`} className="max-w-full max-h-64 rounded-lg border border-border" />
+                <ImagenDeOperacion decoding="async" src={url} alt={`Comprobante ${idx + 1}`} className="max-w-full max-h-64 rounded-lg border border-border" />
               </a>
             ))}
           </div>

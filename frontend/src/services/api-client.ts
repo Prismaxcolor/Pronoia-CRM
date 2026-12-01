@@ -1,3 +1,4 @@
+import { claveOperacion, localOperacion, sesionOperacion } from '../lib/operacion-galpon';
 import { borrarTodosLosBorradores } from '../lib/borrador';
 import { reportarResultadoRed } from '../lib/offline/conexion';
 import { iniciarTrabajoEnVuelo } from '../lib/trabajo-en-vuelo';
@@ -7,31 +8,35 @@ export { esErrorDeRed } from '../lib/offline/conexion';
 
 const TOKEN_KEY = 'pronoia_token';
 
+export function guardarSesionDeGalpon(id: string, token: string): void {
+  sessionStorage.setItem(claveOperacion(TOKEN_KEY, id), token);
+}
+
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
+  return localOperacion.getItem(TOKEN_KEY) ?? sesionOperacion.getItem(TOKEN_KEY);
 }
 
 /** `remember=true` (default) persiste el token entre sesiones del navegador
  *  (localStorage). `remember=false` lo guarda solo para la pestaña actual
  *  (sessionStorage), para el checkbox "Recordarme" del login. */
 export function setToken(token: string, remember = true): void {
-  const [activo, otro] = remember ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
+  const [activo, otro] = remember ? [localOperacion, sesionOperacion] : [sesionOperacion, localOperacion];
   activo.setItem(TOKEN_KEY, token);
   otro.removeItem(TOKEN_KEY);
 }
 
-/** true si la sesión es solo de esta pestaña (token en sessionStorage, el usuario
+/** true si la sesión es solo de esta pestaña (token en sesionOperacion, el usuario
  *  no marcó "Recordarme"): sus borradores de formularios también deben serlo. */
 export function tokenEsDeSesion(): boolean {
-  return localStorage.getItem(TOKEN_KEY) === null && sessionStorage.getItem(TOKEN_KEY) !== null;
+  return localOperacion.getItem(TOKEN_KEY) === null && sesionOperacion.getItem(TOKEN_KEY) !== null;
 }
 
 /** Cierra la sesión local quitando SOLO el token. No toca borradores de formularios, fotos ni la cola de
  *  pendientes: eso es trabajo del usuario que nunca se pierde por cerrar o vencer la sesión. El borrado
  *  de borradores es explícito (ver `borrarBorradoresLocales`) y siempre con confirmación. */
 export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  sessionStorage.removeItem(TOKEN_KEY);
+  localOperacion.removeItem(TOKEN_KEY);
+  sesionOperacion.removeItem(TOKEN_KEY);
 }
 
 /** Borra los borradores de formularios (y sus fotos) de este equipo. Solo tras confirmación explícita. */

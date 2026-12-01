@@ -1,3 +1,5 @@
+import { localOperacion, operacionGalpon } from './operacion-galpon';
+
 /**
  * Tema de color por usuario. El verde corporativo es el valor por defecto;
  * 'azul' lo sobrescribe vía `:root[data-marca='azul']` en index.css.
@@ -8,7 +10,7 @@ export type TemaMarca = 'azul';
 
 export const CLAVE_MARCA = 'pronoia.marca';
 
-export const COLOR_TEMA = { verde: '#1B6B3A', azul: '#1A80E6' } as const;
+export const COLOR_TEMA = { verde: '#1B6B3A', azul: '#1A80E6', alcoven: '#2449C5' } as const;
 
 export interface AlmacenTema {
   getItem(clave: string): string | null;
@@ -42,7 +44,9 @@ export function aplicarTemaMarca(tema: TemaMarca | null, entorno: EntornoTema = 
     delete entorno.root.dataset.marca;
   }
   // En modo oscuro la barra del navegador la maneja tema-apariencia.ts.
-  if (entorno.meta && entorno.root.dataset.theme !== 'dark') entorno.meta.content = tema === 'azul' ? COLOR_TEMA.azul : COLOR_TEMA.verde;
+  if (entorno.meta && entorno.root.dataset.theme !== 'dark') {
+    entorno.meta.content = entorno.root.dataset.operacion === 'alcoven' ? COLOR_TEMA.alcoven : tema === 'azul' ? COLOR_TEMA.azul : COLOR_TEMA.verde;
+  }
   try {
     if (tema === 'azul') entorno.storage?.setItem(CLAVE_MARCA, 'azul');
     else entorno.storage?.removeItem(CLAVE_MARCA);
@@ -54,7 +58,7 @@ export function aplicarTemaMarca(tema: TemaMarca | null, entorno: EntornoTema = 
 function entornoNavegador(): EntornoTema {
   let storage: AlmacenTema | null;
   try {
-    storage = window.localStorage;
+    storage = localOperacion;
   } catch {
     storage = null;
   }
@@ -69,5 +73,5 @@ function entornoNavegador(): EntornoTema {
 export function aplicarTemaMarcaGuardado(): void {
   const entorno = entornoNavegador();
   const tema = leerTemaMarcaGuardado(entorno.storage);
-  if (tema) aplicarTemaMarca(tema, entorno);
+  if (tema || operacionGalpon) aplicarTemaMarca(tema, entorno);
 }

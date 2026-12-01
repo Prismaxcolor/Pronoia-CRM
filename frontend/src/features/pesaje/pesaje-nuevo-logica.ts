@@ -1,3 +1,4 @@
+import { localOperacion } from '../../lib/operacion-galpon';
 import type { Almacen, Lote, Producto, TicketPesaje } from '@shared/types/index.js';
 import { esFilaSinLote } from './sin-lote-fila';
 import type { MaterialFila } from './material-fila';
@@ -48,7 +49,7 @@ interface AlmacenamientoMinimo {
 
 function almacenamientoNavegador(): AlmacenamientoMinimo | null {
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
+    return typeof localStorage === 'undefined' ? null : localOperacion;
   } catch {
     return null;
   }

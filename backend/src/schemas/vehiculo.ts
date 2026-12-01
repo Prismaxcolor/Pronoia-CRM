@@ -1,3 +1,4 @@
+import { fotoUrlSchema } from './comprobantes.js';
 import { z } from 'zod';
 
 const MAX_DESCRIPCION = 200;
@@ -20,7 +21,7 @@ const textoOpcional = (max: number) =>
     .nullable()
     .transform(v => (v && v.length > 0 ? v : null));
 
-const fotosSchema = z.array(z.string().url('URL de foto inválida.')).max(MAX_FOTOS, `Máximo ${MAX_FOTOS} fotos.`);
+const fotosSchema = z.array(fotoUrlSchema('URL de foto inválida.')).max(MAX_FOTOS, `Máximo ${MAX_FOTOS} fotos.`);
 
 export const crearVehiculoSchema = z.object({
   nombre: z.string().trim().min(1, 'El nombre es obligatorio.').max(80),

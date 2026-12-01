@@ -1,3 +1,4 @@
+import { localOperacion } from '../../../lib/operacion-galpon';
 /**
  * Lógica pura del modal "+" (Nuevo registro) de la Wallet: tipo inicial, cuenta por defecto (D-17), lectura segura del
  * monto de la calculadora, monto destino sugerido, comisión automática de la cuenta, payload hacia el servidor y guardia
@@ -42,7 +43,7 @@ const claveUltimaCuenta = (usuarioId: string | undefined): string => `${CLAVE_UL
 
 function almacenDelNavegador(): AlmacenTexto | null {
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
+    return typeof localStorage === 'undefined' ? null : localOperacion;
   } catch {
     return null;
   }

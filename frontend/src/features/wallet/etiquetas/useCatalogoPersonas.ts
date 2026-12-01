@@ -1,3 +1,4 @@
+import { localOperacion } from '../../../lib/operacion-galpon';
 import { useCallback, useEffect, useState } from 'react';
 import type { EntidadWallet } from '@shared/types/entidades-wallet.js';
 import { esFalloEtiquetas, obtenerEntidades, type FalloEtiquetas } from '../../../services/entidades-wallet-service';
@@ -33,7 +34,7 @@ export function useCatalogoPersonas(incluirArchivadas = false, activo = true) {
 }
 
 function leerAlmacenados(clave: string): string[] {
-  try { return leerRecientes(localStorage.getItem(clave)); } catch { return []; }
+  try { return leerRecientes(localOperacion.getItem(clave)); } catch { return []; }
 }
 
 /** Últimas personas elegidas por ESTE usuario en este equipo (nada se envía al servidor). */
@@ -44,7 +45,7 @@ export function useRecientesPersonas(usuarioId: string | undefined) {
   const ids = guardado?.clave === clave ? guardado.ids : leerAlmacenados(clave);
   const recordar = (id: string) => {
     const nuevos = registrarReciente(ids, id);
-    try { localStorage.setItem(clave, JSON.stringify(nuevos)); } catch { /* sin almacenamiento: solo no se recuerdan */ }
+    try { localOperacion.setItem(clave, JSON.stringify(nuevos)); } catch { /* sin almacenamiento: solo no se recuerdan */ }
     setGuardado({ clave, ids: nuevos });
   };
   return { recientesIds: ids, recordar };

@@ -1,3 +1,4 @@
+import { fotoUrlSchema } from './comprobantes.js';
 import { z } from 'zod';
 
 const baseSchema = z.object({
@@ -6,7 +7,7 @@ const baseSchema = z.object({
   tipoMaterialId: z.string().uuid('Debes elegir una categoría de material.'),
   moneda: z.enum(['USD', 'VES']),
   activo: z.boolean().default(true),
-  fotos: z.array(z.string().url('URL de imagen inválida.')).default([]),
+  fotos: z.array(fotoUrlSchema('URL de imagen inválida.')).default([]),
   /** Lotes posibles del producto (producto_lotes). Vacío = no pertenece a ningún lote.
    *  Si se omite al actualizar, los anclajes actuales no se tocan. */
   loteIds: z.array(z.string().uuid('ID de lote inválido.')).max(100).optional(),

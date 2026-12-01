@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bloque } from '../../components/ui';
-import { ApiError, apiFetch } from '../../services/api-client';
+import { ApiError, apiFetch, guardarSesionDeGalpon } from '../../services/api-client';
+import { rutaGalpon } from '../../lib/operacion-galpon';
 
 const ruta = '/api/galpones-administrados';
 const accion = 'rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-alt disabled:opacity-50';
@@ -15,7 +16,7 @@ function operacion<T>(id: string, body: unknown) {
   return apiFetch<T>(`${ruta}/${id}/operacion`, { method: 'POST', body, timeoutMs: 15000 });
 }
 
-function GalponAdministrado({ galpon, despuesDeCrear }: { galpon: Galpon; despuesDeCrear: (g: Galpon) => void }) {
+function GalponAdministrado({ galpon, compartido, despuesDeCrear }: { galpon: Galpon; compartido?: boolean; despuesDeCrear?: (g: Galpon) => void }) {
   const [gerentes, setGerentes] = useState<Gerente[] | null>(null);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -24,13 +25,22 @@ function GalponAdministrado({ galpon, despuesDeCrear }: { galpon: Galpon; despue
     setError('');
     try { await fn(); } catch (e) { setError(mensaje(e)); } finally { setOcupado(false); }
   };
-  const cargar = async () => setGerentes((await operacion<{ gerentes: Gerente[] }>(galpon.id, { tipo: 'gerentes' })).gerentes);
+  const apiGalpon = `/api/galpones-compartidos/${galpon.id}`;
+  const cargar = async () => {
+    if (compartido) {
+      const { galpones } = await apiFetch<{ galpones: (GalponCompartido & { gerentes: Gerente[] })[] }>('/api/galpones-compartidos');
+      setGerentes(galpones.find(g => g.id === galpon.id)?.gerentes ?? []);
+      return;
+    }
+    setGerentes((await operacion<{ gerentes: Gerente[] }>(galpon.id, { tipo: 'gerentes' })).gerentes);
+  };
   const alta = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formulario = e.currentTarget;
     const datos = new FormData(formulario);
     void ejecutar(async () => {
-      await operacion(galpon.id, { tipo: 'alta', ...Object.fromEntries(datos) });
+      if (compartido) await apiFetch(`${apiGalpon}/gerentes`, { method: 'POST', body: Object.fromEntries(datos) });
+      else await operacion(galpon.id, { tipo: 'alta', ...Object.fromEntries(datos) });
       formulario.reset();
       await cargar();
     });
@@ -43,17 +53,24 @@ function GalponAdministrado({ galpon, despuesDeCrear }: { galpon: Galpon; despue
         {galpon.listo ? (
           <>
             <button className={accion} disabled={ocupado || !galpon.web} onClick={() => void ejecutar(async () => {
+              if (compartido && galpon.web) {
+                const { token } = await apiFetch<{ token: string }>(`${apiGalpon}/sesion`, { method: 'POST' });
+                guardarSesionDeGalpon(galpon.id, token);
+                window.location.assign(galpon.web);
+                return;
+              }
               const { url } = await operacion<{ url: string }>(galpon.id, { tipo: 'entrada' });
               window.location.assign(url);
             })}>Entrar como dueño</button>
             <button className={accion} disabled={ocupado || !galpon.web} onClick={() => void ejecutar(cargar)}>Gerentes</button>
             {galpon.web && <a href={galpon.web} className={accion}>Enlace para gerentes</a>}
           </>
-        ) : (
+        ) : compartido ? <p className="text-sm text-text-muted">Pendiente de activación</p> : (
           <button className={accion} disabled={ocupado} onClick={() => void ejecutar(async () => {
-            despuesDeCrear((await apiFetch<{ galpon: Galpon }>(ruta, {
+            const { galpon: actualizado } = await apiFetch<{ galpon: Galpon }>(ruta, {
               method: 'POST', body: { nombre: galpon.nombre }, timeoutMs: 15000,
-            })).galpon);
+            });
+            despuesDeCrear?.(actualizado);
           })}>Reintentar activación</button>
         )}
       </div>
@@ -65,7 +82,8 @@ function GalponAdministrado({ galpon, despuesDeCrear }: { galpon: Galpon; despue
           <button className={accion} disabled={ocupado} onClick={() => {
             if (!window.confirm(`¿Retirar el acceso de ${g.nombre} a este galpón?`)) return;
             void ejecutar(async () => {
-              await operacion(galpon.id, { tipo: 'baja', usuarioId: g.id });
+              if (compartido) await apiFetch(`${apiGalpon}/gerentes/${g.id}/retirar`, { method: 'POST' });
+              else await operacion(galpon.id, { tipo: 'baja', usuarioId: g.id });
               await cargar();
             });
           }}>Retirar acceso</button>
@@ -129,10 +147,9 @@ export default function GalponesAdministradosPanel() {
   return <Bloque titulo="Galpones con administración propia" queEstasViendo="Cada galpón usa las herramientas de Pronoia y guarda sus propios registros.">
     {error && <p role="alert" className="mb-3 text-sm">{error}</p>}
     {compartidos.length > 0 && <ul className="space-y-3">
-      {compartidos.map(g => <li key={g.id} className="rounded-xl border border-border p-4">
-        <h3 className="font-medium">{g.nombre}</h3>
-        <p className="text-sm text-text-muted">{g.habilitado ? 'Registrado' : 'Pendiente de activación'}</p>
-      </li>)}
+      {compartidos.map(g => <GalponAdministrado key={g.id} compartido galpon={{
+        id: g.id, nombre: g.nombre, listo: g.habilitado, web: rutaGalpon(g.id, g.nombre),
+      }} />)}
     </ul>}
     {galpones && <>
       <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={crear}>

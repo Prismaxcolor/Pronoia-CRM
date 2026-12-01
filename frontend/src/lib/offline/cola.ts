@@ -1,3 +1,4 @@
+import { localOperacion } from '../operacion-galpon';
 /** Cola de operaciones pendientes de envío: punto de entrada para el resto de la app.
  *
  *  Contrato estable (otras fases lo usan): encolar, registrarTipoOperacion, procesarCola, useCola,
@@ -55,8 +56,8 @@ export function colaDisponible(): boolean {
 
 function siguienteNumero(): number {
   try {
-    const siguiente = (Number(localStorage.getItem(CLAVE_CONTADOR)) || 0) + 1;
-    localStorage.setItem(CLAVE_CONTADOR, String(siguiente));
+    const siguiente = (Number(localOperacion.getItem(CLAVE_CONTADOR)) || 0) + 1;
+    localOperacion.setItem(CLAVE_CONTADOR, String(siguiente));
     return siguiente;
   } catch {
     return Date.now() % 100_000;

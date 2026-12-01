@@ -1,3 +1,4 @@
+import { fotoUrlSchema } from './comprobantes.js';
 import { z } from 'zod';
 
 export const crearTaraSchema = z.object({
@@ -6,7 +7,7 @@ export const crearTaraSchema = z.object({
   // .optional() en vez de .default([]) a propósito: ver nota en clientes.ts —
   // con default, este schema (usado por actualizarTaraSchema.partial())
   // dejaría "fotos" siempre presente y borraría fotos existentes en PATCH.
-  fotos: z.array(z.string().url('URL de foto inválida.')).optional(),
+  fotos: z.array(fotoUrlSchema('URL de foto inválida.')).optional(),
 });
 
 export const actualizarTaraSchema = crearTaraSchema

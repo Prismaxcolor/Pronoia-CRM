@@ -1,3 +1,4 @@
+import { localOperacion } from '../../lib/operacion-galpon';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '../../hooks/use-auth-context';
 import {
@@ -8,7 +9,7 @@ import {
 
 function leerDeNavegador<T>(clave: string, leer: (texto: string | null) => T): T {
   try {
-    return leer(localStorage.getItem(clave));
+    return leer(localOperacion.getItem(clave));
   } catch {
     return leer(null);
   }
@@ -16,7 +17,7 @@ function leerDeNavegador<T>(clave: string, leer: (texto: string | null) => T): T
 
 function guardarEnNavegador(clave: string, texto: string): void {
   try {
-    localStorage.setItem(clave, texto);
+    localOperacion.setItem(clave, texto);
   } catch {
     // Sin almacenamiento (modo privado, bloqueado): la preferencia vale solo mientras la pantalla esté abierta.
   }

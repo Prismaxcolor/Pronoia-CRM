@@ -1,3 +1,4 @@
+import { sesionOperacion } from '../lib/operacion-galpon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, KeyRound, Loader2, XCircle, X } from 'lucide-react';
 import Modal from './Modal';
@@ -24,12 +25,12 @@ interface Props {
 const claveSesion = (tipo: string, id: string) => `pronoia:solicitud-llave:${tipo}:${id}`;
 
 function leerSesion(clave: string): string | null {
-  try { return sessionStorage.getItem(clave); } catch { return null; }
+  try { return sesionOperacion.getItem(clave); } catch { return null; }
 }
 function guardarSesion(clave: string, valor: string | null) {
   try {
-    if (valor) sessionStorage.setItem(clave, valor); else sessionStorage.removeItem(clave);
-  } catch { /* sin sessionStorage: solo se pierde la reanudación tras recargar */ }
+    if (valor) sesionOperacion.setItem(clave, valor); else sesionOperacion.removeItem(clave);
+  } catch { /* sin sesionOperacion: solo se pierde la reanudación tras recargar */ }
 }
 
 const ESTADOS_FINALES = new Set(['rechazada', 'usada', 'expirada']);

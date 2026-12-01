@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Package, Wallet, Users, Contact, Tag, Truck, Scale, ShoppingCart, ShoppingBag, Boxes, Recycle, TrendingDown, Weight, CalendarClock, BarChart3, Car, PackageOpen, KeyRound, ArrowLeftRight, Banknote, Ship, X } from 'lucide-react';
 import { useAuth } from '../hooks/use-auth-context';
+import { operacionGalpon } from '../lib/operacion-galpon';
 import BloqueUsuarioMenu from './BloqueUsuarioMenu';
 import { leerUltimasRutas, guardarUltimaRuta } from '../services/nav-memory';
 import { RUTA_EXPORTACIONES } from '../features/exportaciones/rutas';
@@ -155,7 +156,10 @@ function Sidebar({ abierto, onCerrar, llavesPendientes = 0 }: Props) {
 
   // Filtra items por permiso y descarta secciones que queden sin items visibles.
   const seccionesVisibles = NAV_SECTIONS
-    .map(sec => ({ ...sec, items: sec.items.filter(item => tienePermiso(item.recurso, 'ver')) }))
+    .map(sec => ({
+      ...sec,
+      items: sec.items.filter(item => (!operacionGalpon || item.recurso !== 'usuarios') && tienePermiso(item.recurso, 'ver')),
+    }))
     .filter(sec => sec.items.length > 0);
 
   return (
@@ -230,7 +234,7 @@ function Sidebar({ abierto, onCerrar, llavesPendientes = 0 }: Props) {
             })}
           </div>
         ))}
-        {usuario?.rol === 'superadmin' && (
+        {usuario?.rol === 'superadmin' && !operacionGalpon && (
           <div className="mt-3">
             <p className="px-6 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-brand-400">Autorizaciones</p>
             <Link

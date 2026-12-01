@@ -1,5 +1,6 @@
 import { Suspense, lazy, useState, type ComponentType, type LazyExoticComponent } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
+import { operacionGalpon } from './lib/operacion-galpon';
 import { AuthProvider } from './hooks/use-auth';
 import { useAuth } from './hooks/use-auth-context';
 import { PortalAuthProvider } from './hooks/use-portal-auth';
@@ -300,7 +301,7 @@ function App() {
   // Último recurso: si falla algo fuera de las pantallas (proveedores, rutas), se ve un aviso en vez de una pantalla en blanco.
   return (
     <ErrorBoundary variante="completa">
-    <BrowserRouter>
+    <BrowserRouter basename={operacionGalpon?.base}>
       <ToastProvider>
         <ConfirmProvider>
           <AuthProvider>

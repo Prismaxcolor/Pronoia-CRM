@@ -1,6 +1,7 @@
+import { sesionOperacion } from '../lib/operacion-galpon';
 import { useState } from 'react';
 
-/** Recuerda en sessionStorage la pestaña/vista activa de una página entre
+/** Recuerda en sesionOperacion la pestaña/vista activa de una página entre
  *  visitas dentro de la misma pestaña del navegador — sin esto, ese estado
  *  vive solo en memoria (useState) y se pierde cada vez que el componente se
  *  desmonta: navegar a otra sección, entrar al detalle de un registro, o
@@ -12,7 +13,7 @@ export function usePestanaRecordada<T extends string>(
 ): [T, (valor: T) => void] {
   const [valor, setValorState] = useState<T>(() => {
     try {
-      const guardado = sessionStorage.getItem(storageKey);
+      const guardado = sesionOperacion.getItem(storageKey);
       return guardado && (valores as readonly string[]).includes(guardado) ? (guardado as T) : porDefecto;
     } catch {
       return porDefecto;
@@ -22,7 +23,7 @@ export function usePestanaRecordada<T extends string>(
   const setValor = (v: T) => {
     setValorState(v);
     try {
-      sessionStorage.setItem(storageKey, v);
+      sesionOperacion.setItem(storageKey, v);
     } catch {
       // sessionStorage puede fallar (modo privado, cuota) — no crítico, solo se pierde la memoria de pestaña.
     }

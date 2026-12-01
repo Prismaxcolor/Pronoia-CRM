@@ -1,3 +1,4 @@
+import { esGalpon } from '../../lib/operacion-galpon';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Layers, Plus, Star, Warehouse } from 'lucide-react';
 import {
@@ -195,7 +196,7 @@ function AlmacenesPanel() {
         )}
       </Bloque>
 
-      {usuario?.rol === 'superadmin' && !import.meta.env.VITE_GALPON_INSTANCIA && <GalponesAdministradosPanel />}
+      {usuario?.rol === 'superadmin' && !esGalpon && <GalponesAdministradosPanel />}
 
       {formAbierto.abierto && (
         <AlmacenFormModal

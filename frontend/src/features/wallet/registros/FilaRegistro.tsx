@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../../components/ImagenDeOperacion';
 import { memo, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, Check } from 'lucide-react';
@@ -68,7 +69,7 @@ function IconoRegistro({ m, categoria }: { m: Movimiento; categoria: CategoriaWa
     fondo = categoria.color;
     texto = colorTextoSobre(categoria.color);
     contenido = categoria.imagenUrl
-      ? <img src={categoria.imagenUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+      ? <ImagenDeOperacion src={categoria.imagenUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
       : categoria.nombre.charAt(0).toUpperCase();
   }
   return (

@@ -29,7 +29,6 @@ const EXTENSION_IMAGEN_BANCA = /\.(jpe?g|png|webp)$/i;
 /** URL de una imagen subida vía POST /api/uploads/bancas (bucket "bancas"). Opcional; null = sin imagen. */
 const imagenBancaSchema = z
   .string()
-  .url('Imagen inválida.')
   .refine(u => esUrlDeBucketValida(u, ENV.SUPABASE_URL, 'bancas') && EXTENSION_IMAGEN_BANCA.test(u), 'Imagen inválida.')
   .nullable()
   .optional();

@@ -1,3 +1,4 @@
+import { claveOperacion, localOperacion } from '../operacion-galpon';
 /** Exclusión entre pestañas para que solo una envíe la cola a la vez.
  *  Preferido: Web Locks (`navigator.locks`). Respaldo: arriendo con vencimiento en localStorage.
  *  Aun si dos pestañas coincidieran, el servidor no duplica (idempotencia por clientRequestId). */
@@ -14,7 +15,7 @@ interface AdministradorLocks {
 export function crearBloqueoWebLocks(locks: AdministradorLocks): Bloqueo {
   return {
     ejecutar<T>(fn: () => Promise<T>): Promise<ResultadoBloqueo<T>> {
-      return locks.request<ResultadoBloqueo<T>>(NOMBRE_BLOQUEO_COLA, { ifAvailable: true }, async lock => {
+      return locks.request<ResultadoBloqueo<T>>(claveOperacion(NOMBRE_BLOQUEO_COLA), { ifAvailable: true }, async lock => {
         if (!lock) return { ejecutado: false };
         return { ejecutado: true, valor: await fn() };
       });
@@ -76,14 +77,14 @@ export function crearBloqueoArriendo(
   };
 }
 
-/** Bloqueo del navegador: Web Locks si existe; si no, arriendo en localStorage; si tampoco, sin exclusión. */
+/** Bloqueo del navegador: Web Locks si existe; si no, arriendo en localOperacion; si tampoco, sin exclusión. */
 export function crearBloqueoDelNavegador(): Bloqueo {
   if (typeof navigator !== 'undefined' && 'locks' in navigator && navigator.locks) {
     return crearBloqueoWebLocks(navigator.locks as unknown as AdministradorLocks);
   }
   if (typeof localStorage !== 'undefined') {
     const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Math.random());
-    return crearBloqueoArriendo(localStorage, Date.now, id);
+    return crearBloqueoArriendo(localOperacion, Date.now, id);
   }
   return { ejecutar: async fn => ({ ejecutado: true, valor: await fn() }) };
 }

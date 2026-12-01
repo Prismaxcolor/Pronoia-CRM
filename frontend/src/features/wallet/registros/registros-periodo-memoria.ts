@@ -1,3 +1,4 @@
+import { sesionOperacion } from '../../../lib/operacion-galpon';
 /** Memoria del último período elegido en Registros (REG-09: la app "recuerda el último en la sesión"). Vive en
  *  sessionStorage (se pierde al cerrar la pestaña) y solo se usa cuando la URL no trae período. Todo acceso al
  *  almacenamiento va en try/catch: en modo privado o con el almacenamiento bloqueado simplemente no recuerda. */
@@ -36,7 +37,7 @@ export function leerMemoria(texto: string | null | undefined): SeleccionPeriodo 
 
 export function recordarPeriodo(sel: SeleccionPeriodo): void {
   try {
-    window.sessionStorage.setItem(CLAVE_MEMORIA, serializarMemoria(sel));
+    sesionOperacion.setItem(CLAVE_MEMORIA, serializarMemoria(sel));
   } catch {
     /* sin almacenamiento: no se recuerda, la pantalla funciona igual */
   }
@@ -44,7 +45,7 @@ export function recordarPeriodo(sel: SeleccionPeriodo): void {
 
 export function periodoRecordado(): SeleccionPeriodo | null {
   try {
-    return leerMemoria(window.sessionStorage.getItem(CLAVE_MEMORIA));
+    return leerMemoria(sesionOperacion.getItem(CLAVE_MEMORIA));
   } catch {
     return null;
   }

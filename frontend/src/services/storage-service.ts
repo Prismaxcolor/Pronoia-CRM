@@ -2,21 +2,24 @@ import { getToken } from './api-client';
 import { rastrearTrabajo } from '../lib/trabajo-en-vuelo';
 
 import { API_URL } from '../lib/api-url';
+import { baseApiGalpon } from '../lib/operacion-galpon';
 
 async function subirArchivo(tipo: 'productos' | 'tickets' | 'taras' | 'comprobantes' | 'traslados' | 'clientes' | 'proveedores' | 'almacenes' | 'lotes' | 'bancas' | 'categorias', file: File): Promise<string | null> {
   const formData = new FormData();
   formData.append('file', file);
 
   const token = getToken();
-  const resp = await rastrearTrabajo('subida', () => fetch(`${API_URL}/api/uploads/${tipo}`, {
+  const privada = baseApiGalpon !== null;
+  const ruta = privada ? `${baseApiGalpon}/comprobantes` : `/api/uploads/${tipo}`;
+  const resp = await rastrearTrabajo('subida', () => fetch(API_URL + ruta, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     body: formData,
   }));
 
   if (!resp.ok) return null;
-  const data = (await resp.json()) as { url: string };
-  return data.url;
+  const data = (await resp.json()) as { url?: string; ruta?: string };
+  return (privada ? data.ruta : data.url) ?? null;
 }
 
 export function subirImagenProducto(file: File): Promise<string | null> {

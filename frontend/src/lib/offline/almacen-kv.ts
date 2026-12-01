@@ -1,3 +1,5 @@
+import { claveOperacion } from '../operacion-galpon';
+import { sesionOperacion } from '../operacion-galpon';
 /** Almacén clave-valor mínimo sobre IndexedDB para la sesión y el PIN. Base propia
  *  ('pronoia-offline-sesion') para no chocar con las de borradores, catálogos o cola.
  *  Nunca lanza: si IndexedDB no está disponible o falla, degrada (lee null / escribe false). */
@@ -14,7 +16,7 @@ const TIENDA = 'kv';
 
 function abrir(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(NOMBRE_BD, VERSION_BD);
+    const req = indexedDB.open(claveOperacion(NOMBRE_BD), VERSION_BD);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(TIENDA)) req.result.createObjectStore(TIENDA);
     };
@@ -61,11 +63,11 @@ export function crearAlmacenKvMemoria(): AlmacenKV {
   };
 }
 
-/** Almacén sobre sessionStorage: vive solo mientras la pestaña esté abierta. Lo usa la sesión local de quien NO
+/** Almacén sobre sesionOperacion: vive solo mientras la pestaña esté abierta. Lo usa la sesión local de quien NO
  *  marcó "Recordarme" (su token no debe quedar en IndexedDB). null si el navegador no lo permite. */
 export function crearAlmacenKvSessionStorage(): AlmacenKV | null {
   try {
-    if (typeof sessionStorage === 'undefined' || sessionStorage === null) return null;
+    if (typeof sessionStorage === 'undefined' || sesionOperacion === null) return null;
   } catch {
     return null;
   }
@@ -73,15 +75,15 @@ export function crearAlmacenKvSessionStorage(): AlmacenKV | null {
   return {
     async leer(clave) {
       try {
-        const crudo = sessionStorage.getItem(llave(clave));
+        const crudo = sesionOperacion.getItem(llave(clave));
         return crudo === null ? null : (JSON.parse(crudo) as unknown);
       } catch { return null; }
     },
     async escribir(clave, valor) {
-      try { sessionStorage.setItem(llave(clave), JSON.stringify(valor)); return true; } catch { return false; }
+      try { sesionOperacion.setItem(llave(clave), JSON.stringify(valor)); return true; } catch { return false; }
     },
     async borrar(clave) {
-      try { sessionStorage.removeItem(llave(clave)); return true; } catch { return false; }
+      try { sesionOperacion.removeItem(llave(clave)); return true; } catch { return false; }
     },
   };
 }

@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Ban, CheckCircle2, ChevronLeft, ChevronRight, EyeOff, FileDown, Pencil } from 'lucide-react';
@@ -53,7 +54,7 @@ function Galeria({ fotos, onAbrir }: { fotos: string[]; onAbrir: (i: number) => 
       <div className="flex flex-wrap gap-3">
         {fotos.map((url, i) => (
           <a key={url} href={url} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); onAbrir(i); }} aria-label={`Ampliar comprobante ${i + 1}`}>
-            <img decoding="async" src={url} alt={`Comprobante ${i + 1}`} crossOrigin="anonymous" className="max-h-44 max-w-full rounded-lg border border-border object-contain" />
+            <ImagenDeOperacion decoding="async" src={url} alt={`Comprobante ${i + 1}`} crossOrigin="anonymous" className="max-h-44 max-w-full rounded-lg border border-border object-contain" />
           </a>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import { localOperacion } from '../../lib/operacion-galpon';
 import { createContext, useContext, useMemo } from 'react';
 import { AuthContext } from '../../hooks/use-auth-context';
 
@@ -13,7 +14,7 @@ export const PREFS_POR_DEFECTO: PrefsGuardadas = { ocultarCantidades: false, gru
 
 const soloTextos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
-/** Clave de localStorage: una por usuario, para que cada persona conserve lo suyo. */
+/** Clave de localOperacion: una por usuario, para que cada persona conserve lo suyo. */
 export const clavePrefsWallet = (usuarioId: string | undefined): string => `wallet-prefs:${usuarioId ?? 'anonimo'}`;
 
 /**
@@ -50,7 +51,7 @@ export function alternarId(ids: readonly string[], id: string): string[] {
 // Vacía = "Todo" (sin filtro). La leen Inicio, Cuentas y Registros con `useSeleccionCuentas()` (Estadísticas: pendiente de T4).
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Clave de localStorage de la selección de cuentas: una por usuario. */
+/** Clave de localOperacion de la selección de cuentas: una por usuario. */
 export const claveSeleccionWallet = (usuarioId: string | undefined): string => `wallet-seleccion:${usuarioId ?? 'anonimo'}`;
 
 /** Ids de la selección guardada; texto roto o inesperado = sin selección. Sin textos vacíos ni repetidos. */
@@ -177,7 +178,7 @@ export const prefsDeLectura = (p: PrefsGuardadas): PrefsLectura => ({ ocultarCan
 
 function leerGuardadas(clave: string): PrefsGuardadas {
   try {
-    return leerPrefs(localStorage.getItem(clave));
+    return leerPrefs(localOperacion.getItem(clave));
   } catch {
     return PREFS_POR_DEFECTO;
   }

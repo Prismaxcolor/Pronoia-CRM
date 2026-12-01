@@ -16,6 +16,7 @@ import ConfirmarSalidaModal from '../components/ConfirmarSalidaModal';
 import PantallaDesbloqueoPin from '../components/PantallaDesbloqueoPin';
 import { mensajeAmigable } from '../lib/mensaje-error';
 import { entrarConPasskey } from '../services/passkey-service';
+import { baseApiGalpon } from '../lib/operacion-galpon';
 
 interface UsuarioApi {
   id: string;
@@ -236,6 +237,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string, remember = true) => {
     setError(null);
     try {
+      if (baseApiGalpon) {
+        const { token } = await apiFetch<{ token: string }>(`${baseApiGalpon}/login`, {
+          method: 'POST', auth: false, body: { email, password },
+        });
+        setToken(token, false);
+        try {
+          iniciarSesionLocalmente(token, await pedirMe(), false);
+        } catch (error) {
+          clearToken();
+          throw error;
+        }
+        return;
+      }
       const { token, usuario: u } = await apiFetch<AuthResponse>('/api/auth/login', {
         method: 'POST',
         body: { email, password },

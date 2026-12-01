@@ -1,3 +1,4 @@
+import { esGalpon, operacionGalpon } from '../../lib/operacion-galpon';
 import { useState, type ReactNode } from 'react';
 import { Mail, Lock, User, Eye, EyeOff, Loader2, AlertCircle, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../hooks/use-auth-context';
@@ -172,7 +173,7 @@ function AuthPage() {
                 : 'Regístrate para empezar a gestionar tus compras y tesorería'
               }
             </p>
-            {!import.meta.env.VITE_GALPON_INSTANCIA && <button
+            {!esGalpon && <button
               type="button"
               onClick={toggleMode}
               className="px-8 py-3 border-2 border-white rounded-full text-sm font-semibold
@@ -238,7 +239,7 @@ function AuthPage() {
               )}
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer select-none w-fit">
+            {!operacionGalpon && <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer select-none w-fit">
               <input
                 type="checkbox"
                 checked={remember}
@@ -246,7 +247,7 @@ function AuthPage() {
                 className="w-4 h-4 accent-brand-600"
               />
               Recordarme en este dispositivo
-            </label>
+            </label>}
 
             <button
               type="submit"
@@ -259,7 +260,7 @@ function AuthPage() {
             </button>
           </form>
 
-          <BotonPasskeyLogin remember={remember} onError={setMensaje} disabled={loading} />
+          {!operacionGalpon && <BotonPasskeyLogin remember={remember} onError={setMensaje} disabled={loading} />}
 
           {mensaje && (
             <div role="alert" className="mt-4 w-full max-w-xs flex items-start gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
@@ -269,7 +270,7 @@ function AuthPage() {
           )}
 
           {/* Botón mobile toggle */}
-          {!import.meta.env.VITE_GALPON_INSTANCIA && <button
+          {!esGalpon && <button
             type="button"
             onClick={toggleMode}
             className="mt-6 text-sm text-brand-600 hover:text-brand-800 md:hidden"

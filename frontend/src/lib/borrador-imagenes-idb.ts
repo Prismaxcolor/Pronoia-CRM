@@ -1,3 +1,4 @@
+import { claveOperacion } from './operacion-galpon';
 /** Almacén de imágenes de borrador sobre IndexedDB (sin dependencias).
  *  Un registro por (clave, id); índice por `clave` para borrar un borrador entero. */
 import type { AlmacenImagenes, MetaImagen, RegistroImagen } from './borrador-imagenes';
@@ -23,7 +24,7 @@ function terminada(tx: IDBTransaction): Promise<void> {
 
 function abrir(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(NOMBRE_BD, VERSION_BD);
+    const req = indexedDB.open(claveOperacion(NOMBRE_BD), VERSION_BD);
     req.onupgradeneeded = () => {
       const bd = req.result;
       if (!bd.objectStoreNames.contains(TIENDA)) {

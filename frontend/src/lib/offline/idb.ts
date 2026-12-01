@@ -1,3 +1,4 @@
+import { claveOperacion } from '../operacion-galpon';
 /** Apertura compartida de la base 'pronoia-offline' (almacenes 'catalogos', 'cola', ...).
  *
  *  Varias piezas offline comparten una sola base. Cada una necesita SU almacén
@@ -22,7 +23,7 @@ function crearTiendaSiFalta(bd: IDBDatabase, tienda: DefinicionTienda): void {
 /** Abre la base garantizando que exista `tienda`. */
 export function abrirBaseOffline(tienda: DefinicionTienda): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(NOMBRE_BD_OFFLINE);
+    const req = indexedDB.open(claveOperacion(NOMBRE_BD_OFFLINE));
     req.onupgradeneeded = () => crearTiendaSiFalta(req.result, tienda);
     req.onerror = () => reject(req.error ?? new Error('IndexedDB: no se pudo abrir'));
     req.onblocked = () => reject(new Error('IndexedDB: apertura bloqueada'));
@@ -34,7 +35,7 @@ export function abrirBaseOffline(tienda: DefinicionTienda): Promise<IDBDatabase>
       }
       const siguiente = bd.version + 1;
       bd.close();
-      const up = indexedDB.open(NOMBRE_BD_OFFLINE, siguiente);
+      const up = indexedDB.open(claveOperacion(NOMBRE_BD_OFFLINE), siguiente);
       up.onupgradeneeded = () => crearTiendaSiFalta(up.result, tienda);
       up.onsuccess = () => resolve(up.result);
       up.onerror = () => reject(up.error ?? new Error('IndexedDB: no se pudo crear el almacén'));

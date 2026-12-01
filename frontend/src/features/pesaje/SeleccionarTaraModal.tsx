@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { X, Weight, Search } from 'lucide-react';
@@ -75,7 +76,7 @@ function SeleccionarTaraModal({ taras, taraSeleccionada, onClose, onSeleccionar 
               >
                 <div className="w-full aspect-square bg-brand-100 flex items-center justify-center text-brand-700">
                   {t.fotos[0] ? (
-                    <img src={t.fotos[0]} alt={t.nombre} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                    <ImagenDeOperacion src={t.fotos[0]} alt={t.nombre} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   ) : (
                     <Weight size={28} />
                   )}

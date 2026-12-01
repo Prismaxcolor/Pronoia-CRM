@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { X, Package, Search } from 'lucide-react';
@@ -101,7 +102,7 @@ function SeleccionarMaterialModal({ productos, onClose, onSeleccionar }: Props) 
               >
                 <div className="w-full aspect-square bg-brand-100 flex items-center justify-center text-brand-700">
                   {p.fotos[0] ? (
-                    <img src={p.fotos[0]} alt={p.nombre} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                    <ImagenDeOperacion src={p.fotos[0]} alt={p.nombre} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   ) : (
                     <Package size={28} />
                   )}

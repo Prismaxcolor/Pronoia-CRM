@@ -1,15 +1,16 @@
+import { localOperacion } from '../../lib/operacion-galpon';
 import { useCallback, useMemo, useState } from 'react';
 import type { Banca } from '@shared/types/index.js';
 import { claveOrdenBancas, leerOrdenGuardado, moverEnOrden, ordenarBancas } from './orden-bancas';
 
 function leer(usuarioId: string | undefined): string[] {
   if (!usuarioId) return [];
-  try { return leerOrdenGuardado(window.localStorage.getItem(claveOrdenBancas(usuarioId))); } catch { return []; }
+  try { return leerOrdenGuardado(localOperacion.getItem(claveOrdenBancas(usuarioId))); } catch { return []; }
 }
 
 function guardar(usuarioId: string | undefined, orden: readonly string[]): void {
   if (!usuarioId) return;
-  try { window.localStorage.setItem(claveOrdenBancas(usuarioId), JSON.stringify(orden)); } catch { /* sin almacenamiento: el orden vale solo en esta sesión */ }
+  try { localOperacion.setItem(claveOrdenBancas(usuarioId), JSON.stringify(orden)); } catch { /* sin almacenamiento: el orden vale solo en esta sesión */ }
 }
 
 /** Orden personal de las bancas (por usuario, recordado en este navegador). `mover` desplaza una banca antes o después. */

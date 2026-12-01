@@ -12,7 +12,6 @@ const EXTENSION_IMAGEN = /\.(jpe?g|png|webp)$/i;
 export const imagenTerceroSchema = (bucket: 'proveedores' | 'clientes') =>
   z
     .string()
-    .url('Imagen inválida.')
     .refine(u => esUrlDeBucketValida(u, ENV.SUPABASE_URL, bucket) && EXTENSION_IMAGEN.test(u), 'Imagen inválida.')
     .nullable()
     .optional();

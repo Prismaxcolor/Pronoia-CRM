@@ -1,3 +1,4 @@
+import { localOperacion } from '../../../lib/operacion-galpon';
 /**
  * Máquina de estados PURA de los intentos de envío del modal "+" (sin React). TOCA DINERO: decide cuándo se conserva el
  * `clientRequestId` (para que el servidor deduplique) y cuándo se puede rotar sin riesgo de duplicar un movimiento.
@@ -172,10 +173,10 @@ export function ejecutarSinFallar(acciones: ReadonlyArray<() => void>): void {
   }
 }
 
-/** localStorage (sobrevive a recargar o cerrar la pestaña) si existe y funciona; null en SSR o con el sitio bloqueado. */
+/** localOperacion (sobrevive a recargar o cerrar la pestaña) si existe y funciona; null en SSR o con el sitio bloqueado. */
 export function almacenPersistente(): AlmacenDuda | null {
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
+    return typeof localStorage === 'undefined' ? null : localOperacion;
   } catch {
     return null;
   }

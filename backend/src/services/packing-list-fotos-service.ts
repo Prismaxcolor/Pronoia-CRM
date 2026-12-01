@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { supabaseAdmin } from '../config/supabase.js';
+import { almacenamientoDeGalpon, supabaseAdmin } from '../config/supabase.js';
+import { contextoGalponActual } from '../config/contexto-galpon.js';
 import { esObjetoInexistente } from '../utils/migracion-pendiente.js';
 import { logger } from '../utils/logger.js';
 import {
@@ -17,12 +18,19 @@ export type ResultadoSubidaFoto =
   | { ok: true; ruta: string }
   | { ok: false; error: string; status: 400 | 409 | 500 };
 
+async function almacenamientoPacking() {
+  const galpon = contextoGalponActual();
+  return galpon ? almacenamientoDeGalpon(galpon.id) : supabaseAdmin.storage.from(BUCKET_FOTOS_PACKING);
+}
+
 /** Valida la imagen por su firma real y la sube al bucket PRIVADO; devuelve la ruta (no una URL pública). */
 export async function subirFotoPacking(buffer: Buffer): Promise<ResultadoSubidaFoto> {
   const archivo = validarArchivoFotoPacking(buffer);
   if (!archivo.ok) return { ok: false, error: archivo.error, status: 400 };
   const ruta = rutaNuevaFotoPacking(randomUUID(), archivo.extension);
-  const { error } = await supabaseAdmin.storage.from(BUCKET_FOTOS_PACKING).upload(ruta, buffer, { contentType: archivo.mime });
+  const storage = await almacenamientoPacking();
+  if (!storage) return { ok: false, error: MENSAJE_FOTOS_NO_HABILITADAS, status: 409 };
+  const { error } = await storage.upload(ruta, buffer, { contentType: archivo.mime });
   if (error) {
     // Bucket inexistente = migración sin aplicar.
     if (/bucket not found/i.test(error.message) || esObjetoInexistente(error)) {
@@ -39,6 +47,13 @@ export async function firmarFotosPacking(rutas: readonly string[]): Promise<Map<
   const unicas = [...new Set(rutas)];
   const resultado = new Map<string, string | null>(unicas.map(r => [r, null]));
   if (unicas.length === 0) return resultado;
+  const galpon = contextoGalponActual();
+  if (galpon) {
+    for (const ruta of unicas.filter(esRutaFotoPacking)) {
+      resultado.set(ruta, `/api/galpones-compartidos/${galpon.id}/packing-fotos/${ruta.slice(3)}`);
+    }
+    return resultado;
+  }
   const { data, error } = await supabaseAdmin.storage.from(BUCKET_FOTOS_PACKING).createSignedUrls(unicas, VIGENCIA_URL_FOTO_S);
   if (error || !data) {
     logger.warn({ evento: 'packing_fotos_sin_firmar', motivo: error?.message ?? 'sin datos' });
@@ -79,7 +94,9 @@ export async function borrarFotosSinReferencia(candidatas: readonly string[]): P
     const enUso = new Set(((data ?? []) as Array<{ fotos?: string[] | null }>).flatMap(f => f.fotos ?? []));
     const aBorrar = rutas.filter(r => !enUso.has(r));
     if (aBorrar.length === 0) return 0;
-    const { error: errBorrado } = await supabaseAdmin.storage.from(BUCKET_FOTOS_PACKING).remove(aBorrar);
+    const storage = await almacenamientoPacking();
+    if (!storage) return 0;
+    const { error: errBorrado } = await storage.remove(aBorrar);
     if (errBorrado) {
       logger.warn({ evento: 'packing_fotos_no_borradas', cantidad: aBorrar.length, motivo: errBorrado.message });
       return 0;

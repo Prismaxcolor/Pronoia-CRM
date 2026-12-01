@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useMemo, useState } from 'react';
 import { ChevronDown, Boxes } from 'lucide-react';
 import type { Lote } from '@shared/types/index.js';
@@ -42,7 +43,7 @@ function SelectorDestinoLote({ lotes, loteIdsPosibles, valor, onChange, titulo =
       >
         <span className="w-8 h-8 rounded-md bg-brand-100 text-brand-700 flex items-center justify-center overflow-hidden shrink-0">
           {elegido?.fotos?.[0] ? (
-            <img decoding="async" src={elegido.fotos[0]} alt={elegido.nombre} className="w-full h-full object-cover" />
+            <ImagenDeOperacion decoding="async" src={elegido.fotos[0]} alt={elegido.nombre} className="w-full h-full object-cover" />
           ) : (
             <Boxes size={16} />
           )}

@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useState } from 'react';
 import { Camera } from 'lucide-react';
 import VisorFotos from '../../components/VisorFotos';
@@ -26,7 +27,7 @@ function FotosPesosGlobalesCompletar({ fotos }: Props) {
               aria-label={`Ver en grande la foto: ${f.label}`}
               className="relative block aspect-square w-full overflow-hidden rounded-lg border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
             >
-              <img src={f.url} alt={f.label} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              <ImagenDeOperacion src={f.url} alt={f.label} loading="lazy" decoding="async" className="h-full w-full object-cover" />
               <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1.5 py-1 text-left text-[10px] leading-tight text-white">{f.label}</span>
             </button>
           </li>

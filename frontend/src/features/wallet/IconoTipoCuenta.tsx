@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { Coins, CreditCard, HandCoins, House, Landmark, Network, PiggyBank, ScrollText, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react';
 import type { GrupoWallet } from '@shared/types/index.js';
 import type { TipoWallet } from '../../../../shared/types/banca-wallet.js';
@@ -43,7 +44,7 @@ function IconoTipoCuenta({ tipoWallet, grupo, imagenUrl, tamano = 56, colorPropi
       style={{ width: tamano, height: tamano, backgroundColor: fondo, color: oscuro ? '#1F1F1F' : '#FFFFFF' }}
     >
       {imagenUrl
-        ? <img src={imagenUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+        ? <ImagenDeOperacion src={imagenUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
         : <Icono size={Math.round(tamano * 0.5)} strokeWidth={2} />}
     </span>
   );

@@ -1,4 +1,5 @@
 import { instanciaGalpon } from '../config/galpones.js';
+import { contextoGalponActual } from '../config/contexto-galpon.js';
 import { NOMBRE_ARCHIVO_GALPON } from './galpon-archivos.js';
 
 /**
@@ -10,6 +11,11 @@ import { NOMBRE_ARCHIVO_GALPON } from './galpon-archivos.js';
 
 /** Secuencias que permiten salirse del prefijo o esconder la ruta real. */
 const SECUENCIAS_PROHIBIDAS = /\.\.|%2e|%2f|%5c|[?#\\]/i;
+
+export function perteneceAlGalpon(ruta: string, id: string): boolean {
+  const prefijo = `/api/galpones-compartidos/${id}/comprobantes/`;
+  return ruta.startsWith(prefijo) && NOMBRE_ARCHIVO_GALPON.test(ruta.slice(prefijo.length));
+}
 
 function aUrl(valor: string): URL | null {
   try {
@@ -27,6 +33,8 @@ function aUrl(valor: string): URL | null {
  */
 export function esUrlDeBucketValida(valor: unknown, supabaseUrl: string, bucket: string): boolean {
   if (!supabaseUrl || typeof valor !== 'string' || SECUENCIAS_PROHIBIDAS.test(valor)) return false;
+  const galpon = contextoGalponActual();
+  if (galpon) return perteneceAlGalpon(valor, galpon.id);
   const url = aUrl(valor);
   if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return false;
   if (instanciaGalpon) {

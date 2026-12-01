@@ -1,3 +1,4 @@
+import { localOperacion } from '../../operacion-galpon';
 /** Ids temporales de lo que se crea sin conexión (toma física, proveedor, cliente, producto, tara...).
  *
  *  Sin red, una entidad nueva todavía no tiene el id que le dará el servidor. Se le asigna un id
@@ -81,12 +82,12 @@ export function crearAlmacenRegistroEnMemoria(): AlmacenRegistroIds {
 
 const CLAVE_STORAGE = 'pronoia-ids-temporales-v1';
 
-/** localStorage: nunca lanza (modo privado, cuota llena) — escribir devuelve false si no se pudo. */
+/** localOperacion: nunca lanza (modo privado, cuota llena) — escribir devuelve false si no se pudo. */
 export function crearAlmacenRegistroLocalStorage(): AlmacenRegistroIds {
   return {
     leer() {
       try {
-        const crudo = localStorage.getItem(CLAVE_STORAGE);
+        const crudo = localOperacion.getItem(CLAVE_STORAGE);
         const lista = crudo ? JSON.parse(crudo) : [];
         return Array.isArray(lista) ? (lista as EntradaTemporal[]).filter(e => e && esIdTemporal(e.id)) : [];
       } catch {
@@ -95,7 +96,7 @@ export function crearAlmacenRegistroLocalStorage(): AlmacenRegistroIds {
     },
     escribir(entradas) {
       try {
-        localStorage.setItem(CLAVE_STORAGE, JSON.stringify(entradas));
+        localOperacion.setItem(CLAVE_STORAGE, JSON.stringify(entradas));
         return true;
       } catch {
         return false;

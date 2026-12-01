@@ -1,3 +1,4 @@
+import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useEffect, useMemo, useState } from 'react';
 import { fotoLocalDeFile } from '../../lib/foto-picker';
 import { useLiberarVistasPrevias } from '../../hooks/use-liberar-vistas-previas';
@@ -562,7 +563,7 @@ function ConteoTomaFisicaPage() {
                   className="group relative aspect-square rounded-lg overflow-hidden border border-border"
                   title="Ver foto en grande"
                 >
-                  <img src={url} alt={`Foto ${i + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                  <ImagenDeOperacion src={url} alt={`Foto ${i + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/30 transition-colors">
                     <ZoomIn size={16} className="text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                   </span>

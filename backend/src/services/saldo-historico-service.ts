@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../config/supabase.js';
+import { contextoGalponActual } from '../config/contexto-galpon.js';
 import { ErrorLecturaBd, leerPaginado, trocear } from '../utils/paginacion.js';
 import { MENSAJE_ERROR_GENERICO } from '../utils/errores-bd.js';
 import { bancaPermitida, MENSAJE_SIN_ACCESO_BANCA, type BancasPermitidas } from '../utils/banca-acceso.js';
@@ -136,7 +137,7 @@ export function limpiarCacheSaldoHistorico(): void { cache.clear(); }
 /** La clave incluye usuario, cuentas visibles, si oculta movimientos y todos los parámetros: nunca se mezclan usuarios. */
 function claveCache(usuarioId: string, permitidas: BancasPermitidas, oculta: boolean, f: FiltroSaldoHistorico): string {
   const visibles = permitidas === null ? '*' : [...permitidas].sort().join(',');
-  return JSON.stringify([usuarioId, visibles, oculta, f.desde, f.hasta, [...f.bancas].sort(), f.incluirArchivadas, f.puntos ?? null]);
+  return JSON.stringify([contextoGalponActual()?.id, usuarioId, visibles, oculta, f.desde, f.hasta, [...f.bancas].sort(), f.incluirArchivadas, f.puntos ?? null]);
 }
 
 function guardarEnCache(clave: string, valor: { saldoHistorico: SaldoHistorico }): void {

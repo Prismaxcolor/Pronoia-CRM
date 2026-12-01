@@ -1,3 +1,4 @@
+import { localOperacion } from '../../../lib/operacion-galpon';
 /**
  * Lógica pura (y almacenamiento seguro) del selector rápido de categoría del formulario "+":
  * "Más frecuente", última categoría recordada y vista de dos niveles con color heredado del padre.
@@ -53,10 +54,10 @@ export interface Almacen {
   setItem(clave: string, valor: string): void;
 }
 
-/** localStorage si existe y funciona; null en modo privado, SSR o sitio bloqueado. */
+/** localOperacion si existe y funciona; null en modo privado, SSR o sitio bloqueado. */
 function almacenDelNavegador(): Almacen | null {
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
+    return typeof localStorage === 'undefined' ? null : localOperacion;
   } catch {
     return null;
   }

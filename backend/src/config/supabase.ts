@@ -8,6 +8,13 @@ if (!ENV.SUPABASE_URL || !ENV.SUPABASE_SERVICE_KEY) {
 
 const principal = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SERVICE_KEY);
 
+export async function almacenamientoDeGalpon(id: string) {
+  const bucket = 'galpon_' + id.toLowerCase().replaceAll('-', '');
+  const { data, error } = await principal.storage.getBucket(bucket);
+  if (error || data?.public !== false) return null;
+  return principal.storage.from(bucket);
+}
+
 /** Conserva el cliente principal fuera de un galpón. Dentro, solo expone consultas de su esquema. */
 export const supabaseAdmin = new Proxy(principal, {
   get(target, propiedad, receiver) {

@@ -64,6 +64,35 @@
   --color-brand-900: #003366;
 }
 
+:root[data-operacion='alcoven'],
+:root[data-operacion='alcoven'] .marca-fija {
+  --marca-50: #EFF3FF; --marca-100: #DFE7FF; --marca-200: #C4D2FF; --marca-300: #A0B6FF; --marca-400: #7893F0;
+  --marca-500: #5878E7; --marca-600: #2449C5; --marca-700: #1C3CA8; --marca-800: #182F80; --marca-900: #142459;
+  --color-brand-50: #EFF3FF;
+  --color-brand-100: #DFE7FF;
+  --color-brand-200: #C4D2FF;
+  --color-brand-300: #A0B6FF;
+  --color-brand-400: #7893F0;
+  --color-brand-500: #5878E7;
+  --color-brand-600: #2449C5;
+  --color-brand-700: #1C3CA8;
+  --color-brand-800: #182F80;
+  --color-brand-900: #142459;
+}
+
+:root[data-theme='dark'][data-operacion='alcoven'] {
+  --color-brand-50: #18254D;
+  --color-brand-100: #1D3067;
+  --color-brand-200: #283D7A;
+  --color-brand-300: #A0B6FF;
+  --color-brand-400: #98AEFF;
+  --color-brand-500: #7893F0;
+  --color-brand-600: #A0B6FF;
+  --color-brand-700: #C4D2FF;
+  --color-brand-800: #DFE7FF;
+  --color-brand-900: #EFF3FF;
+}
+
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   background-color: var(--color-surface-alt);

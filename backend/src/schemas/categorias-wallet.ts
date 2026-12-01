@@ -22,7 +22,6 @@ const EXTENSION_IMAGEN_CATEGORIA = /\.(jpe?g|png|webp)$/i;
 /** URL de una imagen subida vía POST /api/uploads/categorias (bucket "categorias"). Opcional; null = sin imagen. */
 const imagenCategoriaSchema = z
   .string()
-  .url('Imagen inválida.')
   .refine(u => esUrlDeBucketValida(u, ENV.SUPABASE_URL, 'categorias') && EXTENSION_IMAGEN_CATEGORIA.test(u), 'Imagen inválida.')
   .nullable()
   .optional();
