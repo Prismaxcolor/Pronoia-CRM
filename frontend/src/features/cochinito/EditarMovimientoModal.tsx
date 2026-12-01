@@ -3,7 +3,7 @@ import Modal from '../../components/Modal';
 import TextareaAutoCrecimiento from '../../components/TextareaAutoCrecimiento';
 import { X } from 'lucide-react';
 import { editarMovimiento, type EditarMovimientoInput } from '../../services/transaccion-edicion-service';
-import type { Banca, Movimiento } from '@shared/types/index.js';
+import type { Banca, CategoriaWallet, Movimiento } from '@shared/types/index.js';
 import CampoLlaveEdicion from '../../components/CampoLlaveEdicion';
 import { puedeEditarBanca } from '../usuarios/acceso-bancas';
 import SelectorBanca from './SelectorBanca';
@@ -16,6 +16,9 @@ import { subirComprobantePago } from '../../services/storage-service';
 import CampoMontoConCalculadora from './formulario/CampoMontoConCalculadora';
 import { leerMontoCampo, type LecturaCampo } from './formulario/movimiento-logica';
 import { comprobantesCambiaron, imagenesEditables, MENSAJE_IMAGENES_BLOQUEADAS } from './comprobantes-edicion';
+import { useAuth } from '../../hooks/use-auth-context';
+import { obtenerCategorias } from '../../services/categoria-wallet-service';
+import CambiarCategoriaModal from './categorias/CambiarCategoriaModal';
 
 interface Props {
   movimiento: Movimiento;
@@ -40,6 +43,7 @@ const ETIQUETA_TIPO = { ingreso: 'Ingreso', egreso: 'Egreso', transferencia: 'Tr
  * efecto anterior en las bancas y aplica el nuevo (rechaza si alguna quedaría sin fondos).
  */
 function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Props) {
+  const { tienePermiso } = useAuth();
   const esTransferencia = movimiento.tipo === 'transferencia';
   // Una transferencia con mesa de cambio no admite cambios de cuentas ni de montos (se anula y se registra de nuevo).
   // Igual si lleva comisión bancaria: la comisión depende del monto y vive en un cargo aparte.
@@ -55,6 +59,9 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
   const [llave, setLlave] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [categorias, setCategorias] = useState<CategoriaWallet[] | null>(null);
+  const [cargandoCategorias, setCargandoCategorias] = useState(false);
+  const [categoriaGuardada, setCategoriaGuardada] = useState<{ id: string | null }>();
   const [comprobantes, setComprobantes] = useState<FotoLocal[]>(() => fotosLocalDeUrls(movimiento.comprobantes ?? []));
   useLiberarVistasPrevias(comprobantes);
 
@@ -125,15 +132,47 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
 
   const inputClass = 'w-full px-3 py-2.5 bg-surface-alt border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent';
   const labelClass = 'block text-xs font-medium text-text-secondary mb-1';
+  const categoriaActual = categoriaGuardada ? categoriaGuardada.id : movimiento.categoriaId ?? null;
+  const cerrar = () => {
+    if (categoriaGuardada) onGuardado({ ...movimiento, categoriaId: categoriaActual });
+    else onClose();
+  };
+  const abrirCategorias = async () => {
+    setCargandoCategorias(true);
+    setError(null);
+    const r = await obtenerCategorias();
+    setCargandoCategorias(false);
+    if ('error' in r) { setError(r.error); return; }
+    setCategorias(r.categorias);
+  };
+
+  if (categorias) {
+    return <CambiarCategoriaModal
+      movimiento={{ ...movimiento, categoriaId: categoriaActual }}
+      categorias={categorias}
+      indice={new Map(categorias.map(c => [c.id, c]))}
+      onClose={() => setCategorias(null)}
+      onGuardado={id => { setCategoriaGuardada({ id }); setCategorias(null); }}
+    />;
+  }
 
   return (
-    <Modal onClose={onClose} bloqueado={guardando} ancho="max-w-md">
+    <Modal onClose={cerrar} bloqueado={guardando} ancho="max-w-md">
       <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-surface z-10">
         <h2 className="text-lg font-bold text-text-primary">Editar {ETIQUETA_TIPO[movimiento.tipo].toLowerCase()}</h2>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="text-text-muted hover:text-text-primary transition-colors"><X size={20} /></button>
+        <button type="button" onClick={cerrar} aria-label="Cerrar" className="text-text-muted hover:text-text-primary transition-colors"><X size={20} /></button>
       </div>
 
       <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        {!esTransferencia && tienePermiso('cochinito', 'editar') && (
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={abrirCategorias} disabled={guardando || cargandoCategorias}
+              className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-surface-alt">
+              {cargandoCategorias ? 'Cargando categorías…' : 'Cambiar categoría'}
+            </button>
+            {categoriaGuardada && <span role="status" className="text-xs text-text-secondary">Categoría guardada</span>}
+          </div>
+        )}
         {contableBloqueado ? (
           <p className="rounded-lg border border-border bg-surface-alt p-3 text-xs text-text-secondary">
             {conMesa
@@ -224,7 +263,7 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
         {error && <div className="bg-red-50 border border-red-200 rounded-lg p-3"><p className="text-red-600 text-sm">{error}</p></div>}
 
         <div className="flex gap-3 pt-2">
-          <button type="button" onClick={onClose} className="flex-1 py-2.5 border border-border rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-hover transition-colors">Cancelar</button>
+          <button type="button" onClick={cerrar} className="flex-1 py-2.5 border border-border rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-hover transition-colors">Cancelar</button>
           <button type="submit" disabled={guardando} className="flex-1 py-2.5 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors disabled:opacity-50">
             {guardando ? 'Guardando...' : 'Guardar cambios'}
           </button>

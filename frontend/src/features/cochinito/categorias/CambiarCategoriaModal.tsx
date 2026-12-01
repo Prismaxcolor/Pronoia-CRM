@@ -14,7 +14,7 @@ interface Props {
   categorias: readonly CategoriaWallet[];
   indice: ReadonlyMap<string, CategoriaWallet>;
   onClose: () => void;
-  onGuardado: () => void;
+  onGuardado: (categoriaId: string | null) => void;
 }
 
 /** Cambia solo la categoría de un ingreso o egreso ya registrado. No toca montos ni saldos, por eso no pide llave de edición. */
@@ -32,10 +32,11 @@ function CambiarCategoriaModal({ movimiento, categorias, indice, onClose, onGuar
     const falta = mensajeEleccion(eleccion);
     if (falta) { setError(falta); return; }
     setGuardando(true);
-    const r = await cambiarCategoriaMovimiento(movimiento.id, categoriaIdDeEleccion(eleccion));
+    const categoriaId = categoriaIdDeEleccion(eleccion);
+    const r = await cambiarCategoriaMovimiento(movimiento.id, categoriaId);
     setGuardando(false);
     if ('error' in r) { setError(r.error); return; }
-    onGuardado();
+    onGuardado(categoriaId);
   };
 
   return (
