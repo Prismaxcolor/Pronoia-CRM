@@ -20,7 +20,11 @@ const detalle = /^\/api\/(?:cochinito\/movimientos|tickets-pesaje|facturas-compr
 
 export async function sesionGalponCompartido(req: Request, res: Response, next: NextFunction) {
   const autorizacion = req.get('authorization');
-  if (!autorizacion?.startsWith('Bearer ') || req.path.startsWith('/api/galpones-compartidos/')) { next(); return; }
+  if (!autorizacion?.startsWith('Bearer ') || req.path === '/api/galpones-compartidos'
+    || req.path.startsWith('/api/galpones-compartidos/')) {
+    next();
+    return;
+  }
   const ambito = leerSesionGalpon(autorizacion.slice(7));
   if (!ambito) { next(); return; }
   const ruta = req.path.replace(/\/$/, '');

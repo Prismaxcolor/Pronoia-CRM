@@ -30,6 +30,16 @@ router.use((_req, res, next) => {
   next();
 });
 
+router.get('/', requireAuth, requireSuperadmin(), async (req, res) => {
+  const { data, error } = await supabaseAdmin.rpc('listar_galpones_del_duenio', { p_usuario: req.user!.sub });
+  if (error && !esObjetoInexistente(error)) {
+    res.status(503).json({ error: 'No se pudo consultar la lista de galpones.' });
+    return;
+  }
+  if (error || !Array.isArray(data)) { res.sendStatus(404); return; }
+  res.json({ galpones: data });
+});
+
 router.post('/:id/sesion', validarUuidParam('id'), requireAuth, requireSuperadmin(), async (req, res) => {
   const ambito = { sub: req.user!.sub, galpon: String(req.params.id).toLowerCase() };
   try {

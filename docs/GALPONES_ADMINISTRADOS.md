@@ -12,6 +12,8 @@ Con el token de galpón, las rutas que se prueban son `GET /api/galpones-compart
 
 La sesión también permite consultar y crear catálogos, almacenes, bancas, categorías, movimientos, pesajes y facturas de compra a través de sus rutas habituales. Instala `migration_galpones_base_compartida_actores.sql` en el piloto después del registro de control. El canje y el inicio del gerente crean una referencia local para las claves de auditoría del esquema. Las solicitudes usan el rol restringido del galpón y los comprobantes de Wallet aceptan la ruta privada de ese ámbito. Los avisos de Telegram y el modo offline de la sesión de galpón están desactivados en esta fase.
 
+`GET /api/galpones-compartidos` devuelve al dueño los nombres, estados y gerentes activos del registro. En el piloto se habilita la consulta con `migration_galpones_base_compartida_panel.sql`, después de instalar el registro de control. La consulta exige la sesión principal de Jesús y la designación de dueño registrada en la base.
+
 ## Diseño histórico con instancias independientes
 
 El panel del dueño aparece en **Inventario → Almacenes** al configurar la administración central. El botón habitual de nuevo almacén sigue creando almacenes de la operación actual. El botón del panel nuevo toma un destino aislado preparado y arranca su operación desde cero. Los nombres de galpón son únicos sin distinguir mayúsculas. Reintentar con el mismo nombre continúa la reserva anterior.
