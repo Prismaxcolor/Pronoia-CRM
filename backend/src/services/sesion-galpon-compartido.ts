@@ -32,6 +32,13 @@ export async function comprobarAmbitoGalpon(ambito: AmbitoGalpon): Promise<'duen
   return data === 'duenio' || data === 'gerente' ? data : null;
 }
 
+export async function prepararActorGalpon(ambito: AmbitoGalpon): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.rpc('preparar_actor_galpon', {
+    p_usuario: ambito.sub, p_galpon: ambito.galpon,
+  });
+  return !error && data === true;
+}
+
 export function clienteCatalogoGalpon(ambito: AmbitoGalpon) {
   const esquema = nombreGalpon(ambito);
   const cliente = createClient(ENV.SUPABASE_URL, ENV.SUPABASE_SERVICE_KEY, {

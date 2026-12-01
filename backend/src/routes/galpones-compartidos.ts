@@ -10,7 +10,7 @@ import { validateBody } from '../middlewares/validate.js';
 import { loginSchema } from '../schemas/auth.js';
 import { listarCatalogoGalpon } from '../services/producto-service.js';
 import {
-  clienteCatalogoGalpon, comprobarAmbitoGalpon, firmarSesionGalpon, leerSesionGalpon, nombreGalpon, type AmbitoGalpon,
+  clienteCatalogoGalpon, comprobarAmbitoGalpon, firmarSesionGalpon, leerSesionGalpon, nombreGalpon, prepararActorGalpon, type AmbitoGalpon,
 } from '../services/sesion-galpon-compartido.js';
 import { subirArchivoMiddleware } from './uploads.js';
 import { NOMBRE_ARCHIVO_GALPON } from '../utils/galpon-archivos.js';
@@ -37,6 +37,7 @@ router.post('/:id/sesion', validarUuidParam('id'), requireAuth, requireSuperadmi
       res.status(404).json({ error: 'Galpón no disponible.' });
       return;
     }
+    if (!(await prepararActorGalpon(ambito))) { res.status(503).json({ error: 'La operación del galpón aún no está preparada.' }); return; }
     res.json({ token: firmarSesionGalpon(ambito) });
   } catch {
     res.status(503).json({ error: 'No se pudo verificar el acceso al galpón.' });
@@ -82,7 +83,9 @@ router.post('/:id/login', validarUuidParam('id'), loginLimiter, validateBody(log
   const acceso = credencial.safeParse(data);
   const coincide = await bcrypt.compare(req.body.password, acceso.success ? acceso.data.hash : HASH_FICTICIO);
   if (!acceso.success || !coincide) { res.status(401).json({ error: 'Credenciales inválidas.' }); return; }
-  res.json({ token: firmarSesionGalpon({ sub: acceso.data.usuario, galpon }) });
+  const ambito = { sub: acceso.data.usuario, galpon };
+  if (!(await prepararActorGalpon(ambito))) { res.status(503).json({ error: 'La operación del galpón aún no está preparada.' }); return; }
+  res.json({ token: firmarSesionGalpon(ambito) });
 });
 
 router.use('/:id', validarUuidParam('id'), async (req, res, next) => {

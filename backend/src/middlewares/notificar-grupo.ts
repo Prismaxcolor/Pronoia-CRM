@@ -20,7 +20,7 @@ const METODOS_MUTANTES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  */
 export function notificarGrupoMiddleware(req: Request, res: Response, next: NextFunction): void {
   try {
-    if (!ENV.GRUPO_NOTIFICACIONES_ACTIVAS || !METODOS_MUTANTES.has(req.method)) {
+    if (req.galponAutenticado || !ENV.GRUPO_NOTIFICACIONES_ACTIVAS || !METODOS_MUTANTES.has(req.method)) {
       next();
       return;
     }

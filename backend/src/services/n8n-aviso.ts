@@ -1,4 +1,5 @@
 import { logger } from '../utils/logger.js';
+import { contextoGalponActual } from '../config/contexto-galpon.js';
 import { encolarAviso } from './avisos-pendientes-service.js';
 import { enviarN8n, urlDeDestino, type DestinoN8n, type OpcionesEnvioN8n, type ResultadoN8n } from './n8n-cliente.js';
 
@@ -29,6 +30,7 @@ function registrarFallo(envio: EnvioAviso, resultado: ResultadoN8n): void {
  * en la cola (avisos_pendientes) para el cron. Nunca lanza: el negocio no debe fallar por un aviso.
  */
 export async function enviarAvisoN8n(envio: EnvioAviso): Promise<ResultadoN8n> {
+  if (contextoGalponActual()) return { ok: false, status: null, intentos: 0, transitorio: false, error: 'Avisos de galpón pendientes de configuración' };
   const url = urlDeDestino(envio.destino);
   const fallo: ResultadoN8n = { ok: false, status: null, intentos: 0, transitorio: false, error: 'webhook no configurado' };
   if (!url) return fallo;

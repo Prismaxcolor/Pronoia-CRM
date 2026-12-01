@@ -27,6 +27,7 @@ declare global {
 
 /** Valida el JWT y que el usuario siga activo en la BD (caché de 30 s), también el superadmin. */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  if (req.galponAutenticado && req.user) { contextoVisibilidadStaff(req, res, next); return; }
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Falta token de autenticación.' });
@@ -126,6 +127,8 @@ export function requireAlgunPermiso(...requisitos: Permiso[]) {
       res.status(401).json({ error: 'No autenticado.' });
       return;
     }
+
+    if (req.galponAutenticado) { next(); return; }
 
     // El rol del JWT puede estar degradado en la BD: se confirma el rol real (caché de 30 s) antes de dar paso libre.
     let estado;

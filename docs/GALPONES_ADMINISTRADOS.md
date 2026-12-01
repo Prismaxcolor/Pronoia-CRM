@@ -10,6 +10,8 @@ La sesión de ensayo se crea con `POST /api/galpones-compartidos/:id/sesion` des
 
 Con el token de galpón, las rutas que se prueban son `GET /api/galpones-compartidos/:id/productos`, `POST /api/galpones-compartidos/:id/comprobantes` y `GET /api/galpones-compartidos/:id/comprobantes/:nombre`. El bucket debe ser privado y tiene el mismo nombre que el esquema. El token se presenta como Bearer también para descargar la imagen. La API comprueba la membresía vigente en cada petición. El panel operativo, la conexión al inicio habitual y el resto de módulos están pendientes de integración.
 
+La sesión también permite consultar y crear catálogos, almacenes, bancas, categorías, movimientos, pesajes y facturas de compra a través de sus rutas habituales. Instala `migration_galpones_base_compartida_actores.sql` en el piloto después del registro de control. El canje y el inicio del gerente crean una referencia local para las claves de auditoría del esquema. Las solicitudes usan el rol restringido del galpón y los comprobantes de Wallet aceptan la ruta privada de ese ámbito. Los avisos de Telegram y el modo offline de la sesión de galpón están desactivados en esta fase.
+
 ## Diseño histórico con instancias independientes
 
 El panel del dueño aparece en **Inventario → Almacenes** al configurar la administración central. El botón habitual de nuevo almacén sigue creando almacenes de la operación actual. El botón del panel nuevo toma un destino aislado preparado y arranca su operación desde cero. Los nombres de galpón son únicos sin distinguir mayúsculas. Reintentar con el mismo nombre continúa la reserva anterior.

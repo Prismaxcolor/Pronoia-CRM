@@ -52,6 +52,7 @@ import { invalidarSaldosMiddleware } from './middlewares/invalidar-saldos.js';
 import { operacionesClienteLimiter } from './middlewares/rate-limit.js';
 import asistenteRouter from './routes/asistente.js';
 import galponesCompartidosRouter from './routes/galpones-compartidos.js';
+import { sesionGalponCompartido } from './middlewares/sesion-galpon-compartido.js';
 
 const app = express();
 
@@ -86,6 +87,7 @@ app.use(jsonGlobalSaltando([RUTA_NOMINA]));
 // Solo para la cookie httpOnly de sesión del portal — el staff sigue usando
 // Bearer token, no depende de esto.
 app.use(cookieParser());
+app.use(sesionGalponCompartido);
 // Avisos al grupo interno de Telegram por cada acción importante (observa respuestas, no las altera).
 app.use(notificarGrupoMiddleware);
 // Vacía la caché de saldos tras cualquier escritura (pagos, cobros, notas, facturas, cruces).
