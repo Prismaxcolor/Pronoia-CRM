@@ -6,6 +6,7 @@ import { apiFetch } from '../../services/api-client';
 import { operacionGalpon } from '../../lib/operacion-galpon';
 import { hoyLocal, rangoDeAtajo } from '../../lib/rango-fechas';
 import { ControlSegmentado, EncabezadoPagina, SkeletonKpis, formatearFecha } from '../../components/ui';
+import { AccionEncabezadoContext } from '../../components/ui/encabezado-accion-context';
 import { useDashboardCarga } from '../dashboard/useDashboardCarga';
 import { ErrorDeBloque } from '../dashboard/DashboardComun';
 import { cargarInforme, tipoInforme, type Indicador, type InformeOperacion, type TipoInforme } from './operaciones-informe';
@@ -111,20 +112,20 @@ export default function VistaOperaciones({ children }: { children: ReactNode }) 
     return nueva;
   }, { replace: true });
 
-  return <>
-    <div className="mb-2 flex max-w-7xl justify-end print:hidden">
-      <div className="relative inline-flex">
-        <select
-          aria-label="Operación del informe"
-          value={vista}
-          onChange={e => setVista(e.target.value as Vista)}
-          className="min-h-10 cursor-pointer appearance-none rounded-lg border border-border bg-surface py-1.5 pl-3 pr-8 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 sm:min-h-8"
-        >
-          {opciones.map(opcion => <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>)}
-        </select>
-        <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" />
-      </div>
+  const selector = (
+    <div className="relative inline-flex print:hidden">
+      <select
+        aria-label="Operación del informe"
+        value={vista}
+        onChange={e => setVista(e.target.value as Vista)}
+        className="min-h-10 cursor-pointer appearance-none rounded-lg border border-border bg-surface py-1.5 pl-3 pr-8 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 sm:min-h-8"
+      >
+        {opciones.map(opcion => <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>)}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" />
     </div>
+  );
+  return <AccionEncabezadoContext.Provider value={selector}>
     {vista === 'pronoia' ? children : <div className="max-w-7xl space-y-5 motion-safe:animate-[content-in_0.25s_ease-out]">
       <EncabezadoPagina titulo={titulos[tipo]} subtitulo={vista === 'consolidado' ? 'Pronoia y ALCOVEN' : 'ALCOVEN'} />
       {pathname === '/metricas' && <ControlSegmentado etiquetaAria="Sección de Métricas"
@@ -144,5 +145,5 @@ export default function VistaOperaciones({ children }: { children: ReactNode }) 
       {principal && <Detalle nombre="Pronoia" dato={principal} />}
       {nueva && <Detalle nombre="ALCOVEN" dato={nueva} />}
     </div>}
-  </>;
+  </AccionEncabezadoContext.Provider>;
 }

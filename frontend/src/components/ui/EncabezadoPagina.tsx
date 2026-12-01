@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import BannerSinConexion from '../BannerSinConexion';
 import ControlColapsarTodo from './ControlColapsarTodo';
+import { AccionEncabezadoContext } from './encabezado-accion-context';
 
 /** CUÁNDO USARLO: arriba de CADA pantalla. Un solo título (h1), una línea que dice para qué sirve la pantalla y,
  *  a la derecha, las acciones principales (máximo una primaria). Las migas solo en pantallas de detalle. */
@@ -24,6 +25,7 @@ export interface EncabezadoPaginaProps {
 }
 
 function EncabezadoPagina({ titulo, subtitulo, imagen, acciones, migas, lecturas }: EncabezadoPaginaProps) {
+  const accionDeVista = useContext(AccionEncabezadoContext);
   return (
     <header className="mb-6">
       {migas && migas.length > 0 && (
@@ -48,7 +50,7 @@ function EncabezadoPagina({ titulo, subtitulo, imagen, acciones, migas, lecturas
             {subtitulo && <p className="mt-1 text-sm text-text-secondary">{subtitulo}</p>}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">{acciones}<ControlColapsarTodo /></div>
+        <div className="flex flex-wrap items-center gap-2">{acciones}{accionDeVista}<ControlColapsarTodo /></div>
       </div>
       {lecturas && <BannerSinConexion prefijos={lecturas} className="mt-3" />}
     </header>

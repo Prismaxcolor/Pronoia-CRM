@@ -40,7 +40,7 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
   }), `galpon:${id}:pronoia_token`)).toEqual({ principal: tokenPrincipal, galpon: 'alcoven-sintetico' });
 });
 
-test('compara compras manteniendo separadas las sesiones y las facturas', async ({ env: { context, page } }) => {
+test('integra el selector con las acciones y compara compras por operación', async ({ env: { context, page } }) => {
   await context.route('**/api/galpones-compartidos', route => route.fulfill({
     json: { galpones: [{ id, nombre: 'ALCOVEN', habilitado: true, gerentes: [] }] },
   }));
@@ -54,8 +54,12 @@ test('compara compras manteniendo separadas las sesiones y las facturas', async 
       items: [], total: alcoven ? 25 : 150, montoPagado: 0, estado: 'emitida', createdAt: '2026-11-30T12:00:00Z',
     }] } });
   });
+  await abrir(page, '/');
+  const fila = page.getByRole('link', { name: 'Registrar transformación' }).locator('..');
+  await expect(fila.getByRole('combobox', { name: 'Operación del informe' })).toBeVisible();
   await abrir(page, '/compras');
-  const filtro = page.getByRole('combobox', { name: 'Operación del informe' });
+  const cabecera = page.locator('main header').filter({ has: page.getByRole('heading', { name: 'Compras', exact: true }) });
+  const filtro = cabecera.getByRole('combobox', { name: 'Operación del informe' });
   await expect(filtro).toHaveValue('pronoia');
   await filtro.selectOption('alcoven');
   await expect(page.getByText('C-0091', { exact: true })).toBeVisible();
