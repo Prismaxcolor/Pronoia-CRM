@@ -34,6 +34,7 @@ export function ComparacionKpi({ cmp, formato }: ComparacionKpiProps) {
 
 export interface TarjetaKpiProps {
   titulo: string;
+  accionTitulo?: { ejecutar: () => void; activo: boolean };
   icono?: ReactNode;
   /** Explicación del "?": 1 a 3 frases cortas con qué muestra la cifra y cómo se calcula (qué se suma o compara, desde qué fecha, con unidad). */
   ayuda?: ReactNode;
@@ -58,7 +59,7 @@ export interface TarjetaKpiProps {
 
 /** Tarjeta de indicador: título + "?" + valor grande + subtítulo + (extras) + comparación. */
 function TarjetaKpi({
-  titulo, icono, ayuda, valor, unidad, subtitulo, children, comparacion, formatoDelta,
+  titulo, accionTitulo, icono, ayuda, valor, unidad, subtitulo, children, comparacion, formatoDelta,
   estado = 'listo', mensajeVacio = 'Sin datos en este periodo', tonoValor = 'normal',
 }: TarjetaKpiProps) {
   return (
@@ -66,7 +67,9 @@ function TarjetaKpi({
       <header className="mb-2 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-sm font-medium text-text-secondary">
           {icono && <span className="text-brand-600" aria-hidden="true">{icono}</span>}
-          {titulo}
+          {accionTitulo
+            ? <button type="button" className="text-brand-700 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-brand-400" aria-pressed={accionTitulo.activo} onClick={accionTitulo.ejecutar}>{titulo}</button>
+            : titulo}
         </h3>
         {ayuda && <InfoTooltip etiqueta={`Qué significa: ${titulo}`}>{ayuda}</InfoTooltip>}
       </header>

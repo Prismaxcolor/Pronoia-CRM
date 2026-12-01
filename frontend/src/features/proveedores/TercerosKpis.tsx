@@ -11,6 +11,7 @@ interface Props {
   tipo: TipoTercero;
   filas: readonly FilaTercero[];
   estadoSaldos: EstadoSaldos;
+  filtroPorPagar?: { ejecutar: () => void; activo: boolean };
   /** Segmento de la lista que se está viendo (p. ej. «nacionales»); va en el rótulo del saldo. */
   segmento?: string;
   /** Indicador adicional al final de la grilla (p. ej. lo que se debe a clientes, en la pantalla de Clientes). */
@@ -18,7 +19,7 @@ interface Props {
 }
 
 /** Los 4 indicadores de la lista. Son una foto de HOY (no hay periodo anterior con el cual comparar). */
-function TercerosKpis({ tipo, filas, estadoSaldos, segmento, extra }: Props) {
+function TercerosKpis({ tipo, filas, estadoSaldos, filtroPorPagar, segmento, extra }: Props) {
   const t = TEXTO_TERCERO[tipo];
   const r = resumenTerceros(filas);
   const vieja = antiguedadMasVieja(filas);
@@ -50,6 +51,7 @@ function TercerosKpis({ tipo, filas, estadoSaldos, segmento, extra }: Props) {
       />
       <TarjetaKpi
         titulo={textoSaldoPorSegmento(t.saldo, t.plural, segmento)}
+        accionTitulo={tipo === 'proveedor' && estadoSaldos === 'listo' ? filtroPorPagar : undefined}
         icono={<HandCoins size={16} />}
         ayuda={tipo === 'proveedor'
           ? 'Lo que se les debe pagar en total a los proveedores, en USD. De cada proveedor se toma lo facturado (facturas y notas de débito) menos lo pagado (pagos, adelantos y notas de crédito), y se suman solo los que quedan debiendo. Incluye todo el historial. Lo pagado de más se muestra aparte, no se resta.'

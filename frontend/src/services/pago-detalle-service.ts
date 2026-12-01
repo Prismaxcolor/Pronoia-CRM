@@ -41,6 +41,7 @@ export interface PagoDetalle {
   descripcion: string | null;
   comprobantes: string[];
   registradoPor: string | null;
+  registradoPorId?: string | null;
   /** Instante (timestamptz) en que se registró el pago/cobro. */
   registradoEn?: string | null;
   bancas: BancaPagoDetalle[];

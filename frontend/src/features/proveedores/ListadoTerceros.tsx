@@ -163,7 +163,11 @@ function ListadoTerceros(props: Props) {
       )}
 
       <section aria-label="Indicadores principales">
-        {cargando ? <SkeletonKpis /> : <TercerosKpis tipo={tipo} filas={filas} estadoSaldos={saldos.estado} segmento={segmento} extra={props.kpiExtra} />}
+        {cargando ? <SkeletonKpis /> : (
+          <TercerosKpis tipo={tipo} filas={filas} estadoSaldos={saldos.estado} segmento={segmento} extra={props.kpiExtra}
+            filtroPorPagar={{ activo: filtros.conSaldo === true, ejecutar: () => cambiar({ conSaldo: filtros.conSaldo !== true }) }}
+          />
+        )}
       </section>
 
       <Bloque

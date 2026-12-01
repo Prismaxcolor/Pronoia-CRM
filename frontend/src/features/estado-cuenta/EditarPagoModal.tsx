@@ -231,7 +231,8 @@ function EditarPagoModal({ tipo, pago, onClose, onGuardado }: Props) {
           </section>
         )}
 
-        <CampoLlaveEdicion entidadTipo={tipo} entidadId={pago.grupoId} valor={llave} onChange={setLlave} />
+        <CampoLlaveEdicion entidadTipo={tipo} entidadId={pago.grupoId} valor={llave} onChange={setLlave}
+          registro={{ autorId: pago.registradoPorId, creadoEn: pago.registradoEn }} />
 
         {error && <div className="bg-red-50 border border-red-200 rounded-lg p-3"><p className="text-red-600 text-sm">{error}</p></div>}
 

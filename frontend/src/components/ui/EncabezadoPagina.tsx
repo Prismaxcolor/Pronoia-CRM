@@ -15,6 +15,7 @@ export interface Miga {
 export interface EncabezadoPaginaProps {
   titulo: string;
   subtitulo?: string;
+  imagen?: ReactNode;
   /** Botones a la derecha (usa <BotonAccion/>). */
   acciones?: ReactNode;
   migas?: Miga[];
@@ -22,7 +23,7 @@ export interface EncabezadoPaginaProps {
   lecturas?: readonly string[];
 }
 
-function EncabezadoPagina({ titulo, subtitulo, acciones, migas, lecturas }: EncabezadoPaginaProps) {
+function EncabezadoPagina({ titulo, subtitulo, imagen, acciones, migas, lecturas }: EncabezadoPaginaProps) {
   return (
     <header className="mb-6">
       {migas && migas.length > 0 && (
@@ -40,9 +41,12 @@ function EncabezadoPagina({ titulo, subtitulo, acciones, migas, lecturas }: Enca
         </nav>
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">{titulo}</h1>
-          {subtitulo && <p className="mt-1 text-sm text-text-secondary">{subtitulo}</p>}
+        <div className="flex items-center gap-3">
+          {imagen}
+          <div>
+            <h1 className="text-2xl font-bold text-text-primary">{titulo}</h1>
+            {subtitulo && <p className="mt-1 text-sm text-text-secondary">{subtitulo}</p>}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">{acciones}<ControlColapsarTodo /></div>
       </div>

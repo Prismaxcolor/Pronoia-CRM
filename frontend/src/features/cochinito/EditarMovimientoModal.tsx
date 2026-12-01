@@ -218,7 +218,8 @@ function EditarMovimientoModal({ movimiento, bancas, onClose, onGuardado }: Prop
           <p className="rounded-lg border border-border bg-surface-alt p-3 text-xs text-text-secondary">{MENSAJE_IMAGENES_BLOQUEADAS}</p>
         )}
 
-        <CampoLlaveEdicion entidadTipo="movimiento_banca" entidadId={movimiento.id} valor={llave} onChange={setLlave} />
+        <CampoLlaveEdicion entidadTipo="movimiento_banca" entidadId={movimiento.id} valor={llave} onChange={setLlave}
+          registro={{ autorId: movimiento.registradoPor, creadoEn: movimiento.creadoEn }} />
 
         {error && <div className="bg-red-50 border border-red-200 rounded-lg p-3"><p className="text-red-600 text-sm">{error}</p></div>}
 

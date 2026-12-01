@@ -9,6 +9,7 @@ import {
   type TipoEntidad,
 } from '../../services/estado-cuenta-service';
 import { useAuth } from '../../hooks/use-auth-context';
+import AvatarTercero from '../proveedores/AvatarTercero';
 import { useToast } from '../../hooks/use-toast-context';
 import PagoCobroModal from './PagoCobroModal';
 import NotaAjusteModal from './NotaAjusteModal';
@@ -223,6 +224,7 @@ function EstadoCuentaPage({ tipo }: Props) {
           migas={[{ etiqueta: etiquetaEntidad, to: volverA }, { etiqueta: estado.entidad.nombre }]}
           titulo="Estado de cuenta"
           subtitulo={estado.entidad.nombre}
+          imagen={estado.entidad.imagenUrl && <AvatarTercero nombre={estado.entidad.nombre} imagenUrl={estado.entidad.imagenUrl} />}
           acciones={(
             <div className="print:hidden flex flex-wrap items-center gap-2">
               {puedeAjustar && (

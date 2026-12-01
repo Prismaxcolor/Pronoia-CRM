@@ -82,6 +82,7 @@ export interface PagoDetalle {
   descripcion: string | null;
   comprobantes: string[];
   registradoPor: string | null;
+  registradoPorId?: string | null;
   /** Instante (timestamptz) en que se registró el pago/cobro; null en cruces o si la fila no lo trae. */
   registradoEn?: string | null;
   bancas: BancaPagoDetalle[];
@@ -222,6 +223,7 @@ export async function obtenerPagoDetalle(
     descripcion: filaDescripcion.descripcion,
     comprobantes,
     registradoPor: nombreRegistradoPor,
+    registradoPorId: propias.every(f => f.registrado_por === registradoPorId && !!f.creado_en) ? registradoPorId : null,
     registradoEn: propias.map(f => f.creado_en).filter((x): x is string => !!x).sort()[0] ?? null,
     bancas: propias.map(f => aBancaPagoDetalle(f, visible(f), nombrePorBancaId, comisiones.get(f.id) ?? null)),
     totalUsd,

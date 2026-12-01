@@ -47,7 +47,7 @@ export interface EntradaEstadoCuenta {
 }
 
 export interface EstadoCuenta {
-  entidad: { id: string; tipo: TipoEntidad; nombre: string };
+  entidad: { id: string; tipo: TipoEntidad; nombre: string; imagenUrl?: string | null };
   entradas: EntradaEstadoCuenta[];
   /** Del periodo consultado (con rango de fechas, solo lo ocurrido dentro del rango). */
   totales: { facturado: number; pagado: number; saldo: number };

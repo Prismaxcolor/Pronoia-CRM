@@ -168,7 +168,7 @@ export async function editarPagoCobro(
   // El cargo de comisión cuelga del movimiento (comision_de_id, ON DELETE RESTRICT): la RPC contable fallaría por FK.
   if (contable && (await grupoLlevaComision(grupoId))) return { error: MSG_PAGO_CON_COMISION, codigo: 409 };
 
-  const auth = await autorizarEdicion(actor, tipo, grupoId);
+  const auth = await autorizarEdicion(actor, tipo, grupoId, { autorId: antes.registradoPorId, creadoEn: antes.registradoEn });
   if (!auth.ok) return { error: auth.error, codigo: auth.codigo };
 
   const { error } = contable

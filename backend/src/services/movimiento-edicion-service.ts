@@ -150,7 +150,7 @@ export async function editarMovimientoBanca(
   if (antes.mesaCambistaId && esEdicionContableMovimiento(input)) return { error: MSG_MESA_SIN_CAMBIOS_CONTABLES, codigo: 409 };
   if (antes.comisionBancaria != null && esEdicionContableMovimiento(input)) return { error: MSG_COMISION_SIN_CAMBIOS_CONTABLES, codigo: 409 };
 
-  const auth = await autorizarEdicion(actor, 'movimiento_banca', id);
+  const auth = await autorizarEdicion(actor, 'movimiento_banca', id, { autorId: antes.registradoPor, creadoEn: antes.creadoEn });
   if (!auth.ok) return { error: auth.error, codigo: auth.codigo };
 
   const { error } = esEdicionContableMovimiento(input)

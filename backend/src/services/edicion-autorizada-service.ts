@@ -9,6 +9,7 @@ import {
 import type { EntidadConLlave } from '../utils/auditoria.js';
 import type { RolUsuario } from '../utils/permisos.js';
 import { logger } from '../utils/logger.js';
+import { finDeEdicionReciente } from '../../../shared/edicion-reciente.js';
 
 /** Quién ejecuta la edición y, si aplica, la llave que presenta. */
 export interface ActorEdicion {
@@ -52,7 +53,8 @@ export async function esSuperadminEnBd(userId: string): Promise<boolean> {
 export async function autorizarEdicion(
   actor: ActorEdicion,
   entidadTipo: EntidadConLlave,
-  entidadId: string
+  entidadId: string,
+  registro?: { autorId?: string | null; creadoEn?: string | null }
 ): Promise<AutorizacionEdicion> {
   if (!llaveEdicionActiva()) {
     return { ok: true, autorizadoPor: null, liberar: SIN_LIBERAR };
@@ -64,6 +66,9 @@ export async function autorizarEdicion(
     return { ok: false, codigo: 403, error: 'Usuario no encontrado o inactivo.' };
   }
   if (!edicionRequiereLlave(vigente.rol)) {
+    return { ok: true, autorizadoPor: null, liberar: SIN_LIBERAR };
+  }
+  if (!actor.llave && registro && finDeEdicionReciente(registro.autorId, registro.creadoEn, actor.userId) !== null) {
     return { ok: true, autorizadoPor: null, liberar: SIN_LIBERAR };
   }
   if (!actor.llave) {

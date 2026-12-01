@@ -18,8 +18,10 @@ import type { CategoriaDeNota } from '../utils/categoria-nota.js';
 import { categoriasParaNotas, leerConCategoria } from './categoria-nota-service.js';
 import { diaNegocio, inicioDiaNegocio, finDiaNegocio } from '../utils/fecha-negocio.js';
 import { sinTextoCombinado } from '../utils/descripcion-pago.js';
+import { esColumnaInexistente } from '../utils/migracion-pendiente.js';
 
 export type TipoEntidad = 'proveedor' | 'cliente';
+type EntidadEstadoCuenta = { id: string; tipo: TipoEntidad; nombre: string; imagenUrl?: string | null };
 
 /** Duplicado intencional de factura-service.ts (mismo patrón que formatCodigoPesaje). */
 function formatCodigo(tipoEntidad: TipoEntidad, numero: number): string {
@@ -83,7 +85,7 @@ export interface PeriodoEstadoCuenta {
 }
 
 export interface EstadoCuenta {
-  entidad: { id: string; tipo: TipoEntidad; nombre: string };
+  entidad: EntidadEstadoCuenta;
   entradas: EntradaEstadoCuenta[];
   /** Del periodo consultado: con rango de fechas es solo lo ocurrido dentro del rango; sin rango, todo el historial. */
   totales: { facturado: number; pagado: number; saldo: number };
@@ -236,7 +238,7 @@ export function ordenarPorCreacion(entradas: EntradaEstadoCuenta[]): EntradaEsta
  * operación (ver agruparPagos) — acá 1 elemento = 1 línea del estado de cuenta.
  */
 export function construirEstadoCuenta(
-  entidad: { id: string; tipo: TipoEntidad; nombre: string },
+  entidad: EntidadEstadoCuenta,
   facturas: FacturaCruda[],
   pagos: PagoCrudo[],
   notas: NotaCruda[] = [],
@@ -346,11 +348,12 @@ export async function obtenerEstadoCuenta(
   const columnaEntidad = esProveedor ? 'proveedor_id' : 'cliente_id';
   const tipoMovAbono = esProveedor ? 'egreso' : 'ingreso';
 
-  const { data: entidad, error: errEnt } = await supabaseAdmin
-    .from(tablaEntidad)
-    .select('id, nombre')
-    .eq('id', id)
-    .maybeSingle();
+  const leerEntidad = (columnas: string) => supabaseAdmin.from(tablaEntidad).select(columnas).eq('id', id)
+    .maybeSingle<{ id: string; nombre: string; imagen_url?: string | null }>();
+  const conImagen = await leerEntidad('id, nombre, imagen_url');
+  const { data: entidad, error: errEnt } = esColumnaInexistente(conImagen.error, 'imagen_url')
+    ? await leerEntidad('id, nombre')
+    : conImagen;
   if (errEnt || !entidad) return null;
   if (esProveedor && !(await proveedorVisible(id))) return null; // proveedor oculto: igual que si no existiera
 
@@ -459,7 +462,9 @@ export async function obtenerEstadoCuenta(
     categoria: n.categoria_id ? (categoriaPorId.get(n.categoria_id) ?? null) : null,
   }));
 
-  const delPeriodo = construirEstadoCuenta({ id: entidad.id, tipo: tipoEntidad, nombre: entidad.nombre }, facturas, pagos, notas, datosCruceConNotas);
+  const delPeriodo = construirEstadoCuenta({
+    id: entidad.id, tipo: tipoEntidad, nombre: entidad.nombre, ...(entidad.imagen_url ? { imagenUrl: entidad.imagen_url } : {}),
+  }, facturas, pagos, notas, datosCruceConNotas);
   if (!desde && !hasta) return delPeriodo;
   // Con rango también se calcula la cuenta completa para mostrar el saldo real de hoy.
   const completo = await obtenerEstadoCuenta(tipoEntidad, id, undefined, undefined, permitidas);
