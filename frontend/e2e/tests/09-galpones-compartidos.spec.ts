@@ -117,3 +117,39 @@ test('el gerente entra a ALCOVEN y crea una cuenta sin grupo de Telegram', async
   await expect(page.getByText('Cuenta creada.', { exact: true })).toBeVisible();
   await expect(dialogo).toHaveCount(0);
 });
+
+test('Wallet principal envía a ALCOVEN y conserva la referencia al reintentar', async ({ env: { context, page } }) => {
+  const origen = '525d6ed7-8aa0-4da7-aa91-e64480c08ae4';
+  const destino = 'dec59db1-c881-4402-a817-5623a3fb6fa9';
+  const intentos: Array<{ intento: string; origen: string; destino: string; monto: number }> = [];
+  await context.route(/\/api\/cochinito\/bancas(?:\?|$)/, route => route.fulfill({ json: { bancas: [{
+    id: origen, nombre: 'Caja Pronoia', tipo: 'efectivo', saldo: 125, moneda: 'USD', descripcion: '', archivada: false,
+  }] } }));
+  await context.route('**/api/galpones-compartidos/envio-alcoven', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { cajas: [
+      { id: destino, nombre: 'Caja ALCOVEN', moneda: 'USD' }, { id, nombre: 'Caja en bolívares', moneda: 'VES' },
+    ] } });
+    const envio = route.request().postDataJSON();
+    intentos.push(envio);
+    if (intentos.length === 1) return route.fulfill({ status: 503, json: { error: 'No se pudo confirmar el envío.' } });
+    return route.fulfill({ status: 200, json: { id: envio.intento } });
+  });
+
+  await abrir(page, '/wallet');
+  await page.getByRole('button', { name: 'Enviar a ALCOVEN' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Enviar fondos a ALCOVEN' });
+  await dialogo.getByLabel('Cuenta de origen en Pronoia').selectOption(origen);
+  await expect(dialogo.getByLabel('Cuenta de destino en ALCOVEN').locator(`option[value="${id}"]`)).toHaveCount(0);
+  await dialogo.getByLabel('Cuenta de destino en ALCOVEN').selectOption(destino);
+  await dialogo.getByLabel('Monto USD').fill('12,50');
+  await dialogo.getByRole('button', { name: 'Registrar envío' }).click();
+  await expect(dialogo.getByRole('alert')).toContainText('No se pudo confirmar');
+  await dialogo.getByRole('button', { name: 'Cerrar' }).click();
+  await abrir(page, '/wallet');
+  await page.getByRole('button', { name: 'Enviar a ALCOVEN' }).click();
+  await dialogo.getByRole('button', { name: 'Reintentar envío' }).click();
+  await expect(page.getByText('Envío a ALCOVEN registrado en ambas Wallets.')).toBeVisible();
+  expect(intentos).toHaveLength(2);
+  expect(intentos[0]).toMatchObject({ origen, destino, monto: 12.5 });
+  expect(intentos[1]).toEqual(intentos[0]);
+});

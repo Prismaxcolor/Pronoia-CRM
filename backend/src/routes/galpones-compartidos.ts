@@ -17,6 +17,7 @@ import { NOMBRE_ARCHIVO_GALPON } from '../utils/galpon-archivos.js';
 import { detectarFormatoImagen, infoFormatoImagen, mimeCoincideConFirma } from '../utils/firma-imagen.js';
 import { esObjetoInexistente } from '../utils/migracion-pendiente.js';
 import { esRutaFotoPacking } from '../utils/packing-list-fotos.js';
+import { logger } from '../utils/logger.js';
 
 const router = Router();
 const claveGerente = z.string().min(12).refine(p => Buffer.byteLength(p) <= 72, 'La contraseña ocupa más de 72 bytes.');
@@ -39,6 +40,42 @@ router.get('/', requireAuth, requireSuperadmin(), async (req, res) => {
   }
   if (error || !Array.isArray(data)) { res.sendStatus(404); return; }
   res.json({ galpones: data });
+});
+
+const envioAlcoven = z.object({
+  intento: z.string().uuid(),
+  origen: z.string().uuid(),
+  destino: z.string().uuid(),
+  monto: z.number().finite().positive().max(1_000_000_000_000),
+});
+
+router.get('/envio-alcoven', requireAuth, requireSuperadmin(), async (req, res) => {
+  const { data, error } = await supabaseAdmin.rpc('listar_cajas_envio_alcoven', { p_usuario: req.user!.sub });
+  if (error) { res.status(503).json({ error: 'Los envíos a ALCOVEN aún no están disponibles.' }); return; }
+  if (!Array.isArray(data)) { res.sendStatus(404); return; }
+  res.json({ cajas: data });
+});
+
+router.post('/envio-alcoven', requireAuth, requireSuperadmin(), validateBody(envioAlcoven), async (req, res) => {
+  const { intento, origen, destino, monto } = req.body as z.infer<typeof envioAlcoven>;
+  const { data, error } = await supabaseAdmin.rpc('enviar_fondos_alcoven', {
+    p_usuario: req.user!.sub, p_intento: intento, p_origen: origen, p_destino: destino, p_monto: monto,
+  });
+  switch (data) {
+    case 'enviado': case 'repetido':
+      res.status(data === 'enviado' ? 201 : 200).json({ id: intento }); return;
+    case 'monto_invalido': res.status(400).json({ error: 'Indica un monto positivo con hasta dos decimales.' }); return;
+    case 'sin_acceso': res.status(403).json({ error: 'No tienes autorización para enviar fondos a ALCOVEN.' }); return;
+    case 'origen_invalido': case 'destino_invalido':
+      res.status(409).json({ error: 'Selecciona dos cuentas activas.' }); return;
+    case 'monedas_distintas': res.status(409).json({ error: 'Las dos cuentas deben tener la misma moneda.' }); return;
+    case 'saldo_insuficiente': res.status(409).json({ error: 'La cuenta de origen no tiene saldo suficiente.' }); return;
+    case 'intento_reusado': res.status(409).json({ error: 'Esta referencia ya corresponde a otro envío.' }); return;
+    default: {
+      if (error) logger.error({ evento: 'envio_alcoven_fallido', code: error.code, mensaje: error.message });
+      res.status(503).json({ error: 'No se pudo confirmar el envío. Reintenta con la misma referencia.' });
+    }
+  }
 });
 
 router.post('/:id/sesion', validarUuidParam('id'), requireAuth, requireSuperadmin(), async (req, res) => {

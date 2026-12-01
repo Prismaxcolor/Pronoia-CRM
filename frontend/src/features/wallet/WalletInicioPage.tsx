@@ -14,6 +14,7 @@ import { AtajosInicio, BarraSeleccion, PildoraSeleccion, ResumenSaldo } from './
 import RegistrosRecientes from './RegistrosRecientes';
 import TileCuenta from './TileCuenta';
 import TendenciaSaldoInicio from './saldo/TendenciaSaldoInicio';
+import EnviarFondosAlcoven from './EnviarFondosAlcoven';
 import { useTercerosCuentas } from './useTercerosCuentas';
 import { useCuentasWallet } from './useCuentasWallet';
 import { useGestionCuentas, type GestionCuentas } from './useGestionCuentas';
@@ -140,7 +141,8 @@ function WalletInicioPage() {
   return (
     <div>
       {tienePermiso('cochinito', 'crear') && (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
+          <EnviarFondosAlcoven cuentas={cuentas} onEnviado={alCrear} />
           <BotonAccion soloEnLinea icono={<Plus size={16} />} onClick={() => setRegistrando(true)}>Nuevo movimiento</BotonAccion>
         </div>
       )}
