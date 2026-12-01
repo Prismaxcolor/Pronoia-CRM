@@ -14,6 +14,8 @@ La sesión también permite consultar y crear catálogos, almacenes, bancas, cat
 
 `GET /api/galpones-compartidos` devuelve al dueño los nombres, estados y gerentes activos del registro. En el piloto se habilita la consulta con `migration_galpones_base_compartida_panel.sql`, después de instalar el registro de control. La consulta exige la sesión principal de Jesús y la designación de dueño registrada en la base.
 
+Después de preparar cada esquema de prueba, ejecuta `psql -v galpon=<UUID> -f docs/sql/verificar_esquema_galpon.sql`. La consulta de solo lectura comprueba los permisos del rol, las dependencias entre esquemas y que las funciones del galpón se ejecuten con los privilegios de la sesión. También revisa el acceso del rol a funciones privilegiadas de otras operaciones. Completa esta comprobación con pruebas HTTP de lectura, escritura y revocación.
+
 ## Diseño histórico con instancias independientes
 
 El panel del dueño aparece en **Inventario → Almacenes** al configurar la administración central. El botón habitual de nuevo almacén sigue creando almacenes de la operación actual. El botón del panel nuevo toma un destino aislado preparado y arranca su operación desde cero. Los nombres de galpón son únicos sin distinguir mayúsculas. Reintentar con el mismo nombre continúa la reserva anterior.
