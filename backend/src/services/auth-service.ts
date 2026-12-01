@@ -17,6 +17,7 @@ export interface UsuarioRow {
   activo: boolean;
   password_hash: string;
   creado_en: string;
+  galpon_compartido_exclusivo?: boolean;
   /** Ausente mientras no se aplique la migración de tema_marca (select '*'). */
   tema_marca?: unknown;
   /** Ausentes mientras no se aplique migration_users_telegram.sql. */
@@ -121,7 +122,7 @@ export async function login(email: string, password: string): Promise<AuthResult
   if (error || !data) return null;
 
   const row = data as UsuarioRow;
-  if (!row.activo) return null;
+  if (!row.activo || row.galpon_compartido_exclusivo) return null;
 
   const ok = await verificarPassword(row.email, password, row.password_hash);
   if (!ok) return null;
@@ -207,6 +208,6 @@ export async function sesionPorUserId(id: string): Promise<AuthResult | null> {
 
   if (error || !data) return null;
   const row = data as UsuarioRow;
-  if (!row.activo) return null;
+  if (!row.activo || row.galpon_compartido_exclusivo) return null;
   return { token: firmarToken(row), usuario: toPublico(row) };
 }

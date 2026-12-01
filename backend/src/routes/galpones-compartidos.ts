@@ -1,0 +1,154 @@
+import { Router } from 'express';
+import { randomBytes, randomUUID } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { supabaseAdmin } from '../config/supabase.js';
+import { requireAuth, requireSuperadmin } from '../middlewares/require-auth.js';
+import { validarUuidParam } from '../middlewares/validate-uuid-param.js';
+import { loginLimiter } from '../middlewares/rate-limit.js';
+import { validateBody } from '../middlewares/validate.js';
+import { loginSchema } from '../schemas/auth.js';
+import { listarCatalogoGalpon } from '../services/producto-service.js';
+import {
+  clienteCatalogoGalpon, comprobarAmbitoGalpon, firmarSesionGalpon, leerSesionGalpon, nombreGalpon, type AmbitoGalpon,
+} from '../services/sesion-galpon-compartido.js';
+import { subirArchivoMiddleware } from './uploads.js';
+import { NOMBRE_ARCHIVO_GALPON } from '../utils/galpon-archivos.js';
+import { detectarFormatoImagen, infoFormatoImagen, mimeCoincideConFirma } from '../utils/firma-imagen.js';
+import { esObjetoInexistente } from '../utils/migracion-pendiente.js';
+
+const router = Router();
+const claveGerente = z.string().min(12).refine(p => Buffer.byteLength(p) <= 72, 'La contraseña ocupa más de 72 bytes.');
+const loginGerente = loginSchema.extend({ password: claveGerente });
+const altaGerente = loginGerente.extend({
+  nombre: z.string().trim().min(1).max(80),
+});
+const credencial = z.object({ usuario: z.string().uuid(), hash: z.string() });
+const HASH_FICTICIO = '$2b$10$woLwBG6Ly5Jk7G3TbgvQ9eKvGmtD3Vf.8hU.PXVoeQgYPTVOMTLXS';
+router.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+router.post('/:id/sesion', validarUuidParam('id'), requireAuth, requireSuperadmin(), async (req, res) => {
+  const ambito = { sub: req.user!.sub, galpon: String(req.params.id).toLowerCase() };
+  try {
+    if (await comprobarAmbitoGalpon(ambito) !== 'duenio') {
+      res.status(404).json({ error: 'Galpón no disponible.' });
+      return;
+    }
+    res.json({ token: firmarSesionGalpon(ambito) });
+  } catch {
+    res.status(503).json({ error: 'No se pudo verificar el acceso al galpón.' });
+  }
+});
+
+router.post('/:id/gerentes', validarUuidParam('id'), requireAuth, requireSuperadmin(), validateBody(altaGerente), async (req, res) => {
+  const galpon = String(req.params.id).toLowerCase();
+  const ambito = { sub: req.user!.sub, galpon };
+  if (await comprobarAmbitoGalpon(ambito).catch(() => null) !== 'duenio') {
+    res.status(404).json({ error: 'Galpón no disponible.' });
+    return;
+  }
+  const [hashGalpon, hashPrincipal] = await Promise.all([
+    bcrypt.hash(req.body.password, 10),
+    bcrypt.hash(randomBytes(32).toString('hex'), 10),
+  ]);
+  const { data, error } = await supabaseAdmin.rpc('asignar_gerente_galpon', {
+    p_duenio: ambito.sub, p_galpon: galpon, p_nombre: req.body.nombre, p_email: req.body.email,
+    p_hash_galpon: hashGalpon, p_hash_principal: hashPrincipal,
+  });
+  if (error) { res.status(503).json({ error: 'No se pudo asignar el gerente.' }); return; }
+  if (data?.estado === 'asignado') { res.status(201).json({ id: data.id }); return; }
+  if (data?.estado === 'limite') { res.status(409).json({ error: 'Este galpón ya tiene dos gerentes.' }); return; }
+  if (data?.estado === 'duplicado') { res.status(409).json({ error: 'El correo ya está registrado.' }); return; }
+  res.status(404).json({ error: 'Galpón no disponible.' });
+});
+
+router.post('/:id/gerentes/:gerente/retirar', validarUuidParam('id'), validarUuidParam('gerente'), requireAuth, requireSuperadmin(), async (req, res) => {
+  const { data, error } = await supabaseAdmin.rpc('retirar_gerente_galpon', {
+    p_duenio: req.user!.sub, p_galpon: String(req.params.id).toLowerCase(), p_gerente: String(req.params.gerente),
+  });
+  if (error && !esObjetoInexistente(error)) { res.status(503).json({ error: 'No se pudo retirar el acceso.' }); return; }
+  res.sendStatus(data ? 204 : 404);
+});
+
+router.post('/:id/login', validarUuidParam('id'), loginLimiter, validateBody(loginGerente), async (req, res) => {
+  const galpon = String(req.params.id).toLowerCase();
+  const { data, error } = await supabaseAdmin.rpc('credencial_gerente_galpon', {
+    p_galpon: galpon, p_email: req.body.email,
+  });
+  if (error && !esObjetoInexistente(error)) { res.status(503).json({ error: 'No se pudo verificar la sesión.' }); return; }
+  const acceso = credencial.safeParse(data);
+  const coincide = await bcrypt.compare(req.body.password, acceso.success ? acceso.data.hash : HASH_FICTICIO);
+  if (!acceso.success || !coincide) { res.status(401).json({ error: 'Credenciales inválidas.' }); return; }
+  res.json({ token: firmarSesionGalpon({ sub: acceso.data.usuario, galpon }) });
+});
+
+router.use('/:id', validarUuidParam('id'), async (req, res, next) => {
+  const autorizacion = req.get('authorization');
+  const ambito = autorizacion?.startsWith('Bearer ') ? leerSesionGalpon(autorizacion.slice(7)) : null;
+  if (!ambito || ambito.galpon !== String(req.params.id).toLowerCase()) {
+    res.status(401).json({ error: 'Sesión de galpón inválida.' });
+    return;
+  }
+  try {
+    if (!(await comprobarAmbitoGalpon(ambito))) {
+      res.status(403).json({ error: 'No tienes acceso a este galpón.' });
+      return;
+    }
+    res.locals.ambitoGalpon = ambito;
+    next();
+  } catch {
+    res.status(503).json({ error: 'No se pudo verificar el acceso al galpón.' });
+  }
+});
+
+router.get('/:id/productos', async (_req, res) => {
+  try {
+    const productos = await listarCatalogoGalpon(clienteCatalogoGalpon(res.locals.ambitoGalpon as AmbitoGalpon));
+    res.json({ productos });
+  } catch {
+    res.status(503).json({ error: 'No se pudo consultar el catálogo del galpón.' });
+  }
+});
+
+async function almacenamientoPrivado(ambito: AmbitoGalpon) {
+  const nombre = nombreGalpon(ambito);
+  const { data, error } = await supabaseAdmin.storage.getBucket(nombre);
+  if (error || data?.public !== false) return null;
+  return supabaseAdmin.storage.from(nombre);
+}
+
+router.post('/:id/comprobantes', subirArchivoMiddleware, async (req, res) => {
+  if (!req.file || !mimeCoincideConFirma(req.file.mimetype, req.file.buffer)) {
+    res.status(400).json({ error: 'Sube una imagen válida en formato JPG, PNG o WEBP.' });
+    return;
+  }
+  const formato = detectarFormatoImagen(req.file.buffer);
+  if (!formato) { res.sendStatus(400); return; }
+  const info = infoFormatoImagen(formato);
+  const ambito = res.locals.ambitoGalpon as AmbitoGalpon;
+  const storage = await almacenamientoPrivado(ambito);
+  const nombre = `${randomUUID()}.${info.extension}`;
+  if (!storage || (await storage.upload(nombre, req.file.buffer, { contentType: info.mime, upsert: false })).error) {
+    res.status(503).json({ error: 'No se pudo guardar el comprobante privado.' });
+    return;
+  }
+  res.status(201).json({ ruta: `/api/galpones-compartidos/${ambito.galpon}/comprobantes/${nombre}` });
+});
+
+router.get('/:id/comprobantes/:nombre', async (req, res) => {
+  const nombre = String(req.params.nombre);
+  if (!NOMBRE_ARCHIVO_GALPON.test(nombre)) { res.sendStatus(404); return; }
+  const storage = await almacenamientoPrivado(res.locals.ambitoGalpon as AmbitoGalpon);
+  if (!storage) { res.sendStatus(404); return; }
+  const { data, error } = await storage.download(nombre);
+  if (error || !data) { res.sendStatus(404); return; }
+  const contenido = Buffer.from(await data.arrayBuffer());
+  const formato = detectarFormatoImagen(contenido);
+  if (!formato) { res.sendStatus(404); return; }
+  res.set('Cache-Control', 'private, no-store').type(infoFormatoImagen(formato).mime).send(contenido);
+});
+
+export default router;

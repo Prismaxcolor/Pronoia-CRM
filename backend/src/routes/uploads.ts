@@ -63,7 +63,7 @@ function resolverTipo(req: Request, res: Response, next: NextFunction) {
   requirePermiso(tipo.recurso, tipo.accion)(req, res, next);
 }
 
-function subirArchivoMiddleware(req: Request, res: Response, next: NextFunction) {
+export function subirArchivoMiddleware(req: Request, res: Response, next: NextFunction) {
   upload.single('file')(req, res, err => {
     if (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Archivo inválido.' });

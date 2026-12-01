@@ -174,6 +174,12 @@ export async function listarProductos(): Promise<ProductoPublico[]> {
   return (data as unknown as ProductoRow[]).map(toPublico);
 }
 
+export async function listarCatalogoGalpon(cliente: Pick<ReturnType<typeof supabaseAdmin.schema>, 'from'>): Promise<ProductoPublico[]> {
+  const { data, error } = await cliente.from('productos').select(SELECT_PRODUCTO).order('orden', { ascending: true });
+  if (error || !data) throw new Error('No se pudo leer el catálogo del galpón.');
+  return (data as unknown as ProductoRow[]).map(toPublico);
+}
+
 export async function crearProducto(
   input: CrearProductoInput & MetaOperacion,
   creadoPor: string

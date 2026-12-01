@@ -1,5 +1,17 @@
 # Galpones con administración propia
 
+## Integración en una base compartida
+
+El diseño para la misma URL mantiene el esquema `public` para el principal. Las migraciones `migration_galpones_base_compartida_control.sql`, `migration_galpones_base_compartida_acceso.sql` y `migration_galpones_base_compartida_gerentes.sql` definen membresías, verificación de ámbito en PostgREST y credenciales exclusivas de gerente. El ensayo conecta la comprobación en una instancia local de PostgREST y registra los esquemas de prueba. El SQL por sí solo no conecta la comprobación de producción.
+
+En el ensayo, cada esquema y su rol PostgreSQL se llaman `galpon_` más el UUID del galpón sin guiones. El rol es `NOLOGIN`, `NOINHERIT` y `NOBYPASSRLS`. Solo `authenticator` puede cambiar a ese rol. El rol recibe permiso de lectura sobre `productos`, `tipos_material` y `producto_lotes` en su propio esquema. Se revoca el acceso directo al esquema para `public`, `anon`, `authenticated` y `service_role`, y se revoca cualquier ejecución implícita de funciones copiadas. Si el hook falta, la consulta del catálogo se rechaza en la base.
+
+La sesión de ensayo se crea con `POST /api/galpones-compartidos/:id/sesion` desde la cuenta principal del dueño. El dueño asigna y retira gerentes mediante `POST /api/galpones-compartidos/:id/gerentes` y `POST /api/galpones-compartidos/:id/gerentes/:gerente/retirar`. El gerente inicia sesión en `POST /api/galpones-compartidos/:id/login`. La autenticación principal rechaza la cuenta exclusiva.
+
+Con el token de galpón, las rutas que se prueban son `GET /api/galpones-compartidos/:id/productos`, `POST /api/galpones-compartidos/:id/comprobantes` y `GET /api/galpones-compartidos/:id/comprobantes/:nombre`. El bucket debe ser privado y tiene el mismo nombre que el esquema. El token se presenta como Bearer también para descargar la imagen. La API comprueba la membresía vigente en cada petición. El panel operativo, la conexión al inicio habitual y el resto de módulos están pendientes de integración.
+
+## Diseño histórico con instancias independientes
+
 El panel del dueño aparece en **Inventario → Almacenes** al configurar la administración central. El botón habitual de nuevo almacén sigue creando almacenes de la operación actual. El botón del panel nuevo toma un destino aislado preparado y arranca su operación desde cero. Los nombres de galpón son únicos sin distinguir mayúsculas. Reintentar con el mismo nombre continúa la reserva anterior.
 
 ## Preparar un destino

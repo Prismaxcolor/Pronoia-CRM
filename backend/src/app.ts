@@ -51,6 +51,7 @@ import { notificarGrupoMiddleware } from './middlewares/notificar-grupo.js';
 import { invalidarSaldosMiddleware } from './middlewares/invalidar-saldos.js';
 import { operacionesClienteLimiter } from './middlewares/rate-limit.js';
 import asistenteRouter from './routes/asistente.js';
+import galponesCompartidosRouter from './routes/galpones-compartidos.js';
 
 const app = express();
 
@@ -136,6 +137,7 @@ app.use('/api/citas', citasRouter);
 app.use('/api/almacenes', almacenesRouter);
 app.use('/api/galpones-administrados', gestionGalponesRouter);
 app.use('/api/galpon-instancia', instanciaGalponRouter);
+app.use('/api/galpones-compartidos', galponesCompartidosRouter);
 app.use('/api/traslados', trasladosRouter);
 app.use('/api/packing-lists', packingListsRouter);
 app.use('/api/exportaciones', exportacionesRouter);
