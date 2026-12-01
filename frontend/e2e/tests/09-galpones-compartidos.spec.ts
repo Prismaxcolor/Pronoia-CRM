@@ -55,11 +55,12 @@ test('compara compras manteniendo separadas las sesiones y las facturas', async 
     }] } });
   });
   await abrir(page, '/compras');
-  const filtro = page.getByRole('radiogroup', { name: 'Operación del informe' });
-  await filtro.getByRole('radio', { name: 'Solo ALCOVEN' }).click();
+  const filtro = page.getByRole('combobox', { name: 'Operación del informe' });
+  await expect(filtro).toHaveValue('pronoia');
+  await filtro.selectOption('alcoven');
   await expect(page.getByText('C-0091', { exact: true })).toBeVisible();
   await expect(page.getByText('C-0861', { exact: true })).toHaveCount(0);
-  await filtro.getByRole('radio', { name: 'Pronoia + ALCOVEN' }).click();
+  await filtro.selectOption('consolidado');
   await expect(page.getByText('175 USD', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('C-0091', { exact: true })).toBeVisible();
   await expect(page.getByText('C-0861', { exact: true })).toBeVisible();
