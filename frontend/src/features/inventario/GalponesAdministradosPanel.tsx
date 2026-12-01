@@ -105,11 +105,11 @@ function GalponAdministrado({ galpon, compartido, despuesDeCrear }: { galpon: Ga
             });
           }}>Retirar acceso</button>
         </div>)}
-        {gerentes.length < 2 && <form onSubmit={alta} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1.2fr_1fr_auto]">
+        {gerentes.length < 2 && <form onSubmit={alta} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1.2fr_1fr]">
           <label className="text-sm">Nombre<input name="nombre" className={campo} required maxLength={80} /></label>
           <label className="text-sm">Correo<input name="email" className={campo} type="email" required maxLength={254} /></label>
           <label className="text-sm">Contraseña inicial<input name="password" className={campo} type="password" required minLength={12} autoComplete="new-password" /></label>
-          <button className={`${accion} justify-self-start font-medium`} disabled={ocupado}>Asignar gerente</button>
+          <button className={`${accion} justify-self-start font-medium sm:col-start-1`} disabled={ocupado}>Asignar gerente</button>
         </form>}
       </div>}
     </li>
