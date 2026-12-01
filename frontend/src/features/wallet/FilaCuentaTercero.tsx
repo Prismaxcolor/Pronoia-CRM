@@ -1,3 +1,4 @@
+import { nombreOperacion } from '../../lib/operacion-galpon';
 import { Link } from 'react-router-dom';
 import { FileText, HandCoins } from 'lucide-react';
 import { Insignia } from '../../components/ui';
@@ -34,7 +35,7 @@ function FilaCuentaTercero({ tercero, enmascarar }: Props) {
           </span>
           <span className={`block truncate text-2xl font-bold tabular-nums ${negativo ? 'text-w-negativo' : ''}`}>
             {enmascarar ? MONTO_OCULTO : formatearMonto(tercero.saldoUsd, 'USD')}
-            {negativo && <span className="sr-only"> (saldo negativo: Pronoia debe este monto)</span>}
+            {negativo && <span className="sr-only"> (saldo negativo: {nombreOperacion} debe este monto)</span>}
           </span>
         </span>
       </Link>

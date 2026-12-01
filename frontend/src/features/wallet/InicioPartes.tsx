@@ -1,3 +1,4 @@
+import { nombreOperacion } from '../../lib/operacion-galpon';
 import { Link } from 'react-router-dom';
 import { ArrowLeftRight, Info, Landmark, ListOrdered, TrendingUp, X, type LucideIcon } from 'lucide-react';
 import type { Banca } from '@shared/types/index.js';
@@ -66,7 +67,7 @@ export function ResumenSaldo({ base, totalCuentas, cantidadSeleccionadas, tasas,
         valor={monto(vista.totalUsd, ocultar)}
         unidad="USD equivalente"
         subtitulo={conTerceros
-          ? 'Suma las cajas y los saldos de clientes y proveedores del lado de Pronoia (lo que nos deben suma; lo que debemos resta). Las cuentas en Bs usan la tasa Binance.'
+          ? `Suma las cajas y los saldos de clientes y proveedores del lado de ${nombreOperacion}. Las cuentas en Bs usan la tasa Binance.`
           : 'Las cuentas en Bs se convierten a la tasa Binance del momento; los montos por moneda no se mezclan.'}
       >
         {conTerceros && <DesgloseTerceros vista={vista} ocultar={ocultar} />}

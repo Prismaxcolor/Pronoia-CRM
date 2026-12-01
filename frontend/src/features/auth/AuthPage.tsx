@@ -197,7 +197,7 @@ function AuthPage() {
             ${isLogin ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-full pointer-events-none absolute'}
           `}
         >
-          <h1 className="text-2xl font-bold text-text-primary mb-2">Iniciar sesión</h1>
+          <h1 className="text-2xl font-bold text-text-primary mb-2">{operacionGalpon?.alcoven ? 'Iniciar sesión en ALCOVEN' : 'Iniciar sesión'}</h1>
           <p className="text-text-secondary text-sm mb-8">Ingresa tus credenciales</p>
 
           <form

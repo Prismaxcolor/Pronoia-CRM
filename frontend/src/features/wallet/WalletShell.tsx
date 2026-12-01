@@ -1,3 +1,4 @@
+import { nombreOperacion } from '../../lib/operacion-galpon';
 import { Suspense, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
@@ -69,7 +70,7 @@ function Marco() {
       <EncabezadoPagina
         lecturas={LECTURAS.cochinito}
         titulo="Wallet"
-        subtitulo="Versión nueva de la tesorería de Pronoia: tus cuentas, sus movimientos y cómo van los números."
+        subtitulo={`Cuentas y movimientos de ${nombreOperacion}.`}
         acciones={<BotonOcultarCantidades />}
       />
       <NavegacionSecciones />

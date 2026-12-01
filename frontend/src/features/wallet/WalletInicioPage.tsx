@@ -1,3 +1,4 @@
+import { nombreOperacion } from '../../lib/operacion-galpon';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Plus } from 'lucide-react';
@@ -128,7 +129,7 @@ function WalletInicioPage() {
       <>
         <EstadoPantalla
           titulo="Aún no hay cuentas"
-          detalle="Una cuenta es un lugar donde Pronoia guarda dinero: una caja, un banco o un exchange."
+          detalle={`Una cuenta es un lugar donde ${nombreOperacion} guarda dinero: una caja, un banco o un exchange.`}
           accion={gestion.puedeCrear ? <BotonAccion soloEnLinea icono={<Plus size={16} />} onClick={gestion.abrirNueva}>Crear la primera cuenta</BotonAccion> : undefined}
         />
         {gestion.modal}

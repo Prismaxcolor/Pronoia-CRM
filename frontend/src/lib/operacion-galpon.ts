@@ -5,6 +5,7 @@ const entrada = typeof window === 'undefined' ? null : window.location.pathname.
 export const operacionGalpon = entrada ? { id: entrada[2].toLowerCase(), base: entrada[0], alcoven: entrada[1] === 'alcoven' } : null;
 export const esGalpon = Boolean(operacionGalpon || import.meta.env?.VITE_GALPON_INSTANCIA);
 export const baseApiGalpon = operacionGalpon ? `/api/galpones-compartidos/${operacionGalpon.id}` : null;
+export const nombreOperacion = operacionGalpon?.alcoven ? 'ALCOVEN' : 'Pronoia';
 
 export function claveOperacion(clave: string, id = operacionGalpon?.id): string {
   return id ? `galpon:${id}:${clave}` : clave;

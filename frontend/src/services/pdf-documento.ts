@@ -1,5 +1,6 @@
 import type { RowInput } from 'jspdf-autotable';
 import { PRONOIA_LOGO_ICON_PNG_BASE64 } from '../assets/pronoia-logo-icon';
+import { nombreOperacion, operacionGalpon } from '../lib/operacion-galpon';
 import { pieSinConexion } from '../lib/offline/lectura';
 
 /**
@@ -115,6 +116,15 @@ export function pieSinConexionPdf(doc: any): void {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function encabezadoMarca(doc: any): void {
+  if (operacionGalpon?.alcoven) {
+    doc.saveGraphicsState();
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(36, 73, 197);
+    doc.text(nombreOperacion, BOX_RIGHT, 42, { align: 'right' });
+    doc.restoreGraphicsState();
+    return;
+  }
   const iconSize = 40;
   const iconX = BOX_RIGHT - iconSize;
   doc.addImage(PRONOIA_LOGO_ICON_PNG_BASE64, 'PNG', iconX, 24, iconSize, iconSize * (164 / 160));

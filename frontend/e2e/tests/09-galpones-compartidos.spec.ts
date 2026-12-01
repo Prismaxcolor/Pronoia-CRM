@@ -23,16 +23,47 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
   await context.route(`**/api/galpones-compartidos/${id}/sesion`, route => route.fulfill({ json: { token: 'alcoven-sintetico' } }));
   await abrir(page, '/inventario-legacy?pestana=almacenes');
   const tokenPrincipal = await page.evaluate(() => localStorage.getItem('pronoia_token'));
-  await page.getByRole('button', { name: 'Entrar como dueño' }).click();
+  await page.getByRole('button', { name: 'Abrir panel' }).click();
   await expect(page).toHaveURL(new RegExp(`/galpones/alcoven/${id}`));
   const operacion = page.getByRole('region', { name: 'Operación activa' });
   await expect(operacion.getByText('ALCOVEN', { exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-operacion', 'alcoven');
   await expect(operacion).toHaveCSS('background-color', 'rgb(36, 73, 197)');
+  await expect(page.getByRole('heading', { name: 'ALCOVEN', exact: true })).toBeAttached();
+  await expect(page.getByRole('link', { name: 'Despachos', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Packing list', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Exportaciones', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Wallet', exact: true })).toHaveAttribute('href', new RegExp('/wallet$'));
   expect(await page.evaluate(key => ({
     principal: localStorage.getItem('pronoia_token'),
     galpon: sessionStorage.getItem(key),
   }), `galpon:${id}:pronoia_token`)).toEqual({ principal: tokenPrincipal, galpon: 'alcoven-sintetico' });
+});
+
+test('compara compras manteniendo separadas las sesiones y las facturas', async ({ env: { context, page } }) => {
+  await context.route('**/api/galpones-compartidos', route => route.fulfill({
+    json: { galpones: [{ id, nombre: 'ALCOVEN', habilitado: true, gerentes: [] }] },
+  }));
+  await context.route(`**/api/galpones-compartidos/${id}/sesion`, route => route.fulfill({ json: { token: 'alcoven-informe' } }));
+  await context.route(/\/api\/facturas-compra(?:\?|$)/, route => {
+    const alcoven = route.request().headers().authorization === 'Bearer alcoven-informe';
+    return route.fulfill({ json: { facturas: [{
+      id: alcoven ? 'alcoven-factura' : 'principal-factura',
+      codigo: alcoven ? 'C-0091' : 'C-0861',
+      nombreEntidad: alcoven ? 'Proveedor ALCOVEN' : 'Proveedor Pronoia',
+      items: [], total: alcoven ? 25 : 150, montoPagado: 0, estado: 'emitida', createdAt: '2026-11-30T12:00:00Z',
+    }] } });
+  });
+  await abrir(page, '/compras');
+  const filtro = page.getByRole('radiogroup', { name: 'Operación del informe' });
+  await filtro.getByRole('radio', { name: 'Solo ALCOVEN' }).click();
+  await expect(page.getByText('C-0091', { exact: true })).toBeVisible();
+  await expect(page.getByText('C-0861', { exact: true })).toHaveCount(0);
+  await filtro.getByRole('radio', { name: 'Pronoia + ALCOVEN' }).click();
+  await expect(page.getByText('175 USD', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('C-0091', { exact: true })).toBeVisible();
+  await expect(page.getByText('C-0861', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.endsWith(':pronoia_token')))).toBe(false);
 });
 
 test('el gerente se autentica solo contra ALCOVEN', async ({ env: { context, page } }) => {

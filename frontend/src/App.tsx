@@ -208,6 +208,7 @@ function RegresoTrasLogin() {
 
 function AppRoutes() {
   const { usuario, cargando } = useAuth();
+  const { pathname } = useLocation();
 
   if (cargando) {
     return (
@@ -215,6 +216,16 @@ function AppRoutes() {
         <div className="w-8 h-8 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
       </div>
     );
+  }
+
+  if (operacionGalpon?.alcoven) {
+    const rutaActual = pathname.toLowerCase().replace(/\/+$/, '');
+    const oculta = ['/citas', '/packing-list', '/exportaciones', RUTA_EXPORTACIONES, '/portal']
+      .some(ruta => rutaActual === ruta || rutaActual.startsWith(ruta + '/'));
+    if (oculta) return <Navigate to="/" replace />;
+    if (rutaActual === '/cochinito') return <Navigate to="/wallet" replace />;
+    if (rutaActual === '/cochinito/categorias') return <Navigate to="/wallet/categorias" replace />;
+    if (rutaActual === '/cochinito/reportes') return <Navigate to="/wallet/reportes" replace />;
   }
 
   return (
@@ -308,7 +319,7 @@ function App() {
             <PortalAuthProvider>
               <PesajeBorradorProvider>
                 <AppRoutes />
-                <InstallPwaBanner />
+                {!operacionGalpon?.alcoven && <InstallPwaBanner />}
                 <AvisoNuevaVersion />
                 <PrecargaCatalogos />
               </PesajeBorradorProvider>

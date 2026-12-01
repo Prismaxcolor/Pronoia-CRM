@@ -1,3 +1,4 @@
+import MarcaDocumento from '../../components/MarcaDocumento';
 import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
@@ -101,7 +102,7 @@ function PagoDetallePage({ tipoEntidad }: Props) {
     <div className="max-w-2xl print-documento print:max-w-none">
       {/* Encabezado de marca — solo el logo, estándar en todo documento impreso. */}
       <div className="hidden print:flex items-center justify-end mb-6">
-        <img src="/pronoia-icon.png" alt="Pronoia" className="w-14 h-14" />
+        <MarcaDocumento />
       </div>
 
       <NavegacionDocumentos nombre="documento" {...vecinos} />

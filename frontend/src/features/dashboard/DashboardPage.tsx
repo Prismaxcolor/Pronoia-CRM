@@ -10,6 +10,7 @@ import ProximosDespachos from './ProximosDespachos';
 import { useDashboardCarga } from './useDashboardCarga';
 import { cargarBancas, cargarMerma, cargarSaldosProveedores, cargarSemanasKg, cargarTickets, cargarTomasAbiertas } from './dashboardFuentes';
 import { LECTURAS } from '../../lib/offline/prefijos-lectura';
+import { operacionGalpon } from '../../lib/operacion-galpon';
 
 // Las gráficas se cargan aparte y después de los indicadores.
 const TendenciaKg = lazy(() => import('./DashboardGraficas').then(m => ({ default: m.TendenciaKg })));
@@ -68,7 +69,7 @@ function DashboardPage() {
         <SkeletonBloque alto="h-64" conMargen etiqueta="Cargando gráficas" />
       )}
 
-      <ProximosDespachos />
+      {!operacionGalpon?.alcoven && <ProximosDespachos />}
 
       {/* Indicio de dónde profundizar: Métricas lleva el análisis de compras por material y proveedor. */}
       <p className="mb-8 text-xs text-text-secondary print:hidden">

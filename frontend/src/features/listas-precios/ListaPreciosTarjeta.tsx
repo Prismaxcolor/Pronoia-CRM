@@ -1,3 +1,4 @@
+import { nombreOperacion } from '../../lib/operacion-galpon';
 import type { CSSProperties } from 'react';
 import { estiloCategoria } from '../../lib/colores-categoria';
 import { formatearNumero } from '../../lib/formato';
@@ -113,7 +114,7 @@ export default function ListaPreciosTarjeta({
       <div style={estilos.cabecera}>
         <div style={estilos.marca}>
           <img src="/logo-pronoia.png" alt="" width={96} height={96} style={{ display: 'block' }} />
-          <span style={estilos.nombreMarca}>PRONOIA</span>
+          <span style={estilos.nombreMarca}>{nombreOperacion.toUpperCase()}</span>
         </div>
         {hayVarias && <span style={estilos.pagina}>Página {pagina}/{totalPaginas}</span>}
       </div>
@@ -150,7 +151,7 @@ export default function ListaPreciosTarjeta({
           Precios en dólares (USD) por kilogramo. Sujetos a cambio sin previo aviso.
         </div>
         <div style={estilos.pieInferior}>
-          <span>{contacto ?? 'Pronoia'}</span>
+          <span>{contacto ?? nombreOperacion}</span>
           {hayVarias && <span style={{ color: COLOR.textoSuave }}>Página {pagina} de {totalPaginas}</span>}
         </div>
       </div>

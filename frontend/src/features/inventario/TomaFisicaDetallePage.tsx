@@ -1,3 +1,4 @@
+import MarcaDocumento from '../../components/MarcaDocumento';
 import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -185,7 +186,7 @@ function TomaFisicaDetallePage() {
     <div className="max-w-5xl print-documento print:max-w-none">
       {/* Encabezado de marca — solo el logo, estándar en todo documento impreso. */}
       <div className="hidden print:flex items-center justify-end mb-6">
-        <img src="/pronoia-icon.png" alt="Pronoia" className="w-14 h-14" />
+        <MarcaDocumento />
       </div>
       <div className="hidden print:block mb-4">
         <h1 className="text-2xl font-bold text-text-primary">{tomaFisica.codigo} <span className="ml-2 rounded-full border border-black px-2 py-0.5 text-xs font-medium">{estado.etiqueta}</span></h1>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Bloque } from '../../components/ui';
+import { ArrowUpRight, Check, Copy, UsersRound, Warehouse } from 'lucide-react';
 import { ApiError, apiFetch, guardarSesionDeGalpon } from '../../services/api-client';
 import { rutaGalpon } from '../../lib/operacion-galpon';
 
@@ -20,6 +20,7 @@ function GalponAdministrado({ galpon, compartido, despuesDeCrear }: { galpon: Ga
   const [gerentes, setGerentes] = useState<Gerente[] | null>(null);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [enlace, setEnlace] = useState<'copiado' | 'visible' | null>(null);
   const ejecutar = async (fn: () => Promise<void>) => {
     setOcupado(true);
     setError('');
@@ -47,12 +48,16 @@ function GalponAdministrado({ galpon, compartido, despuesDeCrear }: { galpon: Ga
   };
 
   return (
-    <li className="rounded-xl border border-border p-4">
-      <h3 className="font-medium">{galpon.nombre}</h3>
-      <div className="my-3 flex flex-wrap gap-2">
+    <li className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5 motion-safe:animate-[content-in_0.25s_ease-out]">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#2449c5] text-white"><Warehouse size={22} aria-hidden /></span>
+          <h3 className="truncate text-lg font-semibold tracking-tight">{galpon.nombre}</h3>
+        </div>
+      <div className="flex flex-wrap gap-2">
         {galpon.listo ? (
           <>
-            <button className={accion} disabled={ocupado || !galpon.web} onClick={() => void ejecutar(async () => {
+            <button className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#2449c5] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1c3ca8] disabled:opacity-50" disabled={ocupado || !galpon.web} onClick={() => void ejecutar(async () => {
               if (compartido && galpon.web) {
                 const { token } = await apiFetch<{ token: string }>(`${apiGalpon}/sesion`, { method: 'POST' });
                 guardarSesionDeGalpon(galpon.id, token);
@@ -61,9 +66,11 @@ function GalponAdministrado({ galpon, compartido, despuesDeCrear }: { galpon: Ga
               }
               const { url } = await operacion<{ url: string }>(galpon.id, { tipo: 'entrada' });
               window.location.assign(url);
-            })}>Entrar como dueño</button>
-            <button className={accion} disabled={ocupado || !galpon.web} onClick={() => void ejecutar(cargar)}>Gerentes</button>
-            {galpon.web && <a href={galpon.web} className={accion}>Enlace para gerentes</a>}
+            })}>Abrir panel <ArrowUpRight size={16} aria-hidden /></button>
+            <button className={`${accion} inline-flex items-center gap-2`} aria-expanded={gerentes !== null} disabled={ocupado || !galpon.web}
+              onClick={() => { if (gerentes) setGerentes(null); else void ejecutar(cargar); }}>
+              <UsersRound size={16} aria-hidden /> Gestionar accesos
+            </button>
           </>
         ) : compartido ? <p className="text-sm text-text-muted">Pendiente de activación</p> : (
           <button className={accion} disabled={ocupado} onClick={() => void ejecutar(async () => {
@@ -74,8 +81,16 @@ function GalponAdministrado({ galpon, compartido, despuesDeCrear }: { galpon: Ga
           })}>Reintentar activación</button>
         )}
       </div>
+      </div>
       {error && <p role="alert" className="mb-3 text-sm">{error}</p>}
-      {gerentes && <div className="space-y-3">
+      {gerentes && <div className="mt-4 space-y-3 border-t border-border pt-4 motion-safe:animate-[content-in_0.25s_ease-out]">
+        {galpon.web && <button className={`${accion} inline-flex items-center gap-2`} type="button" onClick={() => {
+          const url = new URL(galpon.web!, window.location.origin).href;
+          if (!navigator.clipboard) { setEnlace('visible'); return; }
+          void navigator.clipboard.writeText(url).then(() => setEnlace('copiado'), () => setEnlace('visible'));
+        }}>{enlace === 'copiado' ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+          {enlace === 'copiado' ? 'Enlace copiado' : 'Copiar enlace de inicio de sesión'}</button>}
+        {enlace === 'visible' && galpon.web && <a className="block break-all text-sm text-brand-600 underline" href={galpon.web}>{new URL(galpon.web, window.location.origin).href}</a>}
         <p className="text-sm text-text-muted">{gerentes.length} de 2 gerentes asignados</p>
         {gerentes.map(g => <div key={g.id} className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm">{g.nombre} · {g.email}</span>
@@ -144,7 +159,8 @@ export default function GalponesAdministradosPanel() {
   };
 
   if (!galpones && !compartidos.length && !error) return null;
-  return <Bloque titulo="Galpones con administración propia" queEstasViendo="Cada galpón usa las herramientas de Pronoia y guarda sus propios registros.">
+  return <section aria-label="Galpones gerenciados" className="mb-8 space-y-3">
+    <h2 className="text-lg font-semibold tracking-tight text-text-primary">Galpones gerenciados</h2>
     {error && <p role="alert" className="mb-3 text-sm">{error}</p>}
     {compartidos.length > 0 && <ul className="space-y-3">
       {compartidos.map(g => <GalponAdministrado key={g.id} compartido galpon={{
@@ -160,5 +176,5 @@ export default function GalponesAdministradosPanel() {
         {galpones.map(g => <GalponAdministrado key={g.id} galpon={g} despuesDeCrear={recordar} />)}
       </ul>
     </>}
-  </Bloque>;
+  </section>;
 }

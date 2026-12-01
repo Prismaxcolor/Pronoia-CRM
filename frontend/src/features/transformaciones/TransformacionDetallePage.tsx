@@ -1,3 +1,4 @@
+import MarcaDocumento from '../../components/MarcaDocumento';
 import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -209,7 +210,7 @@ function TransformacionDetallePage() {
       {/* Encabezado de impresión: idéntico al de siempre. */}
       <div className="hidden print:block">
         <div className="flex items-center justify-end mb-6">
-          <img src="/pronoia-icon.png" alt="Pronoia" className="w-14 h-14" />
+          <MarcaDocumento />
         </div>
         <div className="mb-6">
           <div className="flex items-center gap-2">

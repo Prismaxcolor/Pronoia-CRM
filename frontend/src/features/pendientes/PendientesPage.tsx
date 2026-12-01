@@ -1,3 +1,4 @@
+import { nombreOperacion } from '../../lib/operacion-galpon';
 import { useRef, useState } from 'react';
 import { AlertTriangle, CloudUpload, Download, Upload, RefreshCw, Trash2, Pencil } from 'lucide-react';
 import {
@@ -116,7 +117,7 @@ function PendientesPage() {
       const blob = await exportarCola();
       const archivo = new File([blob], `pronoia-pendientes-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
       if (navigator.canShare?.({ files: [archivo] })) {
-        await navigator.share({ files: [archivo], title: 'Respaldo de pendientes de Pronoia' });
+        await navigator.share({ files: [archivo], title: `Respaldo de pendientes de ${nombreOperacion}` });
         return;
       }
       const url = URL.createObjectURL(blob);

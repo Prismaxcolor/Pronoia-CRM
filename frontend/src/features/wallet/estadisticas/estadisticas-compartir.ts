@@ -1,10 +1,11 @@
+import { nombreOperacion } from '../../../lib/operacion-galpon';
 /** Textos de la imagen que se comparte desde cada tarjeta de Estadísticas. Lógica pura (sin DOM). Nunca lleva montos:
  *  los montos de la tarjeta ya salen enmascarados (MONTO_OCULTO) cuando se ocultan las cantidades. */
 
 import { formatearFecha } from '../../../lib/formato';
 import type { RangoFechas } from '../wallet-periodos';
 
-export const MARCA_IMAGEN = 'Pronoia';
+export const MARCA_IMAGEN = nombreOperacion;
 
 export interface RotuloImagen {
   marca: string;

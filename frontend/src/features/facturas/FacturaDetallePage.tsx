@@ -1,3 +1,4 @@
+import MarcaDocumento from '../../components/MarcaDocumento';
 import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
@@ -219,7 +220,7 @@ function FacturaDetalleContenido({ tipo }: Props) {
       <div data-compartir-imagen className="mb-8 rounded-xl border border-border bg-surface p-4 sm:p-6 print:mb-0 print:rounded-none print:border-0 print:bg-transparent print:p-0">
         {/* Encabezado de marca — solo el logo, estándar en todo documento impreso. */}
         <div className="hidden print:flex items-center justify-end mb-6">
-          <img src="/pronoia-icon.png" alt="Pronoia" className="w-14 h-14" />
+          <MarcaDocumento />
         </div>
 
         {/* Encabezado impreso (en pantalla ya está arriba, en la cabecera). */}

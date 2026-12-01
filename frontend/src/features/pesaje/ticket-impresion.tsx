@@ -1,3 +1,4 @@
+import MarcaDocumento from '../../components/MarcaDocumento';
 import type { TicketPesaje } from '@shared/types/index.js';
 import { destinoLabel, describirTarasDetalle } from '@shared/types/index.js';
 import FilaDocumento from '../../components/FilaDocumento';
@@ -21,7 +22,7 @@ export function CabeceraImpresion({ ticket }: { ticket: TicketPesaje }) {
   return (
     <div className="hidden print:block">
       <div className="flex items-center justify-end mb-6">
-        <img src="/pronoia-icon.png" alt="Pronoia" className="w-14 h-14" />
+        <MarcaDocumento />
       </div>
       <div className="mb-6">
         <div className="flex items-center gap-2">

@@ -64,12 +64,17 @@ interface RequestOptions {
 }
 
 export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  return pedir<T>(path, opts, opts.auth !== false ? getToken() : null);
+}
 
-  if (opts.auth !== false) {
-    const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
+/** Una lectura de informes usa la sesión de origen recibida y prescinde de la caché local. */
+export function leerInforme<T>(path: string, token: string | null): Promise<T> {
+  return pedir<T>(path, {}, token ?? getToken());
+}
+
+async function pedir<T>(path: string, opts: RequestOptions, token: string | null): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const resp = await enviar(`${API_URL}${path}`, {
     method: opts.method ?? 'GET',

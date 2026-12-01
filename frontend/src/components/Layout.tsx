@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { Menu } from 'lucide-react';
+import { Menu, Warehouse } from 'lucide-react';
 import Sidebar from './Sidebar';
 import Blob from '../features/blob/Blob';
 import BannerVincularTelegram from '../features/llaves/BannerVincularTelegram';
@@ -10,7 +10,8 @@ import { useAuth } from '../hooks/use-auth-context';
 import { useSolicitudesLlavePendientes } from '../hooks/use-solicitudes-llave-pendientes';
 import { instalarTituloSelects } from '../lib/titulo-selects';
 import { apiFetch } from '../services/api-client';
-import { esGalpon, operacionGalpon } from '../lib/operacion-galpon';
+import { esGalpon, nombreOperacion, operacionGalpon } from '../lib/operacion-galpon';
+import VistaOperaciones from '../features/metricas/VistaOperaciones';
 
 function Layout() {
   // El contenedor externo estaba en min-h-screen (crece con el contenido en
@@ -76,20 +77,23 @@ function Layout() {
           >
             <Menu size={22} />
           </button>
-          <img src="/logo-pronoia.png" alt="Pronoia" className="w-6 h-6" />
-          <span className="font-semibold text-white">Pronoia</span>
+          {operacionGalpon?.alcoven ? <Warehouse aria-hidden="true" className="size-6 text-brand-200" />
+            : <img src="/logo-pronoia.png" alt="" className="w-6 h-6" />}
+          <span className="font-semibold text-white">{nombreOperacion}</span>
         </header>
         {esGalpon && <section aria-label="Operación activa" className="flex items-center justify-between border-b border-border bg-brand-600 px-4 py-2 text-sm font-semibold text-white">
           <span>{operacionGalpon?.alcoven ? 'ALCOVEN' : galpon ?? 'Galpón con administración propia'}</span>
-          {operacionGalpon && <a href="/inventario-legacy?pestana=almacenes" className="underline">Volver a Pronoia</a>}
+          {operacionGalpon && <a href="/inventario-legacy?pestana=almacenes" className="underline">Volver al panel general</a>}
         </section>}
         {!operacionGalpon && <BannerVincularTelegram />}
         {/* overscroll-y-contain: al llegar al borde de este scroll, no
             encadena el scroll hacia el body de atrás (rebote raro en mobile). */}
         <main ref={mainRef} className="flex-1 p-4 md:p-8 overflow-y-auto overscroll-y-contain print:p-0 print:overflow-visible">
-          <div key={pathname} className="animate-[content-in_0.25s_ease-out]">
-            <Outlet />
-          </div>
+          <VistaOperaciones>
+            <div key={pathname} className="motion-safe:animate-[content-in_0.25s_ease-out]">
+              <Outlet />
+            </div>
+          </VistaOperaciones>
         </main>
       </div>
       <Blob />
