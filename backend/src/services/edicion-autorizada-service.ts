@@ -9,7 +9,7 @@ import {
 import type { EntidadConLlave } from '../utils/auditoria.js';
 import type { RolUsuario } from '../utils/permisos.js';
 import { logger } from '../utils/logger.js';
-import { finDeEdicionReciente } from '../../../shared/edicion-reciente.js';
+import { finDeEdicionReciente } from '../utils/edicion-reciente.js';
 
 /** Quién ejecuta la edición y, si aplica, la llave que presenta. */
 export interface ActorEdicion {

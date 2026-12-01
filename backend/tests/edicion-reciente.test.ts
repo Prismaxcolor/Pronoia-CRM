@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { finDeEdicionReciente } from '../../shared/edicion-reciente.js';
+import { finDeEdicionReciente } from '../src/utils/edicion-reciente.js';
+import { finDeEdicionReciente as finEnFrontend } from '../../shared/edicion-reciente.js';
 
 describe('edición de un registro reciente', () => {
   const creadoEn = '2026-11-30T12:00:00Z';
@@ -16,5 +17,11 @@ describe('edición de un registro reciente', () => {
     expect(finDeEdicionReciente('autor', creadoEn, 'autor', inicio - 1)).toBeNull();
     expect(finDeEdicionReciente('autor', null, 'autor', inicio)).toBeNull();
     expect(finDeEdicionReciente('autor', 'inválida', 'autor', inicio)).toBeNull();
+  });
+
+  it('calcula la misma ventana en la API y en el navegador', () => {
+    for (const ahora of [inicio - 1, inicio, inicio + 299_999, inicio + 300_000]) {
+      expect(finEnFrontend('autor', creadoEn, 'autor', ahora)).toBe(finDeEdicionReciente('autor', creadoEn, 'autor', ahora));
+    }
   });
 });
