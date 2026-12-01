@@ -6,6 +6,7 @@ const ruta = '/api/galpones-administrados';
 const accion = 'rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-alt disabled:opacity-50';
 const campo = 'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm';
 type Galpon = { id: string; nombre: string; listo: boolean; web: string | null };
+type GalponCompartido = { id: string; nombre: string; habilitado: boolean };
 type Gerente = { id: string; nombre: string; email: string };
 const mensaje = (error: unknown) => error instanceof ApiError && error.message && !error.message.startsWith('Error ')
   ? error.message : 'No se pudo completar la operación. Intenta nuevamente.';
@@ -82,14 +83,25 @@ function GalponAdministrado({ galpon, despuesDeCrear }: { galpon: Galpon; despue
 
 export default function GalponesAdministradosPanel() {
   const [galpones, setGalpones] = useState<Galpon[] | null>(null);
+  const [compartidos, setCompartidos] = useState<GalponCompartido[]>([]);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   useEffect(() => {
     let cancelado = false;
     void apiFetch<{ galpones: Galpon[] }>(ruta).then(r => {
       if (!cancelado) setGalpones(r.galpones);
-    }).catch(e => {
-      if (!cancelado && (!(e instanceof ApiError) || e.status !== 404)) setError(mensaje(e));
+    }).catch(async e => {
+      if (cancelado) return;
+      if (!(e instanceof ApiError) || e.status !== 404) {
+        setError(mensaje(e));
+        return;
+      }
+      try {
+        const r = await apiFetch<{ galpones: GalponCompartido[] }>('/api/galpones-compartidos');
+        if (!cancelado) setCompartidos(r.galpones);
+      } catch (error) {
+        if (!cancelado && (!(error instanceof ApiError) || ![403, 404].includes(error.status))) setError(mensaje(error));
+      }
     });
     return () => { cancelado = true; };
   }, []);
@@ -113,9 +125,15 @@ export default function GalponesAdministradosPanel() {
     }
   };
 
-  if (!galpones && !error) return null;
+  if (!galpones && !compartidos.length && !error) return null;
   return <Bloque titulo="Galpones con administración propia" queEstasViendo="Cada galpón usa las herramientas de Pronoia y guarda sus propios registros.">
     {error && <p role="alert" className="mb-3 text-sm">{error}</p>}
+    {compartidos.length > 0 && <ul className="space-y-3">
+      {compartidos.map(g => <li key={g.id} className="rounded-xl border border-border p-4">
+        <h3 className="font-medium">{g.nombre}</h3>
+        <p className="text-sm text-text-muted">{g.habilitado ? 'Registrado' : 'Pendiente de activación'}</p>
+      </li>)}
+    </ul>}
     {galpones && <>
       <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={crear}>
         <label className="text-sm">Nombre del galpón<input name="nombre" className={campo} required maxLength={80} /></label>
