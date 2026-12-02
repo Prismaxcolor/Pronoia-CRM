@@ -8,6 +8,10 @@ import { validarUuidParam } from '../middlewares/validate-uuid-param.js';
 import { loginLimiter } from '../middlewares/rate-limit.js';
 import { validateBody } from '../middlewares/validate.js';
 import { loginSchema } from '../schemas/auth.js';
+import { anularTransaccionSchema } from '../schemas/transacciones-editar.js';
+import { contextoGalponActual } from '../config/contexto-galpon.js';
+import { exigirAccesoBancas } from '../middlewares/exigir-acceso-bancas.js';
+import { idsBancasDeMovimiento } from '../services/banca-acceso-service.js';
 import { listarCatalogoGalpon } from '../services/producto-service.js';
 import {
   clienteCatalogoGalpon, comprobarAmbitoGalpon, firmarSesionGalpon, leerSesionGalpon, prepararActorGalpon, type AmbitoGalpon,
@@ -77,6 +81,41 @@ router.post('/envio-alcoven', requireAuth, requireSuperadmin(), validateBody(env
     }
   }
 });
+
+router.post(
+  '/envio-alcoven/:id/anular',
+  validarUuidParam('id'),
+  requireAuth,
+  requireSuperadmin(),
+  validateBody(anularTransaccionSchema),
+  exigirAccesoBancas(req => idsBancasDeMovimiento(String(req.params.id))),
+  async (req, res) => {
+    if (contextoGalponActual()) { res.sendStatus(403); return; }
+    const id = String(req.params.id);
+    const { data, error } = await supabaseAdmin.rpc('anular_envio_alcoven', {
+      p_usuario: req.user!.sub, p_envio: id, p_motivo: req.body.motivo,
+    });
+    switch (data) {
+      case 'anulado': case 'repetido':
+        logger.info({ evento: 'envio_alcoven_anulado', resultado: data, userId: req.user!.sub, movimientoId: id });
+        res.json({ id });
+        return;
+      case 'sin_acceso':
+        res.status(403).json({ error: 'No tienes autorización para anular este envío.' }); return;
+      case 'no_encontrado':
+        res.status(404).json({ error: 'No se encontró el envío a ALCOVEN.' }); return;
+      case 'motivo_invalido':
+        res.status(400).json({ error: 'Indica el motivo de la anulación.' }); return;
+      case 'saldo_insuficiente':
+        res.status(409).json({ error: 'La cuenta receptora de ALCOVEN no tiene saldo suficiente para anular el envío.' }); return;
+      case 'asientos_incoherentes':
+        res.status(409).json({ error: 'Los asientos del envío requieren revisión antes de anularse.' }); return;
+      default:
+        if (error) logger.error({ evento: 'envio_alcoven_anulacion_fallida', code: error.code, mensaje: error.message });
+        res.status(503).json({ error: 'No se pudo confirmar la anulación. Puedes reintentar desde este envío.' });
+    }
+  }
+);
 
 router.post('/:id/sesion', validarUuidParam('id'), requireAuth, async (req, res) => {
   const ambito = { sub: req.user!.sub, galpon: String(req.params.id).toLowerCase() };

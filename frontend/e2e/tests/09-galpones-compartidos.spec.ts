@@ -200,4 +200,66 @@ test('recupera el pesaje de ALCOVEN al recargar y al volver a abrir una pestaña
 
   await abrir(reabierta, '/pesaje');
   await expect(reabierta.getByPlaceholder('Notas del pesaje')).toHaveValue('');
+  await reabierta.getByPlaceholder('Notas del pesaje').fill('Solo en Pronoia');
+  await reabierta.reload();
+  await expect(reabierta.getByPlaceholder('Notas del pesaje')).toHaveValue('Solo en Pronoia');
+  await abrir(reabierta, pesaje);
+  await expect(reabierta.getByPlaceholder('Notas del pesaje')).toHaveValue('Solo en ALCOVEN');
+});
+
+
+test('Wallet anula un envio a ALCOVEN desde su egreso', async ({ env: { context, page } }) => {
+  const envio = '00000000-0000-4000-8000-000000000041';
+  const banca = '00000000-0000-4000-8000-000000000042';
+  const fecha = '2026-12-02';
+  let anulado = false;
+  await context.route('**/api/cochinito/bancas*', route => route.fulfill({ json: { bancas: [
+    { id: banca, nombre: 'Caja de origen', saldo: 100, moneda: 'USD', tipo: 'efectivo', archivada: false },
+  ] } }));
+  await context.route('**/api/cochinito/movimientos/' + envio, route => route.fulfill({ json: {
+    bancaOrigenNombre: 'Caja de origen',
+    movimiento: {
+      id: envio, grupoId: envio, tipo: 'egreso', monto: 25, moneda: 'USD', bancaOrigenId: banca,
+      descripcion: 'Transferencia a ALCOVEN', fecha, creadoEn: fecha + 'T12:00:00Z', comprobantes: [],
+      referencia: 'ENVIO-ALCOVEN:' + envio, anulado, anuladoMotivo: anulado ? 'Envio duplicado' : null,
+    },
+  } }));
+  await context.route('**/api/galpones-compartidos/envio-alcoven/' + envio + '/anular', route => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({ motivo: 'Envio duplicado' });
+    anulado = true;
+    return route.fulfill({ json: { id: envio } });
+  });
+
+  await abrir(page, '/cochinito/movimientos/' + envio);
+  await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+  const anular = page.getByRole('button', { name: 'Anular envío', exact: true });
+  await anular.click();
+  const dialogo = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Anular envío' }) });
+  await dialogo.getByPlaceholder('Ej: Registrado por error').fill('Envio duplicado');
+  await dialogo.getByRole('button', { name: 'Anular envío' }).click();
+  await expect(page.getByText('Envío anulado en Pronoia y ALCOVEN.')).toBeVisible();
+  await expect(anular).toHaveCount(0);
+});
+
+
+test('la cuenta elegida se lee completa en una pantalla angosta', async ({ env: { context, page } }) => {
+  const origen = '00000000-0000-4000-8000-000000000061';
+  const destino = '00000000-0000-4000-8000-000000000062';
+  const nombre = 'Cuenta principal en efectivo de ALCOVEN con saldo reservado para las recepciones';
+  await page.setViewportSize({ width: 320, height: 740 });
+  await context.route(/\/api\/cochinito\/bancas(?:\?|$)/, route => route.fulfill({ json: { bancas: [
+    { id: origen, nombre: 'Caja Pronoia', tipo: 'efectivo', saldo: 125, moneda: 'USD', archivada: false },
+  ] } }));
+  await context.route('**/api/galpones-compartidos/envio-alcoven', route => route.fulfill({
+    json: { cajas: [{ id: destino, nombre, moneda: 'USD' }] },
+  }));
+  await abrir(page, '/wallet');
+  await page.getByRole('button', { name: 'Enviar a ALCOVEN' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Enviar fondos a ALCOVEN' });
+  await dialogo.getByLabel('Cuenta de origen en Pronoia').selectOption(origen);
+  const seleccion = dialogo.getByLabel('Cuenta de destino en ALCOVEN');
+  await seleccion.selectOption(destino);
+  await expect(seleccion.locator('..').locator('span')).toBeVisible();
+  await expect(seleccion.locator('..').locator('span')).toContainText(nombre);
 });

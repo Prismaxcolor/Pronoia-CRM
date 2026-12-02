@@ -52,6 +52,16 @@ function normalizar(r: RespuestaPago): ResultadoPagoEdicion | { error: string } 
   return { detalle, autorizadoPor: r.autorizadoPor, advertencia: r.advertencia };
 }
 
+export async function anularEnvioAlcoven(id: string, motivo: string): Promise<{ id: string } | { error: string }> {
+  try {
+    return await apiFetch<{ id: string }>(`/api/galpones-compartidos/envio-alcoven/${id}/anular`, {
+      method: 'POST', body: { motivo },
+    });
+  } catch (err) {
+    return { error: mensaje(err, 'No se pudo anular el envío.') };
+  }
+}
+
 const base = (tipo: TipoPagoCobro) => (tipo === 'pago' ? '/api/pagos' : '/api/cobros');
 
 /** Anula un pago/cobro/cruce completo: revierte bancas, facturas, notas y adelantos. Exige llave salvo superadmin. */

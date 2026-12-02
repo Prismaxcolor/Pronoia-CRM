@@ -14,7 +14,8 @@ import { useToast } from '../../hooks/use-toast-context';
 import CobrarTransferenciaModal from './CobrarTransferenciaModal';
 import { montoCobradoMesa, montoPendienteMesa } from './cobro-mesa';
 import { obtenerBancas, obtenerDetalleMovimiento, type DetalleMovimiento } from '../../services/banca-service';
-import { anularMovimiento } from '../../services/transaccion-edicion-service';
+import { esGalpon } from '../../lib/operacion-galpon';
+import { anularEnvioAlcoven, anularMovimiento } from '../../services/transaccion-edicion-service';
 import { formatearFecha } from '../../lib/formato';
 import { formatearFechaHora } from '../../lib/fecha-negocio';
 import { montoUsdDe } from '../../lib/cochinito-kpis';
@@ -151,7 +152,7 @@ function NavegacionMovimientos({ ids, id, origen }: { ids: string[]; id: string;
 /** Detalle de un movimiento de Wallet: consultar, compartir como imagen, descargar PDF, editar o anular. */
 function MovimientoDetallePage() {
   const { id = '' } = useParams();
-  const { tienePermiso } = useAuth();
+  const { tienePermiso, usuario } = useAuth();
   const toast = useToast();
   // Privacidad de la Wallet nueva (no lanza fuera de ella: en la clásica no hay nada oculto y todo se ve como siempre).
   const prefs = useWalletPrefsOpcional();
@@ -206,6 +207,9 @@ function MovimientoDetallePage() {
   const rutaOperacion = rutaComprobanteOperacion(m);
   const puedeAbrirOperacion = rutaOperacion != null && tienePermiso(recursoComprobanteOperacion(m), 'ver');
   const manual = esManualVigente(m) && !esCargoDeComision(m);
+  const puedeAnularEnvio = !esGalpon && usuario?.rol === 'superadmin' && !m.anulado
+    && m.tipo === 'egreso' && m.grupoId === m.id && m.referencia === `ENVIO-ALCOVEN:${m.id}`;
+  const tituloAnular = puedeAnularEnvio ? 'Anular envío' : 'Anular movimiento';
   const enProceso = esTransferenciaEnProceso(m);
   const puedeCompletar = enProceso && tienePermiso('cochinito', 'editar') && tienePermiso('mesa_cambio', 'ver');
   const monedaDestino = bancas.find(b => b.id === m.bancaDestinoId)?.moneda ?? m.moneda;
@@ -217,7 +221,7 @@ function MovimientoDetallePage() {
     <div className="flex flex-wrap items-center gap-2 print:hidden">
       {puedeCompletar && <BotonAccion soloEnLinea icono={<CheckCircle2 size={16} />} onClick={() => setModal('cobrar')}>{(montoCobradoMesa(m) ?? 0) > 0 ? 'Cobrar el resto' : 'Completar'}</BotonAccion>}
       {manual && <BotonAccion soloEnLinea variante="secundario" icono={<Pencil size={16} />} onClick={() => setModal('editar')}>Editar</BotonAccion>}
-      {manual && <BotonAccion soloEnLinea variante="secundario" icono={<Ban size={16} />} onClick={() => setModal('anular')}>Anular</BotonAccion>}
+      {(manual || puedeAnularEnvio) && <BotonAccion soloEnLinea variante="secundario" icono={<Ban size={16} />} onClick={() => setModal('anular')}>{puedeAnularEnvio ? tituloAnular : 'Anular'}</BotonAccion>}
       <BotonAccion variante="secundario" disabled={ocultar} icono={<FileDown size={16} />} onClick={() => void descargarMovimientoPDF(detalle, 'descargar', nombreCategoria, monedaDestino)}>PDF</BotonAccion>
       <CompartirBoton titulo={tituloCompartirMovimiento(m, terceroOBanca)} />
     </div>
@@ -321,15 +325,15 @@ function MovimientoDetallePage() {
       )}
       {modal === 'anular' && (
         <AnularConLlaveModal
-          titulo="Anular movimiento"
+          titulo={tituloAnular}
           entidadTipo="movimiento_banca"
           entidadId={m.id}
-          etiquetaBoton="Anular movimiento"
+          etiquetaBoton={tituloAnular}
           onClose={() => setModal(null)}
           onConfirmar={async (motivo, llave) => {
-            const r = await anularMovimiento(m.id, motivo, llave);
+            const r = puedeAnularEnvio ? await anularEnvioAlcoven(m.id, motivo) : await anularMovimiento(m.id, motivo, llave);
             if ('error' in r) return r.error;
-            toast.exito('Movimiento anulado.');
+            toast.exito(puedeAnularEnvio ? 'Envío anulado en Pronoia y ALCOVEN.' : 'Movimiento anulado.');
             recargar();
             return null;
           }}
@@ -338,10 +342,12 @@ function MovimientoDetallePage() {
             <p className="font-medium text-text-primary">{tx(m.descripcion || 'Movimiento sin concepto')}</p>
             <p className="text-text-secondary">{mk(fmtMonto(m.monto, m.moneda))} · {formatearFecha(m.fecha)}</p>
           </div>
-          <p className="text-xs text-text-muted">
+          {puedeAnularEnvio ? (
+            <p className="text-xs text-text-muted">Se anulan los dos asientos y se devuelven los fondos a Pronoia. La cuenta receptora debe tener saldo suficiente.</p>
+          ) : <p className="text-xs text-text-muted">
             El saldo de la banca se corrige y el movimiento queda marcado como anulado en el historial (no se borra). Se rechaza si alguna banca quedaría sin fondos.
             {m.mesaCambistaId != null && ' También se anulan los asientos de esta transferencia en el estado de cuenta del cambista.'}
-          </p>
+          </p>}
         </AnularConLlaveModal>
       )}
     </div>

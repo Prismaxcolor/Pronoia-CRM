@@ -214,6 +214,7 @@ export class ApiSimulada {
         case '/api/cochinito/movimientos': return ok({ movimientos: [] });
         case '/api/listas-precios': return ok({ listas: [] });
         case '/api/tasas/oficial': return ok({ tasa: null });
+        case '/api/galpones-compartidos': return { status: 404, cuerpo: {} };
         case '/api/portal/me': return { status: 401, cuerpo: { error: 'Sin sesión de portal.' } };
         case '/api/llaves-edicion/config': return ok({ requiereLlave: false });
         default: break;

@@ -541,6 +541,7 @@ export const CATALOGO_EVENTOS: ReadonlyArray<EventoCatalogo> = [
   ev('galpon_compartido.retiro_gerente', 'POST', '/api/galpones-compartidos/:id/gerentes/:gerente/retirar', 'acceso', 'ignorable', '🔐', 'Retiro de gerente'),
   ev('galpon_compartido.comprobante', 'POST', '/api/galpones-compartidos/:id/comprobantes', 'acceso', 'ignorable', '🔐', 'Comprobante privado del galpón'),
   ev('galpon_compartido.envio_alcoven', 'POST', '/api/galpones-compartidos/envio-alcoven', 'tesoreria', 'ignorable', '💸', 'Envío a ALCOVEN'),
+  ev('galpon_compartido.anulacion_envio_alcoven', 'POST', '/api/galpones-compartidos/envio-alcoven/:id/anular', 'tesoreria', 'ignorable', '💸', 'Anulación de envío a ALCOVEN'),
   ev('auth.registro', 'POST', '/api/auth/register', 'acceso', 'ignorable', '🔐', 'Registro público'),
   ev('auth.passkey_registro_opciones', 'POST', '/api/auth/passkey/register/options', 'acceso', 'ignorable', '🔑', 'Inicio de registro de passkey'),
   ev('auth.passkey_registro', 'POST', '/api/auth/passkey/register/verify', 'acceso', 'normal', '🔑', 'Se registró una passkey'),
