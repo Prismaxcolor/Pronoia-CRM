@@ -90,7 +90,7 @@ vi.mock('../src/services/n8n-cliente.js', async (importOriginal) => {
 });
 
 
-interface FakeReq { method: string; originalUrl: string; body?: unknown; user?: unknown; portalUser?: unknown }
+interface FakeReq { method: string; originalUrl: string; body?: unknown; user?: unknown; portalUser?: unknown; galponAutenticado?: string }
 
 /** Simula el ciclo de Express: middleware → handler (que responde) → evento 'finish'. */
 function ejecutar(req: FakeReq, status: number, cuerpo: unknown) {
@@ -138,6 +138,20 @@ afterEach(() => {
 });
 
 describe('notificarGrupoMiddleware', () => {
+  it('mantiene los pesajes de ALCOVEN fuera del grupo de Pronoia', async () => {
+    const alcance = { method: 'POST', originalUrl: '/api/tickets-pesaje', user: ana, body: { tipo: 'compra' } };
+    const resultado = { ticket: { ...ticketCompleto, estado: 'bruto' } };
+    const { next, res } = ejecutar({ ...alcance, galponAutenticado: 'alcoven-sintetico' }, 201, resultado);
+    expect(next).toHaveBeenCalledOnce();
+    expect(res.enviado).toEqual(resultado);
+    expect(waitUntil).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    ejecutar(alcance, 201, resultado);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    expect(fetchMock.mock.calls[0][0]).toBe(WEBHOOK);
+  });
+
   it('"se inició un pesaje": ticket en bruto avisa con entidad, contraparte, quién y hora', async () => {
     const { next, res } = ejecutar(
       { method: 'POST', originalUrl: '/api/tickets-pesaje', user: ana, body: { tipo: 'compra', password: 'S3CR3T0' } },

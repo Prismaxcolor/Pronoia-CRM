@@ -55,10 +55,10 @@ export async function abrir(page: Page, ruta: string): Promise<void> {
 
 /** Espera a que el service worker controle la pagina y el shell este precacheado (para poder recargar sin red). */
 export async function esperarShellOffline(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    if (!('serviceWorker' in navigator)) return;
-    await navigator.serviceWorker.ready;
-  });
+  await expect.poll(async () => page.evaluate(async () => {
+    const registro = await navigator.serviceWorker.getRegistration();
+    return registro?.active?.state;
+  }), { timeout: 15_000 }).toBe('activated');
   // Si aun no controla esta pagina, una recarga con red la deja controlada.
   const controlada = await page.evaluate(() => !!navigator.serviceWorker.controller);
   if (!controlada) await page.reload({ waitUntil: 'domcontentloaded' });
@@ -74,9 +74,10 @@ export async function claves(page: Page, prefijo: string): Promise<string[]> {
 }
 
 /** Lista las operaciones guardadas en IndexedDB 'pronoia-offline' / almacen 'cola' (registros crudos). */
-export async function leerColaIndexedDB(page: Page): Promise<Array<Record<string, unknown>>> {
-  return page.evaluate(() => new Promise<Array<Record<string, unknown>>>((resolve) => {
-    const req = indexedDB.open('pronoia-offline');
+export async function leerColaIndexedDB(page: Page, galponId?: string): Promise<Array<Record<string, unknown>>> {
+  const base = galponId ? 'galpon:' + galponId + ':pronoia-offline' : 'pronoia-offline';
+  return page.evaluate(nombre => new Promise<Array<Record<string, unknown>>>((resolve) => {
+    const req = indexedDB.open(nombre);
     req.onerror = () => resolve([]);
     req.onsuccess = () => {
       const bd = req.result;
@@ -85,7 +86,7 @@ export async function leerColaIndexedDB(page: Page): Promise<Array<Record<string
       g.onsuccess = () => { bd.close(); resolve(g.result as Array<Record<string, unknown>>); };
       g.onerror = () => { bd.close(); resolve([]); };
     };
-  }));
+  }), base);
 }
 
 export const usuarioDe = (rol: RolE2E) => USUARIOS[rol];
@@ -139,9 +140,10 @@ export async function abrirMenu(page: Page): Promise<void> {
 }
 
 /** Espera a que el almacen de IndexedDB indicado tenga al menos `minimo` registros. */
-export async function contarRegistrosIDB(page: Page, tienda: string): Promise<number> {
-  return page.evaluate(t => new Promise<number>((resolve) => {
-    const req = indexedDB.open('pronoia-offline');
+export async function contarRegistrosIDB(page: Page, tienda: string, galponId?: string): Promise<number> {
+  const base = galponId ? 'galpon:' + galponId + ':pronoia-offline' : 'pronoia-offline';
+  return page.evaluate(([t, nombre]) => new Promise<number>((resolve) => {
+    const req = indexedDB.open(nombre);
     req.onerror = () => resolve(0);
     req.onsuccess = () => {
       const bd = req.result;
@@ -150,7 +152,7 @@ export async function contarRegistrosIDB(page: Page, tienda: string): Promise<nu
       c.onsuccess = () => { bd.close(); resolve(c.result); };
       c.onerror = () => { bd.close(); resolve(0); };
     };
-  }), tienda);
+  }), [tienda, base]);
 }
 
 /** Deja la app lista para trabajar sin red: con red abre /pesaje, espera la precarga de catalogos

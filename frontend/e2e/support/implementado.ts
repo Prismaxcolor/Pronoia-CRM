@@ -27,7 +27,7 @@ export const IMPL = {
   avisoVersion: existe('components/AvisoNuevaVersion.tsx') && contiene('App.tsx', /AvisoNuevaVersion/),
   /** F3: cola real. */
   cola: colaReal,
-  pesajeEnCola: colaReal && contiene('features/pesaje/PesajePage.tsx', /encolar|lib\/offline\/cola/i),
+  pesajeEnCola: colaReal && contiene('features/pesaje/use-pesaje-guardado.ts', /enviarOEncolar/),
   panelCola: colaReal && (existe('components/PanelCola.tsx') || existe('features/cola/ColaPage.tsx') || existe('components/ColaPendientes.tsx')),
   importarCola: existe('features/pendientes/PendientesPage.tsx') && contiene('features/pendientes/PendientesPage.tsx', /importarCola|prepararImportacion/) && contiene('App.tsx', /\/pendientes/),
   respaldoCola: colaReal && !contiene('lib/offline/cola.ts', /operaciones: \[\]/),
@@ -44,7 +44,7 @@ export const RAZON = {
   catalogos: 'F2 sin integrar: falta lib/offline/catalogos.ts o PrecargaCatalogos en App.tsx.',
   avisoVersion: 'F2 sin integrar: falta AvisoNuevaVersion en App.tsx.',
   cola: 'F3 no implementado: lib/offline/cola.ts sigue siendo el STUB de F0/1.',
-  pesajeEnCola: 'F3 no implementado: PesajePage.tsx aun no encola el pesaje cuando no hay red.',
+  pesajeEnCola: 'La ruta de guardado de pesaje todavia no usa enviarOEncolar.',
   panelCola: 'F3 no implementado: no existe el panel/pantalla de la cola (pendientes/rechazadas).',
   importarCola: 'Falta la pantalla /pendientes con Importar respaldo.',
   respaldoCola: 'F3 no implementado: exportarCola()/importarCola() aun son stub.',
