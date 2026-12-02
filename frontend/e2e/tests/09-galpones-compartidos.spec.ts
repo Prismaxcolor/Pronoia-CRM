@@ -31,8 +31,8 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
   await page.getByRole('button', { name: 'Abrir panel' }).click();
   await expect(page).toHaveURL(new RegExp(`/galpones/alcoven/${id}`));
   const operacion = page.getByRole('region', { name: 'Operación activa' });
-  await expect(operacion.getByRole('img', { name: 'ALCOVEN' })).toHaveAttribute('src', '/isotipo-alcoven.png');
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-alcoven.png');
+  await expect(operacion.getByRole('img', { name: 'ALCOVEN' })).toHaveAttribute('src', '/isotipo-alcoven-transparente.png');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-alcoven-transparente.png');
   await expect(page.getByRole('heading', { name: 'ALCOVEN', exact: true }).getByRole('img')).toHaveAttribute('src', /logo-alcoven/);
   await expect(operacion.getByRole('link', { name: 'Volver al panel general' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-operacion', 'alcoven');

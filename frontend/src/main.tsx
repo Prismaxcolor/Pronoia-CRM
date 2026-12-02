@@ -14,8 +14,8 @@ import { nombreOperacion, operacionGalpon } from './lib/operacion-galpon'
 if (operacionGalpon?.alcoven) {
   document.documentElement.dataset.operacion = 'alcoven'
   document.title = nombreOperacion
-  document.querySelector('link[rel="icon"]')?.setAttribute('href', '/favicon-alcoven.png')
-  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', '/isotipo-alcoven.png')
+  document.querySelector('link[rel="icon"]')?.setAttribute('href', '/favicon-alcoven-transparente.png')
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', '/isotipo-alcoven-transparente.png')
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', nombreOperacion)
 }
 aplicarTemaMarcaGuardado()

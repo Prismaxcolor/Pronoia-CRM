@@ -1,4 +1,5 @@
 import logoAlcoven from '../../assets/logo-alcoven.png';
+import logoAlcovenFondoClaro from '../../assets/logo-alcoven-fondo-claro.png';
 import { esGalpon, operacionGalpon } from '../../lib/operacion-galpon';
 import { useState, type ReactNode } from 'react';
 import { Mail, Lock, User, Eye, EyeOff, Loader2, AlertCircle, AlertTriangle } from 'lucide-react';
@@ -199,7 +200,10 @@ function AuthPage() {
           `}
         >
           {operacionGalpon?.alcoven && (
-            <img src={logoAlcoven} alt="ALCOVEN" className="mb-5 w-full max-w-60 rounded-lg" />
+            <>
+              <img src={logoAlcovenFondoClaro} alt="ALCOVEN" className="mb-5 w-full max-w-60 dark:hidden" />
+              <img src={logoAlcoven} alt="ALCOVEN" className="mb-5 hidden w-full max-w-60 dark:block" />
+            </>
           )}
           <h1 className="text-2xl font-bold text-text-primary mb-2">Iniciar sesión</h1>
           <p className="text-text-secondary text-sm mb-8">Ingresa tus credenciales</p>

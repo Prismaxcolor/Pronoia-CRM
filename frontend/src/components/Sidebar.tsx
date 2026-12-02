@@ -185,7 +185,7 @@ function Sidebar({ abierto, onCerrar, llavesPendientes = 0 }: Props) {
       <div className="p-6 border-b border-brand-800 flex items-center gap-3">
         {operacionGalpon?.alcoven ? (
           <h1 className="min-w-0 flex-1">
-            <img src={logoAlcoven} alt={nombreOperacion} className="w-full max-w-44 rounded-md" />
+            <img src={logoAlcoven} alt={nombreOperacion} className="w-full max-w-44" />
           </h1>
         ) : (
           <>
