@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Check, Coins, Lock, PackageCheck, CalendarClock, ArrowUpDown } from 'lucide-react';
 import { useParams } from 'react-router-dom';
@@ -334,7 +335,7 @@ function ListaDetallePage() {
             >
               <div className="flex-1">
                 <label htmlFor={ID_CAMPO_MATERIAL} className="block text-xs font-medium text-text-secondary mb-1">Material</label>
-                <select
+                <SelectLegible
                   id={ID_CAMPO_MATERIAL}
                   value={nuevoProductoId}
                   onChange={e => setNuevoProductoId(e.target.value)}
@@ -344,7 +345,7 @@ function ListaDetallePage() {
                   {productosDisponibles.map(p => (
                     <option key={p.id} value={p.id}>{p.nombre}</option>
                   ))}
-                </select>
+                </SelectLegible>
               </div>
               <div className="w-full sm:w-40">
                 <label htmlFor="lista-nuevo-precio" className="block text-xs font-medium text-text-secondary mb-1">Precio por kg</label>

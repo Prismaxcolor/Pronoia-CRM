@@ -16,7 +16,7 @@ interface Props {
 function BotonSelector({ elegido, texto, placeholder, onClick, espaciado = 'gap-2' }: Props) {
   return (
     <button type="button" onClick={onClick} className={`${INPUT_CLASS} flex items-center justify-between ${espaciado} text-left`}>
-      <span className={elegido ? 'text-text-primary truncate' : 'text-text-muted'}>{texto ?? placeholder}</span>
+      <span className={`min-w-0 whitespace-normal break-words ${elegido ? 'text-text-primary' : 'text-text-muted'}`}>{texto ?? placeholder}</span>
       <ChevronDown size={14} className="text-text-muted shrink-0" />
     </button>
   );

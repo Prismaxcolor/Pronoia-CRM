@@ -21,7 +21,7 @@ function NavegacionDocumentos({ nombre, anterior, siguiente, posicion, total }: 
   return (
     <nav aria-label={`Navegar entre ${nombre}s`} className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
       {anterior
-        ? <Link to={anterior.to} replace state={anterior.state} className={ENLACE} title={`Ir al ${nombre} anterior (el creado justo antes)`}><ChevronLeft size={16} aria-hidden="true" /> Anterior</Link>
+        ? <Link to={anterior.to} replace state={anterior.state} className={ENLACE} title={`Ir al ${nombre} anterior`}><ChevronLeft size={16} aria-hidden="true" /> Anterior</Link>
         : <span className={ENLACE_INACTIVO} aria-disabled="true"><ChevronLeft size={16} aria-hidden="true" /> Anterior</span>}
       <span className="text-xs text-text-secondary">{posicion} de {total}</span>
       {siguiente

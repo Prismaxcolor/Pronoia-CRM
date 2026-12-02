@@ -1,3 +1,4 @@
+import SelectLegible from '../../../components/SelectLegible';
 import type { Banca } from '@shared/types/index.js';
 import PeriodoSelector from '../PeriodoSelector';
 import { FiltroCuentas } from '../registros/FiltrosRegistros';
@@ -28,10 +29,10 @@ function HojaEstadisticas({ seleccion, rango, cuentas, cuentasElegidas, rapido, 
       <FiltroCuentas cuentas={cuentas} elegidas={cuentasElegidas} onCambiar={onElegirCuentas} />
       <label className="flex items-center gap-2 text-sm text-w-texto2">
         <span>Filtro</span>
-        <select value={rapido ?? ''} onChange={e => onElegirFiltro(rapidoDesdeTexto(e.target.value))} className={CAMPO}>
+        <SelectLegible value={rapido ?? ''} onChange={e => onElegirFiltro(rapidoDesdeTexto(e.target.value))} className={CAMPO}>
           <option value="">Ninguno</option>
           {OPCIONES_FILTRO_RAPIDO.map(o => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
-        </select>
+        </SelectLegible>
       </label>
     </div>
   );

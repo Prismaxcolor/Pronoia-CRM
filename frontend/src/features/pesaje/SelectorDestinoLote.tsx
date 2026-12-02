@@ -48,7 +48,7 @@ function SelectorDestinoLote({ lotes, loteIdsPosibles, valor, onChange, titulo =
             <Boxes size={16} />
           )}
         </span>
-        <span className={`flex-1 truncate ${elegido ? 'text-text-primary' : 'text-text-muted'}`}>
+        <span className={`min-w-0 flex-1 whitespace-normal break-words ${elegido ? 'text-text-primary' : 'text-text-muted'}`}>
           {elegido?.nombre ?? '— Selecciona —'}
         </span>
         <ChevronDown size={14} className="text-text-muted shrink-0" />

@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState, useEffect, useMemo } from 'react';
 import { useLiberarVistasPrevias } from '../../hooks/use-liberar-vistas-previas';
 import Modal from '../../components/Modal';
@@ -271,7 +272,7 @@ function ProductoForm({ producto, onClose, onGuardado }: Props) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className={labelClass}>Categoría</label>
-            <select
+            <SelectLegible
               required
               value={tipoMaterialId}
               onChange={e => setTipoMaterialId(e.target.value)}
@@ -283,7 +284,7 @@ function ProductoForm({ producto, onClose, onGuardado }: Props) {
                   {c.nombre}{!c.activo ? ' (inactiva)' : ''}
                 </option>
               ))}
-            </select>
+            </SelectLegible>
             {categorias.length === 0 && (
               <p className="text-xs text-text-muted mt-1">
                 No hay categorías. Créalas desde Productos → Gestionar categorías.
@@ -292,17 +293,17 @@ function ProductoForm({ producto, onClose, onGuardado }: Props) {
           </div>
           <div>
             <label className={labelClass}>Moneda</label>
-            <select value={moneda} onChange={e => setMoneda(e.target.value)} className={inputClass}>
+            <SelectLegible value={moneda} onChange={e => setMoneda(e.target.value)} className={inputClass}>
               <option value="USD">USD</option>
               <option value="VES">VES</option>
-            </select>
+            </SelectLegible>
           </div>
         </div>
 
         {admiteLimpieza && (
           <div>
             <label className={labelClass} htmlFor="producto-estado-limpieza">Estado del material</label>
-            <select
+            <SelectLegible
               id="producto-estado-limpieza"
               value={estadoLimpieza}
               onChange={e => setEstadoLimpieza(e.target.value as EstadoLimpiezaForm)}
@@ -311,7 +312,7 @@ function ProductoForm({ producto, onClose, onGuardado }: Props) {
               {(Object.keys(ETIQUETA_ESTADO_LIMPIEZA) as EstadoLimpiezaForm[]).map(v => (
                 <option key={v || 'sin-definir'} value={v}>{ETIQUETA_ESTADO_LIMPIEZA[v]}</option>
               ))}
-            </select>
+            </SelectLegible>
             <p className="text-xs text-text-muted mt-1">Material limpio: sin residuos. Material sucio: trae residuos. Sirve para separarlos en el inventario; si no lo indicas queda como “Sin definir”.</p>
           </div>
         )}
@@ -415,7 +416,7 @@ function ProductoForm({ producto, onClose, onGuardado }: Props) {
                 {s.tipo === 'ref' ? (
                   <div className="flex gap-2 items-end">
                     <div className="flex-1">
-                      <select
+                      <SelectLegible
                         value={s.productoId}
                         onChange={e =>
                           setSubProducto(idx, { ...s, productoId: e.target.value })
@@ -428,7 +429,7 @@ function ProductoForm({ producto, onClose, onGuardado }: Props) {
                             {p.nombre} ({p.tipo === 'amarillo' ? 'básico' : 'variantes'})
                           </option>
                         ))}
-                      </select>
+                      </SelectLegible>
                     </div>
                     <div className="w-20">
                       <input

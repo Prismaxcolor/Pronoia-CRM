@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { Fragment, useState } from 'react';
 import { Camera, Plus, Trash2 } from 'lucide-react';
 import type { FotoPaletaPacking, OpcionLotePacking } from '@shared/types/index.js';
@@ -104,7 +105,7 @@ function PackingListFilas({
                   )}
                   {esPcb && (
                     <td className="px-2 py-1.5 w-32 min-w-[6.5rem]">
-                      <select
+                      <SelectLegible
                         aria-label={`Color (fila ${i + 1})`}
                         value={f.color}
                         disabled={!puedeEditar}
@@ -113,7 +114,7 @@ function PackingListFilas({
                       >
                         <option value="">—</option>
                         {COLORES_LOTE.map(c => <option key={c.clave} value={c.clave}>{c.es} / {c.en}</option>)}
-                      </select>
+                      </SelectLegible>
                     </td>
                   )}
                   <td className="px-2 py-1.5 w-24">{campo(f, 'numeroPaleta', 'N.º de paleta')}</td>

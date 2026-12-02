@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useState } from 'react';
 import Modal from '../../components/Modal';
 import { useBorradorPersistente } from '../../hooks/use-borrador-persistente';
@@ -204,12 +205,12 @@ export default function NuevaTomaFisicaModal({
         <AvisoBorrador formulario="la nueva toma física" aviso={borrador.aviso} onDescartar={borrador.descartar} onCerrar={borrador.cerrarAviso} />
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">Almacén *</label>
-          <select value={almacenId} onChange={e => setAlmacenId(e.target.value)} className={inputClass}>
+          <SelectLegible value={almacenId} onChange={e => setAlmacenId(e.target.value)} className={inputClass}>
             <option value="">— Selecciona el almacén —</option>
             {almacenes.filter(a => a.activo).map(a => (
               <option key={a.id} value={a.id}>{a.nombre}</option>
             ))}
-          </select>
+          </SelectLegible>
         </div>
 
         <div>

@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Lote } from '@shared/types/index.js';
 import FotoMaterialPicker from './FotoMaterialPicker';
@@ -47,12 +48,12 @@ function LoteTrasladoCard({ fila: f, numero, p }: { fila: LoteTrasladoFila; nume
       </div>
       <div>
         <label className={LABEL_CLASS}>Lote *</label>
-        <select value={f.loteId} onChange={e => p.onCampo(f.uid, 'loteId', e.target.value)} className={INPUT_CLASS}>
+        <SelectLegible value={f.loteId} onChange={e => p.onCampo(f.uid, 'loteId', e.target.value)} className={INPUT_CLASS}>
           <option value="">— Selecciona —</option>
           {opciones.map(l => (
             <option key={l.id} value={l.id}>{l.nombre} ({formatearKgPesaje(stockLoteEnAlmacen(l, p.almacenOrigenId))} kg en este almacén)</option>
           ))}
-        </select>
+        </SelectLegible>
         {f.loteId && (
           <p className="text-[11px] text-text-muted mt-1">Disponible en este almacén: {formatearKgPesaje(stockLoteEnAlmacen(loteSel, p.almacenOrigenId))} kg</p>
         )}

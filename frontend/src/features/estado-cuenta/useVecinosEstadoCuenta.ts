@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { DestinoVecino, VecinosDocumento } from '../../lib/navegacion-documentos';
+import { vecinosEnSecuencia, type DestinoVecino, type VecinosDocumento } from '../../lib/navegacion-documentos';
 import { obtenerEstadoCuenta, type EntradaEstadoCuenta, type TipoEntidad } from '../../services/estado-cuenta-service';
 import { filtrosDeVuelta, vecinosEnEstadoCuenta } from './navegacion-estado-cuenta';
 
@@ -14,7 +14,9 @@ const SIN_VECINOS: VecinosDocumento<DestinoVecino> = { anterior: null, siguiente
  */
 export function useVecinosEstadoCuenta(tipo: TipoEntidad, entidadId: string | null | undefined, idDocumento: string): VecinosDocumento<DestinoVecino> {
   const location = useLocation();
-  const volverA = (location.state as { volverA?: string } | null)?.volverA;
+  const nav = location.state as { volverA?: string; documentosEstadoCuenta?: string[] } | null;
+  const volverA = nav?.volverA;
+  const secuencia = nav?.documentosEstadoCuenta;
   // Los documentos vecinos también «vienen del estado de cuenta», aunque este se haya abierto por enlace directo.
   const estado = useMemo(
     () => location.state ?? { volverA: `/${tipo === 'proveedor' ? 'proveedores' : 'clientes'}/${entidadId ?? ''}/estado-cuenta`, volverALabel: 'Estado de cuenta' },
@@ -25,18 +27,23 @@ export function useVecinosEstadoCuenta(tipo: TipoEntidad, entidadId: string | nu
   const [cargado, setCargado] = useState<{ clave: string; entradas: EntradaEstadoCuenta[] } | null>(null);
 
   useEffect(() => {
-    if (!entidadId) return;
+    if (!entidadId || secuencia) return;
     let vigente = true;
     obtenerEstadoCuenta(tipo, entidadId, desde, hasta)
       .then(r => { if (vigente) setCargado({ clave, entradas: r?.entradas ?? [] }); })
       .catch(() => { /* sin la lista no hay anterior/siguiente; el documento se ve igual */ });
     return () => { vigente = false; };
-  }, [tipo, entidadId, desde, hasta, clave]);
+  }, [tipo, entidadId, desde, hasta, clave, secuencia]);
 
-  return useMemo(
-    () => (entidadId && cargado?.clave === clave
+  return useMemo(() => {
+    if (!entidadId) return SIN_VECINOS;
+    if (secuencia) {
+      const vecinos = vecinosEnSecuencia(secuencia, ruta => ruta === location.pathname);
+      const destino = (to: string | null) => to ? { to, state: estado } : null;
+      return { ...vecinos, anterior: destino(vecinos.anterior), siguiente: destino(vecinos.siguiente) };
+    }
+    return cargado?.clave === clave
       ? vecinosEnEstadoCuenta(tipo, entidadId, cargado.entradas, idDocumento, filtroTipo, estado)
-      : SIN_VECINOS),
-    [tipo, entidadId, cargado, clave, idDocumento, filtroTipo, estado],
-  );
+      : SIN_VECINOS;
+  }, [tipo, entidadId, cargado, clave, idDocumento, filtroTipo, estado, secuencia, location.pathname]);
 }

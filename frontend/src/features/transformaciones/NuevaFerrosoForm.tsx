@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useState } from 'react';
 import { ChevronDown, Loader2, AlertTriangle } from 'lucide-react';
 import type { Almacen, Producto, Tara } from '@shared/types/index.js';
@@ -126,7 +127,7 @@ function NuevaFerrosoForm({ productos, almacenes, taras, catalogosListos, onCrea
           onClick={() => setMostrarSelectorMaterial(true)}
           className={`${INPUT_CLASS} flex items-center justify-between gap-2 text-left`}
         >
-          <span className={productoEntradaId ? 'text-text-primary truncate' : 'text-text-muted'}>
+          <span className={productoEntradaId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
             {productos.find(p => p.id === productoEntradaId)?.nombre ?? '-Selecciona el material a transformar-'}
           </span>
           <ChevronDown size={14} className="text-text-muted shrink-0" />
@@ -135,10 +136,10 @@ function NuevaFerrosoForm({ productos, almacenes, taras, catalogosListos, onCrea
 
       <div>
         <label className={LABEL_CLASS}>Almacén de origen *</label>
-        <select required value={almacenId} onChange={e => setAlmacenId(e.target.value)} className={INPUT_CLASS}>
+        <SelectLegible required value={almacenId} onChange={e => setAlmacenId(e.target.value)} className={INPUT_CLASS}>
           <option value="" disabled>-Selecciona el almacén-</option>
           {almacenes.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-        </select>
+        </SelectLegible>
       </div>
 
       <PesadasEntradaCampo pesadas={pesadas} taras={taras} onCambiar={setPesadas} />

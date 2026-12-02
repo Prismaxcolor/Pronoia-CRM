@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { X, Plus, Trash2, Loader2 } from 'lucide-react';
@@ -88,7 +89,7 @@ function CompletarTransformacionModal({ transformacion, lotes, onClose, onComple
           {salidas.map(s => (
             <div key={s.uid} className="border border-border rounded-lg p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <select
+                <SelectLegible
                   required
                   value={s.loteDestinoId}
                   onChange={e => setSalida(s.uid, 'loteDestinoId', e.target.value)}
@@ -98,7 +99,7 @@ function CompletarTransformacionModal({ transformacion, lotes, onClose, onComple
                   {lotesDestino.map(l => (
                     <option key={l.id} value={l.id}>{l.nombre}</option>
                   ))}
-                </select>
+                </SelectLegible>
                 {salidas.length > 1 && (
                   <button type="button" onClick={() => quitarSalida(s.uid)} className="p-2 text-text-muted hover:text-red-600 transition-colors shrink-0" title="Quitar salida">
                     <Trash2 size={16} />

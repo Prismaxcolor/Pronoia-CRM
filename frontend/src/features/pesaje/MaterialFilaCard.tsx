@@ -77,7 +77,7 @@ function CampoTaraMaterial({ fila: f, taras, onCampo, onElegirTara }: Pick<Props
   }
   return (
     <div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <BotonSelector
           elegido={!!f.taraId}
           texto={taras.find(t => t.id === f.taraId)?.nombre}
@@ -130,8 +130,8 @@ function MaterialFilaCard(p: Props) {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className={tipo === 'traslado' ? 'col-span-2' : ''}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className={tipo === 'traslado' ? 'sm:col-span-2' : ''}>
           <label className={LABEL_CLASS}>Material *</label>
           <BotonSelector elegido={!!f.productoId} texto={p.productos.find(x => x.id === f.productoId)?.nombre} placeholder="— Selecciona —" onClick={() => p.onElegirMaterial(f.uid)} />
         </div>

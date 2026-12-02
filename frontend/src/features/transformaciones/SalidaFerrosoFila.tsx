@@ -49,7 +49,7 @@ function SalidaFerrosoFila({ fila: f, numero, puedeQuitar, productos, taras, lot
               onClick={() => onElegirMaterial(f.uid)}
               className={`${INPUT_CLASS} flex items-center justify-between gap-2 text-left`}
             >
-              <span className={f.productoId ? 'text-text-primary truncate' : 'text-text-muted'}>
+              <span className={f.productoId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
                 {productos.find(p => p.id === f.productoId)?.nombre ?? '-Selecciona-'}
               </span>
               <ChevronDown size={14} className="text-text-muted shrink-0" />

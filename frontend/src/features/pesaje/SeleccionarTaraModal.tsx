@@ -56,7 +56,7 @@ function SeleccionarTaraModal({ taras, taraSeleccionada, onClose, onSeleccionar 
                 <X size={28} />
               </div>
               <div className="p-2">
-                <p className="text-xs text-text-primary truncate">Sin tara</p>
+                <p className="text-xs text-text-primary min-w-0 whitespace-normal break-words">Sin tara</p>
                 <p className="text-[11px] text-text-muted">Pesaje sin tara</p>
               </div>
             </button>
@@ -82,7 +82,7 @@ function SeleccionarTaraModal({ taras, taraSeleccionada, onClose, onSeleccionar 
                   )}
                 </div>
                 <div className="p-2">
-                  <p className="text-xs text-text-primary truncate">{t.nombre}</p>
+                  <p className="text-xs text-text-primary min-w-0 whitespace-normal break-words">{t.nombre}</p>
                   <p className="text-[11px] text-text-muted">{t.peso} kg</p>
                 </div>
               </button>

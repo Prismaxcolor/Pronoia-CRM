@@ -8,6 +8,7 @@ import { descargarFacturaPDF, descargarFacturaWord } from '../../services/factur
 import { obtenerTicket } from '../../services/ticket-pesaje-service';
 import { useAuth } from '../../hooks/use-auth-context';
 import NavegacionDocumentos from '../../components/NavegacionDocumentos';
+import { entidadDeRutaEstadoCuenta } from '../estado-cuenta/navegacion-estado-cuenta';
 import { useVecinosEstadoCuenta } from '../estado-cuenta/useVecinosEstadoCuenta';
 import { useVecinosFacturas } from './useVecinosFacturas';
 import FilaDocumento from '../../components/FilaDocumento';
@@ -77,8 +78,10 @@ function FacturaDetalleContenido({ tipo }: Props) {
   const [cargando, setCargando] = useState(true);
 
   // Desde el estado de cuenta se recorre su orden; desde la lista de Compras/Ventas, el de esa lista.
-  const vieneDeEstadoCuenta = navState?.volverA?.includes('/estado-cuenta') ?? false;
-  const vecinosEstadoCuenta = useVecinosEstadoCuenta(esCompra ? 'proveedor' : 'cliente', vieneDeEstadoCuenta ? factura?.entidadId : null, id);
+  const tipoEntidad = esCompra ? 'proveedor' : 'cliente';
+  const entidadOrigen = entidadDeRutaEstadoCuenta(navState?.volverA, tipoEntidad);
+  const vieneDeEstadoCuenta = Boolean(entidadOrigen);
+  const vecinosEstadoCuenta = useVecinosEstadoCuenta(tipoEntidad, entidadOrigen, id);
   const vecinosLista = useVecinosFacturas(tipo, id, !vieneDeEstadoCuenta);
   const vecinos = vieneDeEstadoCuenta ? vecinosEstadoCuenta : vecinosLista;
 
@@ -140,7 +143,7 @@ function FacturaDetalleContenido({ tipo }: Props) {
         <BotonAccion
           icono={<DollarSign size={16} />}
           onClick={() => navigate(`/${esCompra ? 'proveedores' : 'clientes'}/${factura.entidadId}/estado-cuenta`, {
-            state: { volverA: ruta, volverALabel: etiquetaLista },
+            state: navState ?? { volverA: ruta, volverALabel: etiquetaLista },
           })}
         >
           {esCompra ? 'IR A PAGAR' : 'IR A COBRAR'}

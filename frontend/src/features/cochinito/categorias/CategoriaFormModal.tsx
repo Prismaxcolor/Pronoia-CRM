@@ -1,3 +1,4 @@
+import SelectLegible from '../../../components/SelectLegible';
 import { useState } from 'react';
 import { useLiberarVistasPrevias } from '../../../hooks/use-liberar-vistas-previas';
 import Modal from '../../../components/Modal';
@@ -91,10 +92,10 @@ function CategoriaFormModal({ categoria, padre, onClose, onGuardado }: Props) {
         </div>
         <div>
           <label htmlFor="categoria-tipo" className="block text-xs font-medium text-text-secondary mb-1">Se usa en</label>
-          <select id="categoria-tipo" value={tipo} onChange={e => setTipo(e.target.value as TipoCategoria)} className={CAMPO} disabled={permitidos.length === 1}>
+          <SelectLegible id="categoria-tipo" value={tipo} onChange={e => setTipo(e.target.value as TipoCategoria)} className={CAMPO} disabled={permitidos.length === 1}>
             <option value="">— Elige —</option>
             {permitidos.map(t => <option key={t} value={t}>{ETIQUETA_TIPO_CATEGORIA[t]}</option>)}
-          </select>
+          </SelectLegible>
           {esSub && permitidos.length === 1 && <p className="mt-1 text-xs text-text-muted">Una subcategoría usa el mismo tipo que su categoría.</p>}
         </div>
         <div>

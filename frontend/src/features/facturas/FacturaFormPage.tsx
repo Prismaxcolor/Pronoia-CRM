@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
@@ -348,10 +349,10 @@ function FacturaFormPage({ tipo }: Props) {
 
               <div>
                 <label className={labelClass}>Lista de precios</label>
-                <select value={listaSelId} onChange={e => aplicarLista(e.target.value)} className={inputClass}>
+                <SelectLegible value={listaSelId} onChange={e => aplicarLista(e.target.value)} className={inputClass}>
                   <option value="">Seleccionar lista de precios</option>
                   {listas.map(l => <option key={l.id} value={l.id}>{l.nombre}</option>)}
-                </select>
+                </SelectLegible>
                 <p className="text-xs text-text-muted mt-1">
                   Autocompleta el precio de cada material según la lista. Puedes editarlo después a mano.
                 </p>

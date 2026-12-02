@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import { ChevronDown, Loader2 } from 'lucide-react';
 import type { Almacen, Lote, Tara } from '@shared/types/index.js';
@@ -104,7 +105,7 @@ function NuevaPCBForm({ lotes, almacenes, taras, catalogosListos, onCreada }: Pr
         <label className={LABEL_CLASS}>Lote de origen *</label>
         <button type="button" onClick={() => setMostrarSelectorLote(true)}
           className={`${INPUT_CLASS} flex items-center justify-between gap-2 text-left`}>
-          <span className={loteOrigenId ? 'text-text-primary truncate' : 'text-text-muted'}>
+          <span className={loteOrigenId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
             {loteOrigen?.nombre ?? '-Selecciona el lote-'}
           </span>
           <ChevronDown size={14} className="text-text-muted shrink-0" />
@@ -113,10 +114,10 @@ function NuevaPCBForm({ lotes, almacenes, taras, catalogosListos, onCreada }: Pr
       </div>
       <div>
         <label className={LABEL_CLASS}>Almacén de origen *</label>
-        <select required value={almacenId} onChange={e => setAlmacenId(e.target.value)} className={INPUT_CLASS}>
+        <SelectLegible required value={almacenId} onChange={e => setAlmacenId(e.target.value)} className={INPUT_CLASS}>
           <option value="" disabled>-Selecciona de qué almacén sale el lote-</option>
           {almacenes.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-        </select>
+        </SelectLegible>
       </div>
       <PesadasEntradaCampo pesadas={pesadas} taras={taras} onCambiar={setPesadas} />
       <div>

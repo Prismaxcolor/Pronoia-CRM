@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useMemo, useState } from 'react';
 import { Ban, FileDown, Lock, Plus, Save, UserPlus, Wallet } from 'lucide-react';
 import { anularNomina, cerrarNomina, guardarNomina } from '../../services/nomina-service';
@@ -200,10 +201,10 @@ function NominaEditor({ tipo, semana, nomina, candidatos, totalesOtroTipo, onRec
 
       {!soloLectura && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <select aria-label="Trabajador a agregar" value={elegido} onChange={e => setElegido(e.target.value)} className={inputClass} disabled={disponibles.length === 0}>
+          <SelectLegible aria-label="Trabajador a agregar" value={elegido} onChange={e => setElegido(e.target.value)} className={inputClass} disabled={disponibles.length === 0}>
             <option value="">{disponibles.length === 0 ? 'No quedan trabajadores por agregar' : 'Elige un trabajador…'}</option>
             {disponibles.map(c => <option key={c.trabajadorId} value={c.trabajadorId}>{c.nombre}</option>)}
-          </select>
+          </SelectLegible>
           <BotonAccion variante="secundario" icono={<Plus size={16} />} disabled={!elegido} onClick={() => agregar([elegido])}>Agregar</BotonAccion>
           <BotonAccion variante="secundario" icono={<UserPlus size={16} />} disabled={disponibles.length === 0} onClick={() => agregar(disponibles.map(c => c.trabajadorId))}>Agregar a todos</BotonAccion>
         </div>

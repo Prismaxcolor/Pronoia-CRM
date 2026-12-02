@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { Banca } from '@shared/types/index.js';
@@ -96,16 +97,16 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
         <p className="text-sm text-text-secondary">Registra la salida en Pronoia y la entrada en ALCOVEN. Ambas cuentas deben usar la misma moneda.</p>
         {cajas.length === 0 && !intento && <p role="status" className="text-sm text-text-secondary">ALCOVEN necesita una cuenta activa para recibir fondos.</p>}
         <label className="block text-sm font-medium">Cuenta de origen en Pronoia
-          <select className={INPUT} value={origen} disabled={!!intento} required onChange={e => { setOrigen(e.target.value); setDestino(''); }}>
+          <SelectLegible className={INPUT} value={origen} disabled={!!intento} required onChange={e => { setOrigen(e.target.value); setDestino(''); }}>
             <option value="">Selecciona la cuenta de origen</option>
             {cuentas.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.moneda}</option>)}
-          </select>
+          </SelectLegible>
         </label>
         <label className="block text-sm font-medium">Cuenta de destino en ALCOVEN
-          <select className={INPUT} value={destino} disabled={!origen || !!intento} required onChange={e => setDestino(e.target.value)}>
+          <SelectLegible className={INPUT} value={destino} disabled={!origen || !!intento} required onChange={e => setDestino(e.target.value)}>
             <option value="">Selecciona la cuenta de destino</option>
             {elegibles.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.moneda}</option>)}
-          </select>
+          </SelectLegible>
         </label>
         {cajaOrigen && elegibles.length === 0 && !intento && <p role="status" className="text-sm text-text-secondary">ALCOVEN todavía no tiene una cuenta en {cajaOrigen.moneda}.</p>}
         <label className="block text-sm font-medium">Monto {cajaOrigen?.moneda}

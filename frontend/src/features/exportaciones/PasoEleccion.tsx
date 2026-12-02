@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { Link } from 'react-router-dom';
 import type { PackingListDetalle, PackingListResumen } from '@shared/types/index.js';
 import type { OpcionCliente } from '../packing-list/formulario';
@@ -21,10 +22,10 @@ function SelectorPackingList({ packingLists, valor, onElegir }: { packingLists: 
   return (
     <div>
       <label htmlFor="exp-packing" className={LABEL}>Packing list *</label>
-      <select id="exp-packing" className={INPUT} value={valor} onChange={e => onElegir(e.target.value)}>
+      <SelectLegible id="exp-packing" className={INPUT} value={valor} onChange={e => onElegir(e.target.value)}>
         <option value="">Elige un packing list</option>
         {packingLists.map(p => <option key={p.id} value={p.id}>{p.contenedor} · {formatearFechaDocumento(p.fecha, 'es')}</option>)}
-      </select>
+      </SelectLegible>
       <p className="mt-1 text-[11px] text-text-muted">
         {packingLists.length === 0 ? 'Todavía no hay packing lists. ' : '¿No está el que buscas? '}
         <Link to="/packing-list/nuevo" className="font-medium text-brand-700 underline underline-offset-2">Crea un packing list nuevo</Link>
@@ -40,10 +41,10 @@ function SelectorCliente({ clientes, clienteId, deshabilitado, onCambiar }: {
   return (
     <div>
       <label htmlFor="exp-cliente" className={LABEL}>Cliente internacional *</label>
-      <select id="exp-cliente" className={INPUT} value={clienteId} disabled={deshabilitado} onChange={e => onCambiar(e.target.value)}>
+      <SelectLegible id="exp-cliente" className={INPUT} value={clienteId} disabled={deshabilitado} onChange={e => onCambiar(e.target.value)}>
         <option value="">Elige un cliente</option>
         {clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-      </select>
+      </SelectLegible>
       {clientes.length === 0 && (
         <p role="status" className="mt-1 text-[11px] text-amber-800">
           No hay clientes de venta internacional. <Link to="/clientes" className="font-medium underline underline-offset-2">Crea uno en Clientes</Link>{' '}

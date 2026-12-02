@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HandCoins, Plus, Wallet } from 'lucide-react';
@@ -87,12 +88,12 @@ function PrestamosPanel() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm text-text-secondary">
           Mostrar
-          <select value={estado} onChange={e => { setEstado(e.target.value as EstadoPrestamo | ''); setCargando(true); }} className="px-3 py-2 bg-surface border border-border rounded-lg text-sm">
+          <SelectLegible value={estado} onChange={e => { setEstado(e.target.value as EstadoPrestamo | ''); setCargando(true); }} className="px-3 py-2 bg-surface border border-border rounded-lg text-sm">
             <option value="ACTIVO">Con saldo pendiente</option>
             <option value="PAGADO">Pagados</option>
             <option value="ANULADO">Anulados</option>
             <option value="">Todos</option>
-          </select>
+          </SelectLegible>
         </label>
         {estado === 'ACTIVO' && <p className="text-sm text-text-primary">Saldo pendiente total: <strong className="tabular-nums">{fmtUsd(totalPendiente)}</strong></p>}
         {puedeCrear && <div className="ml-auto"><BotonAccion icono={<Plus size={16} />} onClick={() => setCreando(true)}>Nuevo préstamo o adelanto</BotonAccion></div>}

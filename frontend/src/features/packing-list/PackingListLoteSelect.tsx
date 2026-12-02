@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import type { OpcionLotePacking } from '@shared/types/index.js';
 import { claveOpcionLote, etiquetaOpcionLote, opcionDeFila } from '../../lib/lotes-packing';
 
@@ -39,11 +40,11 @@ function PackingListLoteSelect({ lote, almacenId, opciones, disabled, etiqueta, 
   };
 
   return (
-    <select aria-label={etiqueta} title={actual ? etiquetaOpcionLote(actual) : undefined} value={valor} disabled={disabled} onChange={e => cambiar(e.target.value)} className={className}>
+    <SelectLegible aria-label={etiqueta} title={actual ? etiquetaOpcionLote(actual) : undefined} value={valor} disabled={disabled} onChange={e => cambiar(e.target.value)} className={className}>
       <option value="">— Elige un lote —</option>
       {hayGuardadoSinOpcion && <option value={GUARDADO}>{lote.trim()} (guardado antes)</option>}
       {opciones.map(o => <option key={claveOpcionLote(o)} value={claveOpcionLote(o)}>{etiquetaOpcionLote(o)}</option>)}
-    </select>
+    </SelectLegible>
   );
 }
 

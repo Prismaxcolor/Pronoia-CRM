@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { X } from 'lucide-react';
@@ -109,11 +110,11 @@ function TrabajadorFormModal({ tipo, trabajador, onClose, onGuardado }: Props) {
           <legend className="text-sm font-semibold text-text-primary mb-2">Datos personales</legend>
           <div>
             <label htmlFor="trab-tipo" className={labelClass}>Tipo de personal *</label>
-            <select id="trab-tipo" value={f.tipo} onChange={e => setF(prev => ({ ...prev, tipo: e.target.value as TipoTrabajador }))} className={inputClass}>
+            <SelectLegible id="trab-tipo" value={f.tipo} onChange={e => setF(prev => ({ ...prev, tipo: e.target.value as TipoTrabajador }))} className={inputClass}>
               <option value="ADMINISTRATIVO">{ETIQUETA_TIPO_TRABAJADOR.ADMINISTRATIVO}</option>
               <option value="OPERATIVO">{ETIQUETA_TIPO_TRABAJADOR.OPERATIVO}</option>
               <option value="DESTAJO">{ETIQUETA_TIPO_TRABAJADOR.DESTAJO}</option>
-            </select>
+            </SelectLegible>
             {f.tipo === 'DESTAJO' && (
               <p className="mt-1 text-xs text-text-secondary">
                 Para personal a destajo o de tiempo determinado, «día» significa jornada: se paga la tarifa por jornada (o por obra) multiplicada por las jornadas trabajadas en la semana (de 0 a 7).

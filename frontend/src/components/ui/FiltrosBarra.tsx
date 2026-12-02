@@ -1,3 +1,4 @@
+import SelectLegible from '../SelectLegible';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { ATAJOS_RANGO, atajoActivo, hoyLocal, rangoDeAtajo, type AtajoRango } from '../../lib/rango-fechas';
@@ -66,10 +67,10 @@ function Selector({ s }: { s: SelectorFiltro }) {
   return (
     <div>
       <label htmlFor={s.id} className={etiquetaCampo}>{s.etiqueta}</label>
-      <select id={s.id} value={s.valor ?? ''} disabled={cargando || s.deshabilitado} onChange={e => s.onCambiar(e.target.value || undefined)} className={`${campo} w-full`}>
+      <SelectLegible id={s.id} value={s.valor ?? ''} disabled={cargando || s.deshabilitado} onChange={e => s.onCambiar(e.target.value || undefined)} className={`${campo} w-full`}>
         <option value="">{cargando ? 'Cargando…' : (s.textoTodas ?? 'Todos')}</option>
         {s.opciones?.map(o => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
-      </select>
+      </SelectLegible>
       {s.aviso && <p className="mt-1 text-xs text-text-muted">{s.aviso}</p>}
     </div>
   );

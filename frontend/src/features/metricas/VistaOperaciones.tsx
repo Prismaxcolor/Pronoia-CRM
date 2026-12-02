@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
@@ -114,14 +115,14 @@ export default function VistaOperaciones({ children }: { children: ReactNode }) 
 
   const selector = (
     <div className="relative inline-flex print:hidden">
-      <select
+      <SelectLegible
         aria-label="Operación del informe"
         value={vista}
         onChange={e => setVista(e.target.value as Vista)}
         className="min-h-10 cursor-pointer appearance-none rounded-lg border border-border bg-surface py-1.5 pl-3 pr-8 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 sm:min-h-8"
       >
         {opciones.map(opcion => <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>)}
-      </select>
+      </SelectLegible>
       <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-text-secondary" />
     </div>
   );

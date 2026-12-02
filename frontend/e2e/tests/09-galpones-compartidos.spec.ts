@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/test';
 import { USUARIOS } from '../fixtures/datos';
-import { abrir } from '../support/app';
+import { abrir, llenarCompraConFotos } from '../support/app';
 
 const id = 'b2341432-dfaa-4ace-8947-dff9a7f5b815';
 
@@ -42,7 +42,7 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
   await expect(page.getByRole('link', { name: 'Wallet', exact: true })).toHaveAttribute('href', new RegExp('/wallet$'));
   expect(await page.evaluate(key => ({
     principal: localStorage.getItem('pronoia_token'),
-    galpon: sessionStorage.getItem(key),
+    galpon: localStorage.getItem(key),
   }), `galpon:${id}:pronoia_token`)).toEqual({ principal: tokenPrincipal, galpon: 'alcoven-sintetico' });
 
   await context.route('**/api/almacenes', route => route.fulfill({ json: { almacenes: [{
@@ -106,6 +106,8 @@ test('el gerente entra a ALCOVEN y crea una cuenta sin grupo de Telegram', async
   await expect(page.getByRole('region', { name: 'Operación activa' })).toContainText('ALCOVEN');
   expect(loginPrincipal).toEqual([]);
   await expect(page.getByRole('link', { name: 'Volver al panel general' })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(k => localStorage.getItem(k), `galpon:${id}:pronoia_token`))
+    .toBe('gerente-alcoven-sintetico');
 
   await context.route('**/api/cochinito/bancas', route => {
     if (route.request().method() !== 'POST') return route.fallback();
@@ -161,4 +163,41 @@ test('Wallet principal envía a ALCOVEN y conserva la referencia al reintentar',
   expect(intentos).toHaveLength(2);
   expect(intentos[0]).toMatchObject({ origen, destino, monto: 12.5 });
   expect(intentos[1]).toEqual(intentos[0]);
+});
+
+
+test('recupera el pesaje de ALCOVEN al recargar y al volver a abrir una pestaña', async ({ env: { context, page } }) => {
+  await context.route('**/api/galpones-administrados', route => route.fulfill({ status: 403 }));
+  await context.route('**/api/galpones-compartidos', route => route.fulfill({
+    json: { galpones: [{ id, nombre: 'ALCOVEN', habilitado: true, gerentes: [] }] },
+  }));
+  await context.route(`**/api/galpones-compartidos/${id}/sesion`, route => route.fulfill({ json: { token: 'delegado-sintetico' } }));
+  await context.route('**/api/auth/me', route => route.fulfill({ json: { usuario: {
+    ...USUARIOS.superadmin,
+    rol: route.request().headers().authorization === 'Bearer delegado-sintetico' ? 'superadmin' : 'administracion',
+  } } }));
+
+  await abrir(page, '/inventario-legacy?pestana=almacenes');
+  await page.getByRole('button', { name: 'Abrir panel' }).click();
+  const pesaje = `/galpones/alcoven/${id}/pesaje`;
+  await expect(page.getByRole('region', { name: 'Operación activa' })).toContainText('ALCOVEN');
+  await abrir(page, pesaje);
+  await llenarCompraConFotos(page, { bruto: '12345.678' });
+  await page.getByPlaceholder('Notas del pesaje').fill('Solo en ALCOVEN');
+  await expect.poll(() => page.evaluate(prefijo => Object.keys(localStorage)
+    .some(k => k.startsWith(prefijo) && k.includes('pesaje-nuevo')), `galpon:${id}:`)).toBe(true);
+
+  await page.reload();
+  await expect(page.getByPlaceholder('Notas del pesaje')).toHaveValue('Solo en ALCOVEN');
+  await expect(page.getByRole('button', { name: 'Proveedor Uno E2E' })).toBeVisible();
+  const material = page.getByText('Material 1', { exact: true }).locator('xpath=ancestor::div[contains(@class,"border")][1]');
+  await expect(material.getByPlaceholder('0.00').last()).toHaveValue('12345.678');
+  await page.close();
+  const reabierta = await context.newPage();
+  await abrir(reabierta, pesaje);
+  await expect(reabierta.getByPlaceholder('Notas del pesaje')).toHaveValue('Solo en ALCOVEN');
+  await expect(reabierta.locator('img[src^="blob:"]')).toHaveCount(2);
+
+  await abrir(reabierta, '/pesaje');
+  await expect(reabierta.getByPlaceholder('Notas del pesaje')).toHaveValue('');
 });

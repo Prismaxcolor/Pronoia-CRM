@@ -66,7 +66,7 @@ function ConfigSalidasComunes({
           onClick={() => setMostrarSelectorMaterial(true)}
           className={`${inputClass} flex items-center justify-between gap-2 text-left`}
         >
-          <span className={productoEntradaId ? 'text-text-primary truncate' : 'text-text-muted'}>
+          <span className={productoEntradaId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
             {productos.find(p => p.id === productoEntradaId)?.nombre ?? 'Selecciona el material que entra a la transformación'}
           </span>
           <ChevronDown size={14} className="text-text-muted shrink-0" />

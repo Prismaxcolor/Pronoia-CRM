@@ -152,7 +152,7 @@ function NotaDetallePage({ tipoEntidad }: Props) {
             label="Factura asociada"
             valor={nota.facturaAsociada.codigo ?? `N.º ${nota.facturaAsociada.id.slice(0, 8)}`}
             onClick={() => navigate(`${esProveedor ? '/compras' : '/ventas'}/${nota.facturaAsociada!.id}`, {
-              state: { volverA: ruta, volverALabel: etiquetaVolver },
+              state: navState ?? { volverA: ruta, volverALabel: etiquetaVolver },
             })}
           />
         )}

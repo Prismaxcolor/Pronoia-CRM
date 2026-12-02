@@ -26,7 +26,7 @@ import type { Almacen } from '@shared/types/index.js';
 type Lectura<T> = { estado: 'cargando' } | { estado: 'ok'; dato: T } | { estado: 'error'; mensaje: string };
 
 function AlmacenesPanel() {
-  const { tienePermiso, usuario } = useAuth();
+  const { tienePermiso } = useAuth();
   const toast = useToast();
   const almacenFijo = operacionGalpon?.alcoven;
   const puedeCrear = !almacenFijo && tienePermiso('almacenes', 'crear');
@@ -199,7 +199,7 @@ function AlmacenesPanel() {
         )}
       </Bloque>
 
-      {usuario?.rol === 'superadmin' && !esGalpon && <GalponesAdministradosPanel />}
+      {!esGalpon && <GalponesAdministradosPanel />}
 
       {formAbierto.abierto && (
         <AlmacenFormModal

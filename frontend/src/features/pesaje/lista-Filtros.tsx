@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { ControlSegmentado } from '../../components/ui';
@@ -75,17 +76,17 @@ function ListaFiltros({ filtros, conteos, entidades, onCambiar, onLimpiar }: Pro
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <div className="min-w-[9rem] flex-1 sm:flex-none">
           <label htmlFor="pesaje-tipo" className={etiquetaCampo}>Tipo</label>
-          <select id="pesaje-tipo" value={filtros.tipo ?? ''} onChange={e => onCambiar({ tipo: e.target.value || undefined })} className={`${campo} w-full`}>
+          <SelectLegible id="pesaje-tipo" value={filtros.tipo ?? ''} onChange={e => onCambiar({ tipo: e.target.value || undefined })} className={`${campo} w-full`}>
             <option value="">Todos</option>
             {TIPOS_FILTRO.map(t => <option key={t} value={t}>{ETIQUETAS_TIPO[t]}</option>)}
-          </select>
+          </SelectLegible>
         </div>
         <div className="min-w-[10rem] flex-1 sm:flex-none">
           <label htmlFor="pesaje-entidad" className={etiquetaCampo}>Proveedor o cliente</label>
-          <select id="pesaje-entidad" value={filtros.entidad ?? ''} onChange={e => onCambiar({ entidad: e.target.value || undefined })} className={`${campo} w-full`}>
+          <SelectLegible id="pesaje-entidad" value={filtros.entidad ?? ''} onChange={e => onCambiar({ entidad: e.target.value || undefined })} className={`${campo} w-full`}>
             <option value="">Todos</option>
             {entidades.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-          </select>
+          </SelectLegible>
         </div>
         <div className="min-w-[8.5rem] flex-1 sm:flex-none">
           <label htmlFor="pesaje-desde" className={etiquetaCampo}>Desde</label>

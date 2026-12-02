@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useState } from 'react';
 import Modal from '../../components/Modal';
 import { X } from 'lucide-react';
@@ -174,14 +175,14 @@ function NotaAjusteModal({ tipoEntidad, entidadId, onClose, onCreada }: Props) {
 
         <div>
           <label className={labelClass}>Factura asociada <span className="text-text-muted">(opcional)</span></label>
-          <select value={facturaId} onChange={e => setFacturaId(e.target.value)} className={inputClass}>
+          <SelectLegible value={facturaId} onChange={e => setFacturaId(e.target.value)} className={inputClass}>
             <option value="">Sin factura asociada (ajuste general)</option>
             {facturas.map(f => (
               <option key={f.id} value={f.id}>
                 {f.codigo ?? f.id.slice(0, 8)} · {formatearFecha(f.createdAt)} · ${fmt(f.total)}
               </option>
             ))}
-          </select>
+          </SelectLegible>
         </div>
 
         <div>

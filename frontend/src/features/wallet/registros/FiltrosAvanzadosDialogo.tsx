@@ -1,3 +1,4 @@
+import SelectLegible from '../../../components/SelectLegible';
 import { useEffect, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import Modal from '../../../components/Modal';
@@ -59,10 +60,10 @@ function CampoSelect({ etiqueta, valor, opciones, textoTodas, deshabilitado, onC
   return (
     <label className="block text-sm font-medium text-text-primary">
       {etiqueta}
-      <select value={valor ?? ''} disabled={deshabilitado} onChange={e => onCambiar(e.target.value || undefined)} className={`mt-1 ${CLASE_SELECT}`}>
+      <SelectLegible value={valor ?? ''} disabled={deshabilitado} onChange={e => onCambiar(e.target.value || undefined)} className={`mt-1 ${CLASE_SELECT}`}>
         <option value="">{textoTodas}</option>
         {opciones.map(o => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
-      </select>
+      </SelectLegible>
     </label>
   );
 }

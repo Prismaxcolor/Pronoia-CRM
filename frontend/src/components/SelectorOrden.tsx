@@ -1,3 +1,4 @@
+import SelectLegible from './SelectLegible';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react';
 import { ETIQUETAS_ORDEN, type CampoOrden, type OrdenListado } from '../lib/orden-listado';
 
@@ -10,7 +11,7 @@ export default function SelectorOrden({ orden, onChange }: Props) {
   const esDesc = orden.sentido === 'desc';
   return (
     <div className="flex items-center gap-1">
-      <select
+      <SelectLegible
         value={orden.campo}
         onChange={e => onChange({ ...orden, campo: e.target.value as CampoOrden })}
         aria-label="Ordenar por"
@@ -19,7 +20,7 @@ export default function SelectorOrden({ orden, onChange }: Props) {
         {(Object.keys(ETIQUETAS_ORDEN) as CampoOrden[]).map(c => (
           <option key={c} value={c}>Ordenar: {ETIQUETAS_ORDEN[c]}</option>
         ))}
-      </select>
+      </SelectLegible>
       <button
         type="button"
         onClick={() => onChange({ ...orden, sentido: esDesc ? 'asc' : 'desc' })}

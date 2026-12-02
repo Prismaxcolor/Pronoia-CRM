@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useEffect, useMemo, useState } from 'react';
 import { fotoLocalDeFile } from '../../lib/foto-picker';
@@ -333,10 +334,10 @@ function ConteoTomaFisicaPage() {
         {esConLote ? (
           <div>
             <label htmlFor="conteo-lote" className={labelClass}>Lote *</label>
-            <select id="conteo-lote" value={loteId} onChange={e => setLoteId(e.target.value)} className={inputClass}>
+            <SelectLegible id="conteo-lote" value={loteId} onChange={e => setLoteId(e.target.value)} className={inputClass}>
               <option value="">Selecciona…</option>
               {lotesDelAlmacen.map(l => <option key={l.id} value={l.id}>{l.nombre} — {fmt(stockLoteEnAlmacen(l))} kg en el sistema</option>)}
-            </select>
+            </SelectLegible>
             {lotesDelAlmacen.length === 0 && (
               <p className="text-xs text-amber-600 mt-1">Este almacén no tiene lotes activos todavía.</p>
             )}
@@ -364,7 +365,7 @@ function ConteoTomaFisicaPage() {
             onClick={() => setMostrarSelectorMaterial(true)}
             className={`${inputClass} flex items-center justify-between gap-2 text-left`}
           >
-            <span className={productoId ? 'text-text-primary truncate' : 'text-text-muted'}>
+            <span className={productoId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
               {productosDisponibles.find(p => p.id === productoId)?.nombre ?? '— Selecciona —'}
             </span>
             <ChevronDown size={16} className="text-text-muted shrink-0" />
@@ -374,10 +375,10 @@ function ConteoTomaFisicaPage() {
         {requiereLote && (
           <div>
             <label htmlFor="conteo-lote-material" className={labelClass}>Lote *</label>
-            <select id="conteo-lote-material" value={loteId} onChange={e => setLoteId(e.target.value)} className={inputClass}>
+            <SelectLegible id="conteo-lote-material" value={loteId} onChange={e => setLoteId(e.target.value)} className={inputClass}>
               <option value="">Selecciona…</option>
               {lotesDelAlmacen.map(l => <option key={l.id} value={l.id}>{l.nombre}</option>)}
-            </select>
+            </SelectLegible>
             {lotesDelAlmacen.length === 0 && (
               <p className="text-xs text-amber-600 mt-1">Este almacén no tiene lotes activos todavía.</p>
             )}
@@ -417,13 +418,13 @@ function ConteoTomaFisicaPage() {
           </div>
           {campoTara.taraModo === 'preconfigurada' ? (
             <div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setMostrarSelectorTara(true)}
                   className={`${inputClass} flex items-center justify-between gap-2 text-left`}
                 >
-                  <span className={campoTara.taraId ? 'text-text-primary truncate' : 'text-text-muted'}>
+                  <span className={campoTara.taraId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
                     {taras.find(t => t.id === campoTara.taraId)?.nombre ?? '— Sin tara —'}
                   </span>
                   <ChevronDown size={16} className="text-text-muted shrink-0" />

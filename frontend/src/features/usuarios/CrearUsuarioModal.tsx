@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { X } from 'lucide-react';
@@ -61,11 +62,11 @@ function CrearUsuarioModal({ onClose, onCreado }: Props) {
         </div>
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">Rol</label>
-          <select value={rol} onChange={e => setRol(e.target.value as RolUsuario)} className={inputClass}>
+          <SelectLegible value={rol} onChange={e => setRol(e.target.value as RolUsuario)} className={inputClass}>
             <option value="trabajador">Trabajador — operación diaria (pesaje, traslados, productos)</option>
             <option value="administracion">Administración — facturación, clientes, proveedores y wallet</option>
             <option value="superadmin">Superadmin — acceso total</option>
-          </select>
+          </SelectLegible>
         </div>
 
         <div className="bg-surface-alt rounded-lg p-3 border border-border">

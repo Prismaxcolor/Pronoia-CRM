@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useState } from 'react';
 import Modal from '../../components/Modal';
 import { X, Loader2, ChevronDown } from 'lucide-react';
@@ -110,10 +111,10 @@ function NuevaCitaModal({ onClose, onAgendada }: Props) {
             </div>
             <div>
               <label className={labelClass}>Hora *</label>
-              <select value={hora} onChange={e => setHora(e.target.value)} className={inputClass}>
+              <SelectLegible value={hora} onChange={e => setHora(e.target.value)} className={inputClass}>
                 <option value="">— Selecciona —</option>
                 {horarios.map(h => <option key={h} value={h}>{h}</option>)}
-              </select>
+              </SelectLegible>
             </div>
           </div>
 

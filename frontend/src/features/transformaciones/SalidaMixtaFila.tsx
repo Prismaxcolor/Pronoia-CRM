@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { ChevronDown } from 'lucide-react';
 import type { Almacen, Lote } from '@shared/types/index.js';
 import type { TipoSalida } from '../../lib/salida-mixta';
@@ -55,10 +56,10 @@ function SelectorAlmacen({
   return (
     <div>
       <label className={LABEL_CLASS}>{etiqueta}</label>
-      <select required value={almacenId} onChange={e => onCambiar(e.target.value)} className={INPUT_CLASS}>
+      <SelectLegible required value={almacenId} onChange={e => onCambiar(e.target.value)} className={INPUT_CLASS}>
         <option value="" disabled>{placeholder}</option>
         {almacenes.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-      </select>
+      </SelectLegible>
     </div>
   );
 }
@@ -88,7 +89,7 @@ export function BloqueMaterialDestino({
       <div>
         <label className={LABEL_CLASS}>Material *</label>
         <button type="button" onClick={onElegirProducto} className={`${INPUT_CLASS} flex items-center justify-between gap-2 text-left`}>
-          <span className={nombreProducto ? 'text-text-primary truncate' : 'text-text-muted'}>
+          <span className={nombreProducto ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
             {nombreProducto ?? '-Selecciona el material-'}
           </span>
           <ChevronDown size={14} className="text-text-muted shrink-0" />
@@ -120,7 +121,7 @@ export function BloqueLoteDestino({ lote, onElegirLote }: { lote: Lote | undefin
     <div>
       <label className={LABEL_CLASS}>Lote de destino *</label>
       <button type="button" onClick={onElegirLote} className={`${INPUT_CLASS} flex items-center justify-between gap-2 text-left`}>
-        <span className={lote ? 'text-text-primary truncate' : 'text-text-muted'}>
+        <span className={lote ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
           {lote?.nombre ?? '-Selecciona el lote de destino-'}
         </span>
         <ChevronDown size={14} className="text-text-muted shrink-0" />

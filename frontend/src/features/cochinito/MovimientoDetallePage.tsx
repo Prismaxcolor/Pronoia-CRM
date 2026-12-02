@@ -13,7 +13,7 @@ import { useAuth } from '../../hooks/use-auth-context';
 import { useToast } from '../../hooks/use-toast-context';
 import CobrarTransferenciaModal from './CobrarTransferenciaModal';
 import { montoCobradoMesa, montoPendienteMesa } from './cobro-mesa';
-import { obtenerBancas, obtenerDetalleMovimiento, obtenerMovimientos, type DetalleMovimiento } from '../../services/banca-service';
+import { obtenerBancas, obtenerDetalleMovimiento, type DetalleMovimiento } from '../../services/banca-service';
 import { anularMovimiento } from '../../services/transaccion-edicion-service';
 import { formatearFecha } from '../../lib/formato';
 import { formatearFechaHora } from '../../lib/fecha-negocio';
@@ -23,7 +23,7 @@ import EditarMovimientoModal from './EditarMovimientoModal';
 import { descargarMovimientoPDF } from './movimiento-pdf';
 import {
   ETIQUETA_SUBTIPO_MOVIMIENTO, ETIQUETA_TIPO_MOVIMIENTO, esCargoDeComision, esComisionDeMesa, esManualVigente, tieneComision, esTransferenciaEnProceso, etiquetaEstadoMesa, etiquetaOperacion,
-  idsDeNavegacion, montoQueRecibeElDestino, montosTransferencia, numeroMovimiento, ordenCronologico, rutaDetalleMovimiento, vecinosEnLista, textoComisionMesa,
+  idsDeNavegacion, montoQueRecibeElDestino, montosTransferencia, numeroMovimiento, rutaDetalleMovimiento, vecinosEnLista, textoComisionMesa,
   recursoComprobanteOperacion, rutaComprobanteOperacion, tasaDe, tituloCompartirMovimiento,
 } from './detalle-movimiento';
 import { LECTURAS } from '../../lib/offline/prefijos-lectura';
@@ -160,21 +160,13 @@ function MovimientoDetallePage() {
   const [modal, setModal] = useState<'editar' | 'anular' | 'cobrar' | null>(null);
   const [fotoAbierta, setFotoAbierta] = useState<number | null>(null);
   const categorias = useCategorias();
-  // Lista de la que viene la persona (la tabla ya filtrada); sin ella (enlace directo) se usan todos los movimientos.
+  // La secuencia pertenece a la lista de origen, con sus cuentas y filtros.
   const estadoRuta = useLocation().state;
   const idsEstado = idsDeNavegacion(estadoRuta);
   // A dónde vuelve: la lista de origen (Registros con sus filtros) o, sin ella, la Wallet clásica.
   const volver = destinoVolver(estadoRuta);
   const origenExplicito = (estadoRuta as { origen?: unknown } | null)?.origen ? volver.ruta : null;
-  const [idsCargados, setIdsCargados] = useState<string[]>([]);
-  useEffect(() => {
-    if (idsEstado) return;
-    let vigente = true;
-    obtenerMovimientos().then(ms => { if (vigente) setIdsCargados(ordenCronologico(ms).map(x => x.id)); })
-      .catch(() => { /* sin la lista no hay anterior/siguiente; la pantalla sigue funcionando */ });
-    return () => { vigente = false; };
-  }, [idsEstado]);
-  const idsNavegacion = idsEstado ?? idsCargados;
+  const idsNavegacion = idsEstado ?? [];
 
   useEffect(() => {
     let vigente = true;

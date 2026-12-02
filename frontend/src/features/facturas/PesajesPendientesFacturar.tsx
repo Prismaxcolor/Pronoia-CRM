@@ -42,7 +42,7 @@ function PesajesPendientesFacturar({ nombresProveedor, puedeFacturar }: Props) {
         {pendientes.map(t => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
             <div className="min-w-0">
-              <Link to={`/pesaje/${t.id}`} className="font-medium text-brand-700 hover:underline">{t.codigo}</Link>
+              <Link to={`/pesaje/${t.id}`} state={{ tickets: pendientes.map(p => p.id) }} className="font-medium text-brand-700 hover:underline">{t.codigo}</Link>
               <span className="text-text-secondary"> · {t.entidadId ? (nombresProveedor.get(t.entidadId) ?? 'Proveedor') : '—'} · {t.fecha ? formatearFecha(t.fecha) : '—'} · {formatearKgDecimales(t.pesoNetoTotal)}</span>
             </div>
             {puedeFacturar && t.entidadId && (

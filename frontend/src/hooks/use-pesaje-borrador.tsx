@@ -139,6 +139,7 @@ function PesajeBorradorEstado({ children }: { children: ReactNode }) {
 
   const persistente = useBorradorPersistente<PesajeBorrador>({
     formulario: 'pesaje-nuevo',
+    recuperarDePestana: true,
     version: VERSION_BORRADOR_PESAJE,
     estado: borrador,
     hayCambios: difiereEstado(borrador, borradorInicial()),

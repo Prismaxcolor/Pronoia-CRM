@@ -508,7 +508,7 @@ function TicketDetalleContenido() {
                       onClick={() => { setFilaActivaUid(f.uid); setMostrarSelectorMaterial(true); }}
                       className={`${inputClass} flex items-center justify-between gap-2 text-left`}
                     >
-                      <span className={f.productoId ? 'text-text-primary truncate' : 'text-text-muted'}>
+                      <span className={f.productoId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
                         {productos.find(p => p.id === f.productoId)?.nombre ?? '— Selecciona —'}
                       </span>
                       <ChevronDown size={14} className="text-text-muted shrink-0" />
@@ -543,13 +543,13 @@ function TicketDetalleContenido() {
                       </div>
                       {f.taraModo === 'preconfigurada' ? (
                         <div>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <button
                               type="button"
                               onClick={() => { setFilaActivaUid(f.uid); setMostrarSelectorTara(true); }}
                               className={`${inputClass} flex items-center justify-between gap-2 text-left`}
                             >
-                              <span className={f.taraId ? 'text-text-primary truncate' : 'text-text-muted'}>
+                              <span className={f.taraId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
                                 {taras.find(t => t.id === f.taraId)?.nombre ?? '— Tara —'}
                               </span>
                               <ChevronDown size={14} className="text-text-muted shrink-0" />

@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import Switch from '../../components/Switch';
 import { DEF_TIPOS_WALLET, type TipoWallet } from '../wallet/wallet-tipos-cuenta';
 
@@ -56,11 +57,11 @@ function BancaWalletCampos({ estado, onCambiar, claseInput, moneda, creando, per
       {bloqueado && <p role="status" className="rounded-lg border border-border bg-surface-alt p-3 text-xs text-text-secondary">{MENSAJE_PENDIENTE}</p>}
       <div>
         <label htmlFor="banca-tipo-wallet" className="mb-1 block text-xs font-medium text-text-secondary">Tipo de cuenta</label>
-        <select id="banca-tipo-wallet" value={estado.tipoWallet} disabled={bloqueado}
+        <SelectLegible id="banca-tipo-wallet" value={estado.tipoWallet} disabled={bloqueado}
           onChange={e => poner({ tipoWallet: e.target.value as TipoWallet | '' })} className={claseInput}>
           <option value="">Automático según el tipo de banca</option>
           {DEF_TIPOS_WALLET.map(t => <option key={t.clave} value={t.clave}>{t.etiqueta}</option>)}
-        </select>
+        </SelectLegible>
         <p className="mt-1 text-xs text-text-muted">Define el ícono y el grupo en la Wallet nueva (Tarjeta, Bono, Seguro, Préstamo e Hipoteca van en "Otro").</p>
       </div>
       <div>

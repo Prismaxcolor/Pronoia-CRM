@@ -1,3 +1,4 @@
+import SelectLegible from '../../../components/SelectLegible';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   PERIODOS_REGISTROS, UNIDADES_CALENDARIO, UNIDAD_CALENDARIO_POR_DEFECTO, moverCalendario,
@@ -29,13 +30,13 @@ function CalendarioRegistros({ seleccion, onElegir }: { seleccion: Extract<Selec
     <div className="flex items-center gap-1.5" role="group" aria-label="Período calendario">
       <button type="button" onClick={() => mover(-1)} aria-label="Período anterior" className={FLECHA}><ChevronLeft size={16} aria-hidden="true" /></button>
       <label className="sr-only" htmlFor="registros-unidad-calendario">Unidad del período</label>
-      <select
+      <SelectLegible
         id="registros-unidad-calendario" value={seleccion.unidad}
         onChange={e => onElegir(e.target.value as UnidadCalendario, 0)}
         className={CAMPO_FECHA}
       >
         {UNIDADES_CALENDARIO.map(u => <option key={u.clave} value={u.clave}>{u.etiqueta}</option>)}
-      </select>
+      </SelectLegible>
       <button type="button" onClick={() => mover(1)} disabled={seleccion.desplazamiento >= 0} aria-label="Período siguiente" className={FLECHA}><ChevronRight size={16} aria-hidden="true" /></button>
     </div>
   );

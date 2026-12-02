@@ -9,7 +9,10 @@ export { esErrorDeRed } from '../lib/offline/conexion';
 const TOKEN_KEY = 'pronoia_token';
 
 export function guardarSesionDeGalpon(id: string, token: string): void {
-  sessionStorage.setItem(claveOperacion(TOKEN_KEY, id), token);
+  const clave = claveOperacion(TOKEN_KEY, id);
+  const [activo, otro] = tokenEsDeSesion() ? [sessionStorage, localStorage] : [localStorage, sessionStorage];
+  activo.setItem(clave, token);
+  otro.removeItem(clave);
 }
 
 export function getToken(): string | null {

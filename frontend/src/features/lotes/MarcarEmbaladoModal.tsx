@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useCallback, useEffect, useState } from 'react';
 import Modal from '../../components/Modal';
 import { X, Loader2, Undo2 } from 'lucide-react';
@@ -108,14 +109,14 @@ function MarcarEmbaladoModal({ lote, puedeEditar, onClose, onCambio }: Props) {
             {lote.stockPorAlmacen.length > 0 && (
               <div>
                 <label className={labelClass}>Almacén (opcional)</label>
-                <select value={almacenId} onChange={e => setAlmacenId(e.target.value)} className={inputClass}>
+                <SelectLegible value={almacenId} onChange={e => setAlmacenId(e.target.value)} className={inputClass}>
                   <option value="">— Sin especificar —</option>
                   {lote.stockPorAlmacen.map(s => (
                     <option key={s.almacenId} value={s.almacenId}>
                       {s.almacenNombre} ({fmt(s.enSacaKg ?? s.stockKg)} kg en saca)
                     </option>
                   ))}
-                </select>
+                </SelectLegible>
               </div>
             )}
             <div className="grid grid-cols-2 gap-2">

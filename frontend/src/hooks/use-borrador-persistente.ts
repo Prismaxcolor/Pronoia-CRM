@@ -66,6 +66,8 @@ export interface OpcionesBorradorPersistente<T> {
   huellaBase?: string | null;
   /** false: si hay un borrador guardado se borra sin restaurarlo (ej. la URL trae su propio contexto). */
   restaurar?: boolean;
+  /** Recupera el borrador de la pestaña si la sesión pasó a recordarse en el dispositivo. */
+  recuperarDePestana?: boolean;
 }
 
 export interface BorradorPersistente {
@@ -84,7 +86,8 @@ function existeBorradorDeTexto(clave: string, soloSesion: boolean): boolean {
   const storage = storageSeguro(soloSesion);
   if (!storage) return false;
   try {
-    return storage.getItem(clave) !== null;
+    return storage.getItem(clave) !== null ||
+      (soloSesion && storageSeguro(false)?.getItem(clave) != null);
   } catch {
     return true; // Sin poder comprobarlo, no se borra nada.
   }
@@ -104,6 +107,7 @@ export function useBorradorPersistente<T>(opciones: OpcionesBorradorPersistente<
   const { usuario } = useAuth();
   const { formulario, docId, version, estado, hayCambios, habilitado = true, ttlMs = TTL_BORRADOR_MS, excluirCampos } = opciones;
   const huellaBase = opciones.huellaBase ?? null;
+  const recuperarDePestana = opciones.recuperarDePestana ?? false;
   const usuarioId = usuario?.id ?? null;
   const clave = usuarioId && habilitado ? claveBorrador(usuarioId, formulario, docId) : null;
 
@@ -163,8 +167,23 @@ export function useBorradorPersistente<T>(opciones: OpcionesBorradorPersistente<
       limpiarBorradoresCaducados(storage);
       void limpiarImagenesHuerfanas(almacenImagenesDelNavegador(), { existeBorrador: existeBorradorDeTexto });
     }
-    const leido = leerBorrador<T>(storage, clave, { version, ttlMs: ultimo.current.ttlMs, conservarFotos: true });
+    const lectura = { version, ttlMs: ultimo.current.ttlMs, conservarFotos: true };
+    let leido = leerBorrador<T>(storage, clave, lectura);
+    if (!leido && recuperarDePestana && storage && !tokenEsDeSesion()) {
+      const almacenPestana = storageSeguro(true);
+      leido = leerBorrador<T>(almacenPestana, clave, lectura);
+      if (leido && almacenPestana) {
+        try {
+          const copia = almacenPestana.getItem(clave);
+          if (copia) {
+            storage.setItem(clave, copia);
+            borrarBorrador(almacenPestana, clave);
+          }
+        } catch { /* si el dispositivo no acepta la copia, aún se puede restaurar en esta pestaña */ }
+      }
+    }
     if (!leido) return;
+    const borradorLeido = leido;
     if (!restaurarRef.current) {
       borrarBorrador(storage, clave);
       void borrarImagenesDeClave(almacenImagenesDelNavegador(), clave);
@@ -178,7 +197,7 @@ export function useBorradorPersistente<T>(opciones: OpcionesBorradorPersistente<
     }
     const terminar = (datos: unknown, fotosPerdidas: number) => {
       aplicarRef.current(datos as T);
-      setAviso({ tipo: 'restaurado', guardadoEn: leido.guardadoEn, fotosPerdidas });
+      setAviso({ tipo: 'restaurado', guardadoEn: borradorLeido.guardadoEn, fotosPerdidas });
     };
     const almacen = almacenImagenesDelNavegador();
     if (leido.idsFotos.length === 0 || !almacen) {
@@ -205,7 +224,7 @@ export function useBorradorPersistente<T>(opciones: OpcionesBorradorPersistente<
       persistidas.current = new Set([...persistidas.current, ...recuperadas]);
       terminar(r.datos, r.fotosPerdidas);
     });
-  }, [clave, version]);
+  }, [clave, version, recuperarDePestana]);
 
   const avisarFotosNoGuardadas = useCallback(() => {
     if (avisoFotosMostrado.current) return;

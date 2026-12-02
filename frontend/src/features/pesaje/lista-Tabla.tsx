@@ -1,9 +1,9 @@
 import { Trash2 } from 'lucide-react';
-import TablaDatos from '../../components/ui/TablaDatos';
+import TablaDatos, { type AgruparTabla } from '../../components/ui/TablaDatos';
 import Insignia, { InsigniaEstado } from '../../components/ui/Insignia';
 import { formatearNumero } from '../../lib/formato';
 import { infoTipoOperacion } from '../../lib/paleta';
-import type { ColumnaTabla, OrdenTabla } from '../../lib/tabla-datos';
+import { SIN_ORDEN, agruparFilas, ordenarGrupos, type ColumnaTabla, type OrdenTabla } from '../../lib/tabla-datos';
 import type { EstadoDiferencia } from '../../lib/pesaje-kpis';
 import type { Traslado, TicketPesaje } from '@shared/types/index.js';
 import type { FilaTicket } from './lista-filas';
@@ -17,7 +17,7 @@ interface Props {
   puedeRecepcionarTraslado: boolean;
   ordenInicial?: OrdenTabla;
   onOrdenar: (orden: OrdenTabla) => void;
-  onVerDetalle: (id: string) => void;
+  onVerDetalle: (id: string, tickets: string[]) => void;
   onCompletar: (t: TicketPesaje) => void;
   onEliminar: (t: TicketPesaje) => void;
   onRecepcionarTraslado: (t: Traslado) => void;
@@ -95,7 +95,7 @@ function ListaTabla({ filas, puedeCrear, puedeEliminar, puedeRecepcionarTraslado
     <span className="flex flex-col items-start gap-0.5">
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {f.origen.kind === 'pesaje'
-        ? <button type="button" onClick={() => onVerDetalle((f.origen as { ticket: TicketPesaje }).ticket.id)} className={btnCodigo}>{f.codigo}</button>
+        ? <button type="button" onClick={() => abrirTicket((f.origen as { ticket: TicketPesaje }).ticket.id)} className={btnCodigo}>{f.codigo}</button>
         : <span className="font-medium text-text-primary">{f.codigo}</span>}
       {f.unidoA && <Insignia forma="cuadrada" title={`El peso global de este ticket se sumó al de ${f.unidoA}. Se completa y se factura junto con ese ticket, no por separado.`}>Unido a {f.unidoA}</Insignia>}
     </span>
@@ -125,6 +125,18 @@ function ListaTabla({ filas, puedeCrear, puedeEliminar, puedeRecepcionarTraslado
     { clave: 'facturado', titulo: 'Facturado', valorOrden: f => f.facturado, celda: f => <CeldaFacturado f={f} /> },
   ];
 
+  const grupo: AgruparTabla<FilaTicket> = {
+    clave: f => (f.porRecepcionar ? 'por-recepcionar' : 'completados'),
+    titulo: c => (c === 'por-recepcionar' ? 'Por recepcionar (pesaje global)' : 'Completados: por facturar y facturados'),
+    ordenGrupos: (a, b) => (a.clave === b.clave ? 0 : a.clave === 'por-recepcionar' ? -1 : 1),
+    maxFilasAbiertasPorDefecto: 1000,
+  };
+  const abrirTicket = (id: string) => {
+    const tickets = ordenarGrupos(agruparFilas(filas, grupo), ordenInicial ?? SIN_ORDEN, columnas, grupo.ordenGrupos)
+      .flatMap(g => g.filas.flatMap(f => f.origen.kind === 'pesaje' ? [f.origen.ticket.id] : []));
+    onVerDetalle(id, tickets);
+  };
+
   const tarjeta = (f: FilaTicket) => {
     const acciones = botonesAccion(f);
     return (
@@ -133,7 +145,7 @@ function ListaTabla({ filas, puedeCrear, puedeEliminar, puedeRecepcionarTraslado
           <div className="min-w-0">
             <p className="text-sm">
               {f.origen.kind === 'pesaje'
-                ? <button type="button" onClick={() => onVerDetalle((f.origen as { ticket: TicketPesaje }).ticket.id)} className={`${btnCodigo} text-base after:absolute after:inset-0`}>{f.codigo}</button>
+                ? <button type="button" onClick={() => abrirTicket((f.origen as { ticket: TicketPesaje }).ticket.id)} className={`${btnCodigo} text-base after:absolute after:inset-0`}>{f.codigo}</button>
                 : <span className="text-base font-medium text-text-primary">{f.codigo}</span>}
             </p>
             <p className="mt-0.5 text-sm text-text-primary">{f.entidad}</p>
@@ -171,12 +183,7 @@ function ListaTabla({ filas, puedeCrear, puedeEliminar, puedeRecepcionarTraslado
       etiquetaFila={f => f.codigo}
       ordenInicial={ordenInicial}
       onOrdenar={onOrdenar}
-      agrupar={{
-        clave: f => (f.porRecepcionar ? 'por-recepcionar' : 'completados'),
-        titulo: c => (c === 'por-recepcionar' ? 'Por recepcionar (pesaje global)' : 'Completados: por facturar y facturados'),
-        ordenGrupos: (a, b) => (a.clave === b.clave ? 0 : a.clave === 'por-recepcionar' ? -1 : 1),
-        maxFilasAbiertasPorDefecto: 1000,
-      }}
+      agrupar={grupo}
       exportar={{ nombreArchivo: 'tickets-pesaje' }}
       tarjetaMovil={tarjeta}
       anchoMinimo="min-w-[64rem]"

@@ -239,7 +239,7 @@ function AuthPage() {
               )}
             </div>
 
-            {!operacionGalpon && <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer select-none w-fit">
+            <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer select-none w-fit">
               <input
                 type="checkbox"
                 checked={remember}
@@ -247,7 +247,7 @@ function AuthPage() {
                 className="w-4 h-4 accent-brand-600"
               />
               Recordarme en este dispositivo
-            </label>}
+            </label>
 
             <button
               type="submit"

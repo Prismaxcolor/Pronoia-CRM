@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { AlertTriangle } from 'lucide-react';
 import type { Almacen } from '@shared/types/index.js';
 import { operacionGalpon } from '../../lib/operacion-galpon';
@@ -18,7 +19,7 @@ function AlmacenDelPesaje({ tipo, almacenes, almacenPredeterminado, almacenOrige
     return (
       <div>
         <label className={LABEL_CLASS}>Almacén</label>
-        <select
+        <SelectLegible
           value={almacenOrigenId || almacenPredeterminado?.id || ''}
           onChange={e => setAlmacenOrigenId(e.target.value)}
           className={INPUT_CLASS}
@@ -28,7 +29,7 @@ function AlmacenDelPesaje({ tipo, almacenes, almacenPredeterminado, almacenOrige
               {a.nombre}{a.esPredeterminado ? ' (predeterminado)' : ''}
             </option>
           ))}
-        </select>
+        </SelectLegible>
         <p className="text-xs text-text-muted mt-1">
           {tipo === 'compra'
             ? 'Esta compra entra al inventario de este almacén. No limita ni bloquea nada, es solo para saber dónde quedó el material.'

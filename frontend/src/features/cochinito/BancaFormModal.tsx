@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import { useLiberarVistasPrevias } from '../../hooks/use-liberar-vistas-previas';
 import Modal from '../../components/Modal';
@@ -108,13 +109,13 @@ function SelectorGrupoTelegram(
       <label className="block text-xs font-medium text-text-secondary mb-1">
         Grupo de Telegram del comprobante <span className="text-text-muted">(opcional)</span>
       </label>
-      <select value={valor} onChange={e => onValor(e.target.value)} className={claseInput} disabled={!editable}>
+      <SelectLegible value={valor} onChange={e => onValor(e.target.value)} className={claseInput} disabled={!editable}>
         <option value={OPCION_GENERAL}>Grupo general de cajas (predeterminado)</option>
         {grupos.map(g => (
           <option key={g.chatId} value={g.chatId}>{g.chatId} — {g.bancas.join(', ')}</option>
         ))}
         <option value={OPCION_OTRO}>Otro grupo (escribir el id)…</option>
-      </select>
+      </SelectLegible>
       {valor === OPCION_OTRO && (
         <input
           type="text"
@@ -326,7 +327,7 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
           <label className="block text-xs font-medium text-text-secondary mb-1">
             Moneda {editando && <span className="text-text-muted">(no editable)</span>}
           </label>
-          <select
+          <SelectLegible
             value={moneda}
             onChange={e => setMoneda(e.target.value)}
             disabled={editando}
@@ -334,7 +335,7 @@ function BancaFormModal({ banca, bancas = [], onClose, onGuardado }: Props) {
           >
             <option value="USD">USD — Dólares estadounidenses</option>
             <option value="VES">VES — Bolívares</option>
-          </select>
+          </SelectLegible>
           {editando && (
             <p className="text-xs text-text-muted mt-1">
               Cambiar la moneda rompería el histórico de movimientos.

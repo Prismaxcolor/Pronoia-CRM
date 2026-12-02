@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import { useLiberarVistasPrevias } from '../../hooks/use-liberar-vistas-previas';
 import Modal from '../../components/Modal';
@@ -83,10 +84,10 @@ function LoteFormModal({ lote, onClose, onGuardado }: Props) {
                 className="h-6 w-6 shrink-0 rounded-full border border-border"
                 style={{ backgroundColor: COLORES_LOTE.find(c => c.clave === color)?.hex ?? 'transparent' }}
               />
-              <select id="lote-color-packing" value={color} onChange={e => setColor(e.target.value)} className={inputClass}>
+              <SelectLegible id="lote-color-packing" value={color} onChange={e => setColor(e.target.value)} className={inputClass}>
                 <option value="">Sin color predeterminado</option>
                 {COLORES_LOTE.map(c => <option key={c.clave} value={c.clave}>{c.es} / {c.en}</option>)}
-              </select>
+              </SelectLegible>
             </div>
             <p className="mt-1 text-[11px] text-text-muted">Al elegir este lote en un packing list, el color se rellena solo (se puede cambiar en cada fila).</p>
           </div>

@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import { PackageCheck, AlertTriangle } from 'lucide-react';
 import { actualizarLote } from '../../services/lote-service';
@@ -51,14 +52,14 @@ function LoteClasificacionEmbalado({ lote, puedeEditar, puedeConfigurar, onCambi
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label className="block text-[11px] font-medium text-text-secondary mb-1">Clase</label>
-          <select
+          <SelectLegible
             value={lote.clase}
             disabled={!puedeConfigurar || guardando}
             onChange={e => cambiarClase(e.target.value as ClaseLote)}
             className={inputClass}
           >
             {CLASES.map(c => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
-          </select>
+          </SelectLegible>
         </div>
         {emb && (
           <div className="flex items-center gap-2">

@@ -57,7 +57,7 @@ function VehiculoSelector({ value, onChange, vehiculos, labelClass }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-border bg-surface-alt text-sm text-text-primary min-w-0">
             <Pencil size={14} className="text-text-muted shrink-0" />
-            <span className="truncate">{textoTercero}</span>
+            <span className="min-w-0 whitespace-normal break-words">{textoTercero}</span>
             <span className="text-xs text-text-muted shrink-0">(tercero)</span>
           </div>
           {botonAbrir('Cambiar vehículo', false)}

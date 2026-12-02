@@ -116,7 +116,7 @@ function PesajePage() {
     puedeVerFacturacion: tienePermiso('facturacion', 'ver'),
     onCompletar: setTicketACompletar,
     onEliminar: handleEliminarTicket,
-    onVerDetalle: (id: string) => navigate(`/pesaje/${id}`),
+    onVerDetalle: (id: string, tickets: string[]) => navigate(`/pesaje/${id}`, { state: { tickets } }),
     onRecepcionarTraslado: setTrasladoARecepcionar,
     onIrANuevo: () => setPestana('nuevo'),
   };

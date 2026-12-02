@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { SIN_ORDEN, ordenarFilas } from '../../lib/tabla-datos';
 import { Link } from 'react-router-dom';
 import { Ban } from 'lucide-react';
 import { Insignia, TablaDatos, type ColumnaTabla } from '../../components/ui';
@@ -56,18 +57,7 @@ function Importe({ e, lado }: { e: EntradaEstadoCuenta; lado: 'cargo' | 'abono' 
 function EstadoCuentaTabla({ tipo, entidadId, nombreEntidad, filas, saldoFinal, filtradoPorTipo, rutaVuelta, puedeAjustar, onAnular, vacio }: Props) {
   const { props: soloEnLinea } = useSoloEnLinea();
   const rotulos = etiquetasEntroSalio(tipo);
-  const referencia = (e: EntradaConSaldo) => {
-    const destino = rutaDetalle(tipo, entidadId, e);
-    const texto = e.referencia ?? '—';
-    return (
-      <>
-        {destino
-          ? <Link to={destino} state={{ volverA: rutaVuelta, volverALabel: 'Estado de cuenta' }} className="font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">{texto}</Link>
-          : texto}
-        {e.referenciaExterna && <span className="block text-xs text-text-secondary">{e.referenciaExterna}</span>}
-      </>
-    );
-  };
+  const [orden, setOrden] = useState(SIN_ORDEN);
   const botonAnular = (e: EntradaConSaldo) => (
     (e.tipo === 'nota_credito' || e.tipo === 'nota_debito') && !e.anulada && !e.pagada && !notaAplicadaEnParte(e) ? (
       <button type="button" onClick={() => onAnular(e)} className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:text-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 disabled:cursor-not-allowed disabled:opacity-50" {...soloEnLinea(false, 'Anular nota')}>
@@ -80,7 +70,7 @@ function EstadoCuentaTabla({ tipo, entidadId, nombreEntidad, filas, saldoFinal, 
     const base: Array<ColumnaTabla<EntradaConSaldo>> = [
       { clave: 'fecha', titulo: 'Fecha', valorOrden: e => e.fecha, celda: e => <span className="whitespace-nowrap text-text-secondary">{fechaConHora(e.fecha, e.instante)}</span>, claseCelda: 'align-top' },
       { clave: 'concepto', titulo: 'Concepto', valorOrden: e => e.descripcion, celda: e => <Concepto e={e} />, valorCsv: e => `${LABEL_POR_TIPO[e.tipo]}: ${e.descripcion}`, claseCelda: 'align-top' },
-      { clave: 'referencia', titulo: 'Referencia', valorOrden: e => e.referencia, celda: referencia, valorCsv: e => e.referencia ?? '', claseCelda: 'align-top' },
+      { clave: 'referencia', titulo: 'Referencia', valorOrden: e => e.referencia, valorCsv: e => e.referencia ?? '', claseCelda: 'align-top' },
       {
         clave: 'cargo', titulo: rotulos.colCargo, alinear: 'derecha', valorOrden: e => e.cargo, celda: e => <Importe e={e} lado="cargo" />, valorCsv: e => e.cargo, decimalesCsv: 2,
         ayuda: rotulos.ayudaCargo,
@@ -100,14 +90,36 @@ function EstadoCuentaTabla({ tipo, entidadId, nombreEntidad, filas, saldoFinal, 
     return puedeAjustar
       ? [...base, { clave: 'accion', titulo: 'Acción', alinear: 'derecha', celda: botonAnular, valorCsv: false, claseCelda: 'align-top' }]
       : base;
-    // referencia y botonAnular solo dependen de las props listadas.
+    // botonAnular solo depende de las props listadas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipo, entidadId, rutaVuelta, puedeAjustar, onAnular, saldoFinal]);
+  }, [tipo, puedeAjustar, onAnular, saldoFinal]);
 
+  const estadoNavegacion = useMemo(() => ({
+    volverA: rutaVuelta,
+    volverALabel: 'Estado de cuenta',
+    documentosEstadoCuenta: ordenarFilas(filas, orden, columnas).flatMap(e => {
+      const destino = rutaDetalle(tipo, entidadId, e);
+      return destino ? [destino] : [];
+    }),
+  }), [rutaVuelta, tipo, entidadId, filas, orden, columnas]);
+
+  const referencia = (e: EntradaConSaldo) => {
+    const destino = rutaDetalle(tipo, entidadId, e);
+    const texto = e.referencia ?? '—';
+    return (
+      <>
+        {destino
+          ? <Link to={destino} state={estadoNavegacion} className="font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">{texto}</Link>
+          : texto}
+        {e.referenciaExterna && <span className="block text-xs text-text-secondary">{e.referenciaExterna}</span>}
+      </>
+    );
+  };
   return (
     <TablaDatos<EntradaConSaldo>
       titulo="Movimientos del estado de cuenta"
-      columnas={columnas}
+      columnas={columnas.map(c => c.clave === 'referencia' ? { ...c, celda: referencia } : c)}
+      onOrdenar={setOrden}
       filas={filas}
       claveFila={e => String(e.orden)}
       etiquetaFila={e => `${LABEL_POR_TIPO[e.tipo]} ${e.referencia ?? ''}`.trim()}

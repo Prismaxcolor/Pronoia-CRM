@@ -41,7 +41,7 @@ function CampoTaraSalida({ valor, taras, onCambiar, permitirVarias = false }: Pr
         <div>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setMostrarSelector(true)} className={`${inputClass} flex items-center justify-between gap-2 text-left`}>
-              <span className={valor.taraId ? 'text-text-primary truncate' : 'text-text-muted'}>
+              <span className={valor.taraId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
                 {taras.find(t => t.id === valor.taraId)?.nombre ?? '— Sin tara —'}
               </span>
               <ChevronDown size={14} className="text-text-muted shrink-0" />

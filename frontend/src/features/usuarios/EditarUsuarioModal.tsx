@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { X } from 'lucide-react';
@@ -88,18 +89,18 @@ function EditarUsuarioModal({ usuario, onClose, onGuardado }: Props) {
         </div>
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">Rol</label>
-          <select value={rol} onChange={e => setRol(e.target.value as RolUsuario)} disabled={esYo && usuario.rol === 'superadmin'} className={inputClass}>
+          <SelectLegible value={rol} onChange={e => setRol(e.target.value as RolUsuario)} disabled={esYo && usuario.rol === 'superadmin'} className={inputClass}>
             <option value="trabajador">Trabajador</option>
             <option value="administracion">Administración</option>
             <option value="superadmin" disabled={!esSuperadmin}>Superadmin — acceso total</option>
-          </select>
+          </SelectLegible>
           {esYo && usuario.rol === 'superadmin' && (
             <p className="text-xs text-text-muted mt-1">No puedes quitarte a ti mismo el rol de superadmin.</p>
           )}
         </div>
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">Color del sistema</label>
-          <select
+          <SelectLegible
             value={temaMarca ?? ''}
             onChange={e => setTemaMarca(e.target.value === 'azul' ? 'azul' : null)}
             disabled={!esSuperadmin}
@@ -107,7 +108,7 @@ function EditarUsuarioModal({ usuario, onClose, onGuardado }: Props) {
           >
             <option value="">Verde (por defecto)</option>
             <option value="azul">Azul</option>
-          </select>
+          </SelectLegible>
           {!esSuperadmin && <p className="text-xs text-text-muted mt-1">Solo un superadmin puede cambiar el color del sistema.</p>}
         </div>
         <label className="flex items-center gap-2 text-sm text-text-primary">

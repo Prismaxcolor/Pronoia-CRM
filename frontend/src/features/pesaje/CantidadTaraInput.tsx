@@ -8,7 +8,7 @@ interface Props {
 }
 
 const MINIMO = 1;
-const botonClass = 'shrink-0 w-10 h-10 flex items-center justify-center bg-surface-alt border border-border text-text-secondary hover:bg-brand-50 hover:text-brand-700 disabled:opacity-40 disabled:hover:bg-surface-alt focus:outline-none focus:ring-2 focus:ring-brand-400';
+const botonClass = 'shrink-0 w-8 sm:w-10 h-10 flex items-center justify-center bg-surface-alt border border-border text-text-secondary hover:bg-brand-50 hover:text-brand-700 disabled:opacity-40 disabled:hover:bg-surface-alt focus:outline-none focus:ring-2 focus:ring-brand-400';
 
 /** Cantidad de taras preconfigurada: botones − / + además de poder teclearla. Entero, mínimo 1. */
 function CantidadTaraInput({ value, onChange, ariaLabel = 'Cantidad de taras' }: Props) {
@@ -16,7 +16,7 @@ function CantidadTaraInput({ value, onChange, ariaLabel = 'Cantidad de taras' }:
   const cambiar = (n: number) => onChange(String(Math.max(MINIMO, n)));
 
   return (
-    <div className="flex items-stretch min-w-0">
+    <div className="flex items-stretch min-w-0 justify-self-stretch">
       <button type="button" onClick={() => cambiar(actual - 1)} disabled={actual <= MINIMO} aria-label={`${ariaLabel}: disminuir`} className={`${botonClass} rounded-l-lg`}>
         <Minus size={16} />
       </button>

@@ -127,7 +127,7 @@ export default function GalponesAdministradosPanel() {
       if (!cancelado) setGalpones(r.galpones);
     }).catch(async e => {
       if (cancelado) return;
-      if (!(e instanceof ApiError) || e.status !== 404) {
+      if (!(e instanceof ApiError) || ![403, 404].includes(e.status)) {
         setError(mensaje(e));
         return;
       }

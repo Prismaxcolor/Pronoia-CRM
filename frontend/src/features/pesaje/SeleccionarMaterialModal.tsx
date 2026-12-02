@@ -107,7 +107,7 @@ function SeleccionarMaterialModal({ productos, onClose, onSeleccionar }: Props) 
                     <Package size={28} />
                   )}
                 </div>
-                <p className="text-xs text-text-primary p-2 truncate">{p.nombre}</p>
+                <p className="text-xs text-text-primary p-2 whitespace-normal break-words">{p.nombre}</p>
               </button>
             ))}
           </div>

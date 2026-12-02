@@ -245,7 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         setToken(token, false);
         try {
-          iniciarSesionLocalmente(token, await pedirMe(), false);
+          iniciarSesionLocalmente(token, await pedirMe(), remember);
         } catch (error) {
           clearToken();
           throw error;

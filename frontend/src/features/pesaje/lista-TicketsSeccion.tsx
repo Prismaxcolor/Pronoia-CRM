@@ -32,7 +32,7 @@ interface Props {
   compacta?: boolean;
   onCompletar: (t: TicketPesaje) => void;
   onEliminar: (t: TicketPesaje) => void;
-  onVerDetalle: (id: string) => void;
+  onVerDetalle: (id: string, tickets: string[]) => void;
   onRecepcionarTraslado: (t: Traslado) => void;
   /** Lleva a "Nuevo pesaje". */
   onIrANuevo: () => void;

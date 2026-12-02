@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Download, RefreshCw, Save } from 'lucide-react';
@@ -215,18 +216,18 @@ function PackingListEditorPage() {
           </div>
           <div>
             <label htmlFor="pl-embalaje" className={LABEL}>Se envía en</label>
-            <select id="pl-embalaje" className={INPUT} value={cabecera.tipoEmbalaje} disabled={!puedeEditar}
+            <SelectLegible id="pl-embalaje" className={INPUT} value={cabecera.tipoEmbalaje} disabled={!puedeEditar}
               onChange={e => cambiarCabecera('tipoEmbalaje', e.target.value as CabeceraForm['tipoEmbalaje'])}>
               {OPCIONES_EMBALAJE.map(o => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
-            </select>
+            </SelectLegible>
           </div>
           <div>
             <label htmlFor="pl-cliente" className={LABEL}>Cliente internacional</label>
-            <select id="pl-cliente" className={INPUT} value={cabecera.clienteId} disabled={!puedeEditar}
+            <SelectLegible id="pl-cliente" className={INPUT} value={cabecera.clienteId} disabled={!puedeEditar}
               onChange={e => cambiarCabecera('clienteId', e.target.value)}>
               <option value="">Sin cliente</option>
               {clientesInternacionales.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
+            </SelectLegible>
             <p className="mt-1 text-[11px] text-text-muted">Solo uso interno: no sale en los PDF. Se listan los clientes de venta internacional.</p>
           </div>
         </div>

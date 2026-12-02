@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useState } from 'react';
 import Modal from '../../components/Modal';
 import { X } from 'lucide-react';
@@ -94,18 +95,18 @@ function PrestamoFormModal({ onClose, onCreado }: Props) {
       <form onSubmit={handleSubmit} className="p-5 space-y-4">
         <div>
           <label htmlFor="pre-trabajador" className={labelClass}>Trabajador *</label>
-          <select id="pre-trabajador" value={trabajadorId} onChange={e => setTrabajadorId(e.target.value)} className={inputClass}>
+          <SelectLegible id="pre-trabajador" value={trabajadorId} onChange={e => setTrabajadorId(e.target.value)} className={inputClass}>
             <option value="">Elige…</option>
             {trabajadores.map(t => <option key={t.id} value={t.id}>{nombreCompleto(t)} · {ETIQUETA_TIPO_TRABAJADOR[t.tipo]}</option>)}
-          </select>
+          </SelectLegible>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="pre-tipo" className={labelClass}>Tipo *</label>
-            <select id="pre-tipo" value={tipo} onChange={e => setTipo(e.target.value as TipoPrestamo | '')} className={inputClass}>
+            <SelectLegible id="pre-tipo" value={tipo} onChange={e => setTipo(e.target.value as TipoPrestamo | '')} className={inputClass}>
               <option value="">Elige…</option>
               {TIPOS_PRESTAMO.map(t => <option key={t} value={t}>{ETIQUETA_TIPO_PRESTAMO[t]}</option>)}
-            </select>
+            </SelectLegible>
           </div>
           <div>
             <label htmlFor="pre-fecha" className={labelClass}>Fecha *</label>

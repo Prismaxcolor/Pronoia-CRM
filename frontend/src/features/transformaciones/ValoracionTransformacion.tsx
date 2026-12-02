@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { Transformacion, Proveedor } from '@shared/types/index.js';
@@ -129,7 +130,7 @@ function ValoracionTransformacion({ transformacion: t, puedeEditar, onGuardada }
       <div className="grid sm:grid-cols-2 gap-3 mb-4">
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">Proveedor</label>
-          <select value={proveedorId} disabled={!editable} onChange={e => void elegirProveedor(e.target.value)} className={selectClass}>
+          <SelectLegible value={proveedorId} disabled={!editable} onChange={e => void elegirProveedor(e.target.value)} className={selectClass}>
             <option value="">— Sin proveedor —</option>
             {proveedorId && !proveedores.some(p => p.id === proveedorId) && (
               <option value={proveedorId}>{facturas[0]?.nombreEntidad ?? 'Proveedor de la factura'}</option>
@@ -137,16 +138,16 @@ function ValoracionTransformacion({ transformacion: t, puedeEditar, onGuardada }
             {proveedores.filter(p => p.activo || p.id === proveedorId).map(p => (
               <option key={p.id} value={p.id}>{p.nombre}{p.activo ? '' : ' (inactivo)'}</option>
             ))}
-          </select>
+          </SelectLegible>
         </div>
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">Factura de compra</label>
-          <select value={facturaId} disabled={!editable || !proveedorId} onChange={e => elegirFactura(e.target.value)} className={selectClass}>
+          <SelectLegible value={facturaId} disabled={!editable || !proveedorId} onChange={e => elegirFactura(e.target.value)} className={selectClass}>
             <option value="">— Sin anclar —</option>
             {facturas.map(f => (
               <option key={f.id} value={f.id}>{f.codigo ?? f.id.slice(0, 8)} · {formatearFecha(f.createdAt)} · ${fmt(f.total)}</option>
             ))}
-          </select>
+          </SelectLegible>
         </div>
       </div>
 

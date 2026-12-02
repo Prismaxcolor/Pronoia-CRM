@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { X } from 'lucide-react';
 import { Chip } from '../../components/ui';
 import { hoyLocal, rangoDeAtajo } from '../../lib/rango-fechas';
@@ -47,10 +48,10 @@ function EstadoCuentaFiltros({ filtros, onCambiar, onLimpiar }: Props) {
         </div>
         <div className="min-w-[10rem]">
           <label htmlFor="ec-tipo" className={etiquetaCampo}>Tipo de movimiento</label>
-          <select id="ec-tipo" value={filtros.tipo ?? ''} onChange={e => onCambiar({ tipo: e.target.value || undefined })} className={`${campo} w-full`}>
+          <SelectLegible id="ec-tipo" value={filtros.tipo ?? ''} onChange={e => onCambiar({ tipo: e.target.value || undefined })} className={`${campo} w-full`}>
             <option value="">Todos</option>
             {TIPOS_ENTRADA.map(t => <option key={t} value={t}>{LABEL_POR_TIPO[t]}</option>)}
-          </select>
+          </SelectLegible>
         </div>
         <div className="flex flex-wrap items-center gap-2 pb-1" role="group" aria-label="Atajos de periodo">
           {ATAJOS.map(a => (

@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import Switch from '../../components/Switch';
 import { BlobCara } from './BlobCara';
@@ -27,9 +28,9 @@ function Selector<T extends string>({ etiquetaTexto, valor, opciones, onChange }
   return (
     <label className="block">
       <span className={etiqueta}>{etiquetaTexto}</span>
-      <select className={campo} value={valor} onChange={e => onChange(e.target.value as T)}>
+      <SelectLegible className={campo} value={valor} onChange={e => onChange(e.target.value as T)}>
         {opciones.map(o => <option key={o} value={o}>{TEXTO[o] ?? o}</option>)}
-      </select>
+      </SelectLegible>
     </label>
   );
 }

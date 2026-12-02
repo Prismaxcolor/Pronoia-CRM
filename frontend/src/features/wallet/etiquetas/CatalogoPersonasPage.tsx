@@ -1,3 +1,4 @@
+import SelectLegible from '../../../components/SelectLegible';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { ClaseEntidad, EntidadWallet } from '@shared/types/entidades-wallet.js';
@@ -54,9 +55,9 @@ function FormularioAlta({ onCreada }: { onCreada: () => void }) {
       </div>
       <label className="block text-sm font-medium text-text-primary">
         Tipo
-        <select value={clase} onChange={ev => setClase(ev.target.value as ClaseEntidad)} className={`mt-1 ${ENTRADA}`}>
+        <SelectLegible value={clase} onChange={ev => setClase(ev.target.value as ClaseEntidad)} className={`mt-1 ${ENTRADA}`}>
           {CLASES.map(c => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
-        </select>
+        </SelectLegible>
       </label>
       <fieldset>
         <legend className="mb-1 text-sm font-medium text-text-primary">Color (opcional)</legend>

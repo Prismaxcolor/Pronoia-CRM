@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { InsigniaEstado, TablaDatos, formatearKgDecimales, formatearUsdDecimales, infoEstado, type ColumnaTabla, type TablaDatosProps } from '../../components/ui';
 import { cuentaComoFacturada, pesoFactura, saldoCompra } from '../../lib/facturas-kpis';
 import type { FacturaCV, TipoFactura } from '../../services/factura-cv-service';
+import { ordenarFilas, type OrdenTabla } from '../../lib/tabla-datos';
 import { formatearFechaHora } from '../../lib/fecha-negocio';
 
 /** Tabla del historial de facturas (se carga con React.lazy después de los indicadores). Ordenable, exportable a CSV y,
@@ -29,16 +30,12 @@ const suma = (filas: readonly FacturaCV[], valor: (f: FacturaCV) => number): num
 function FacturaTabla({ facturas, tipo, ruta, cargando, vacio }: Props) {
   const esCompra = tipo === 'compra';
   const labelEntidad = esCompra ? 'Proveedor' : 'Cliente';
-
+  const { search } = useLocation();
+  const [orden, setOrden] = useState<OrdenTabla>({ columna: 'fecha', sentido: 'desc' });
   const columnas = useMemo<ColumnaTabla<FacturaCV>[]>(() => {
     const base: ColumnaTabla<FacturaCV>[] = [
       {
         clave: 'codigo', titulo: 'N° control', valorOrden: f => f.codigo ?? '',
-        celda: f => (
-          <Link to={`${ruta}/${f.id}`} className="font-medium text-brand-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
-            {f.codigo ?? `N.º ${f.id.slice(0, 8)}`}
-          </Link>
-        ),
         claseCelda: 'whitespace-nowrap',
       },
       { clave: 'fecha', titulo: 'Fecha', valorOrden: f => f.createdAt, celda: f => formatearFechaHora(f.createdAt), valorCsv: f => formatearFechaHora(f.createdAt), claseCelda: 'whitespace-nowrap' },
@@ -74,12 +71,24 @@ function FacturaTabla({ facturas, tipo, ruta, cargando, vacio }: Props) {
       celda: f => <InsigniaEstado estado={f.estado} />,
     });
     return base;
-  }, [esCompra, labelEntidad, ruta]);
+  }, [esCompra, labelEntidad]);
+
+  const estadoNavegacion = useMemo(() => ({
+    volverA: ruta + search,
+    volverALabel: esCompra ? 'Compras' : 'Ventas',
+    facturas: ordenarFilas(facturas, orden, columnas).map(f => f.id),
+  }), [ruta, search, esCompra, facturas, orden, columnas]);
+
+  const enlaceFactura = (f: FacturaCV) => (
+    <Link to={`${ruta}/${f.id}`} state={estadoNavegacion} className="font-medium text-brand-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+      {f.codigo ?? `N.º ${f.id.slice(0, 8)}`}
+    </Link>
+  );
 
   const tarjetaMovil = (f: FacturaCV) => (
     <>
       <div className="flex items-start justify-between gap-2">
-        <Link to={`${ruta}/${f.id}`} className="text-sm font-semibold text-brand-700 underline-offset-2 hover:underline">{f.codigo ?? `N.º ${f.id.slice(0, 8)}`}</Link>
+        {enlaceFactura(f)}
         <InsigniaEstado estado={f.estado} />
       </div>
       <p className="mt-0.5 text-sm text-text-primary">{f.nombreEntidad ?? '—'}</p>
@@ -94,13 +103,14 @@ function FacturaTabla({ facturas, tipo, ruta, cargando, vacio }: Props) {
   return (
     <TablaDatos
       titulo={`Facturas de ${esCompra ? 'compra' : 'venta'}`}
-      columnas={columnas}
+      columnas={columnas.map(c => c.clave === 'codigo' ? { ...c, celda: enlaceFactura } : c)}
       filas={facturas}
       claveFila={f => f.id}
       etiquetaFila={f => f.codigo ?? f.id}
       cargando={cargando}
       vacio={vacio}
-      ordenInicial={{ columna: 'fecha', sentido: 'desc' }}
+      ordenInicial={orden}
+      onOrdenar={setOrden}
       totales={{ etiqueta: 'Totales (solo emitidas y pagadas)' }}
       exportar={{ nombreArchivo: `facturas-${tipo}` }}
       tarjetaMovil={tarjetaMovil}

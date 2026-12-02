@@ -32,7 +32,7 @@ router.use((_req, res, next) => {
   next();
 });
 
-router.get('/', requireAuth, requireSuperadmin(), async (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   const { data, error } = await supabaseAdmin.rpc('listar_galpones_del_duenio', { p_usuario: req.user!.sub });
   if (error && !esObjetoInexistente(error)) {
     res.status(503).json({ error: 'No se pudo consultar la lista de galpones.' });
@@ -78,7 +78,7 @@ router.post('/envio-alcoven', requireAuth, requireSuperadmin(), validateBody(env
   }
 });
 
-router.post('/:id/sesion', validarUuidParam('id'), requireAuth, requireSuperadmin(), async (req, res) => {
+router.post('/:id/sesion', validarUuidParam('id'), requireAuth, async (req, res) => {
   const ambito = { sub: req.user!.sub, galpon: String(req.params.id).toLowerCase() };
   try {
     if (await comprobarAmbitoGalpon(ambito) !== 'duenio') {
@@ -92,7 +92,7 @@ router.post('/:id/sesion', validarUuidParam('id'), requireAuth, requireSuperadmi
   }
 });
 
-router.post('/:id/gerentes', validarUuidParam('id'), requireAuth, requireSuperadmin(), validateBody(altaGerente), async (req, res) => {
+router.post('/:id/gerentes', validarUuidParam('id'), requireAuth, validateBody(altaGerente), async (req, res) => {
   const galpon = String(req.params.id).toLowerCase();
   const ambito = { sub: req.user!.sub, galpon };
   if (await comprobarAmbitoGalpon(ambito).catch(() => null) !== 'duenio') {
@@ -114,7 +114,7 @@ router.post('/:id/gerentes', validarUuidParam('id'), requireAuth, requireSuperad
   res.status(404).json({ error: 'Galpón no disponible.' });
 });
 
-router.post('/:id/gerentes/:gerente/retirar', validarUuidParam('id'), validarUuidParam('gerente'), requireAuth, requireSuperadmin(), async (req, res) => {
+router.post('/:id/gerentes/:gerente/retirar', validarUuidParam('id'), validarUuidParam('gerente'), requireAuth, async (req, res) => {
   const { data, error } = await supabaseAdmin.rpc('retirar_gerente_galpon', {
     p_duenio: req.user!.sub, p_galpon: String(req.params.id).toLowerCase(), p_gerente: String(req.params.gerente),
   });

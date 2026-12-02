@@ -39,9 +39,9 @@ function TaraFilaEditor({ fila, taras, onChange }: Props) {
         </div>
         {fila.taraModo === 'preconfigurada' ? (
           <div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button type="button" onClick={() => setSelectorAbierto(true)} className={`${inputClass} flex items-center justify-between gap-2 text-left`}>
-                <span className={fila.taraId ? 'text-text-primary truncate' : 'text-text-muted'}>
+                <span className={fila.taraId ? 'text-text-primary min-w-0 whitespace-normal break-words' : 'text-text-muted'}>
                   {taras.find(t => t.id === fila.taraId)?.nombre ?? '— Sin tara —'}
                 </span>
                 <ChevronDown size={14} className="text-text-muted shrink-0" />

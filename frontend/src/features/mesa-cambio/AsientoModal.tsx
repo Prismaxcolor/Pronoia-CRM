@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import Modal from '../../components/Modal';
 import { X } from 'lucide-react';
@@ -70,10 +71,10 @@ function AsientoModal({ cambistaId, cambistaNombre, onClose, onRegistrado }: Pro
         </p>
         <div>
           <label htmlFor="asiento-tipo" className={labelClass}>Tipo de asiento *</label>
-          <select id="asiento-tipo" required value={tipo} onChange={e => setTipo(e.target.value as TipoAsientoManual | '')} className={inputClass}>
+          <SelectLegible id="asiento-tipo" required value={tipo} onChange={e => setTipo(e.target.value as TipoAsientoManual | '')} className={inputClass}>
             <option value="">— Selecciona —</option>
             {TIPOS_ASIENTO.map(t => <option key={t} value={t}>{ETIQUETA_TIPO_ASIENTO[t]}</option>)}
-          </select>
+          </SelectLegible>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

@@ -3,6 +3,12 @@ import type { EntradaEstadoCuenta, TipoEntidad } from '../../services/estado-cue
 import { rutaDetalle } from './estado-cuenta-comun';
 
 /** Filtros con los que se estaba viendo el estado de cuenta al abrir un documento (van en la ruta de vuelta). */
+export function entidadDeRutaEstadoCuenta(ruta: string | undefined, tipo: TipoEntidad): string | undefined {
+  const raiz = tipo === 'proveedor' ? 'proveedores' : 'clientes';
+  const partes = ruta?.split('?')[0].split('/');
+  return partes?.length === 4 && partes[1] === raiz && partes[3] === 'estado-cuenta' ? partes[2] : undefined;
+}
+
 export interface FiltrosVuelta {
   desde?: string;
   hasta?: string;

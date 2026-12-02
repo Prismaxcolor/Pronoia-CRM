@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { formatearNumero } from '../../components/ui';
 import type { Banca } from '@shared/types/index.js';
 import { planDeFormulario, type FormularioMesa, type ModoComisionFormulario } from './transferencia-mesa';
@@ -62,10 +63,10 @@ function MesaCambioCampos({ mesa, bancaOrigen, bancaDestino, monto, montoDestino
           </p>
           <div>
             <label htmlFor="mesa-cambista" className={labelClass}>Cambista *</label>
-            <select id="mesa-cambista" required value={form.cambistaId} onChange={e => cambio({ cambistaId: e.target.value })} className={inputClass}>
+            <SelectLegible id="mesa-cambista" required value={form.cambistaId} onChange={e => cambio({ cambistaId: e.target.value })} className={inputClass}>
               <option value="">— Elige el cambista —</option>
               {(cambistas ?? []).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
+            </SelectLegible>
             {errorCambistas && <p role="alert" className="mt-1 text-xs text-red-500">{errorCambistas}</p>}
             {cambistas && cambistas.length === 0 && <p className="mt-1 text-xs text-text-muted">No hay cambistas activos. Regístralos en Mesa de cambio.</p>}
           </div>

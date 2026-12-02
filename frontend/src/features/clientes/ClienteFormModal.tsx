@@ -1,3 +1,4 @@
+import SelectLegible from '../../components/SelectLegible';
 import { useState } from 'react';
 import { useLiberarVistasPrevias } from '../../hooks/use-liberar-vistas-previas';
 import Modal from '../../components/Modal';
@@ -176,7 +177,7 @@ function ClienteFormModal({ cliente, onClose, onGuardado }: Props) {
 
         <div>
           <label className={labelClass} htmlFor="cliente-tipo-venta">Tipo de venta *</label>
-          <select
+          <SelectLegible
             id="cliente-tipo-venta"
             required
             value={tipoVenta}
@@ -186,7 +187,7 @@ function ClienteFormModal({ cliente, onClose, onGuardado }: Props) {
             <option value="" disabled>Selecciona…</option>
             <option value="nacional">Venta nacional</option>
             <option value="internacional">Venta internacional</option>
-          </select>
+          </SelectLegible>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
