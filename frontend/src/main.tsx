@@ -14,6 +14,9 @@ import { nombreOperacion, operacionGalpon } from './lib/operacion-galpon'
 if (operacionGalpon?.alcoven) {
   document.documentElement.dataset.operacion = 'alcoven'
   document.title = nombreOperacion
+  document.querySelector('link[rel="icon"]')?.setAttribute('href', '/favicon-alcoven.png')
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', '/isotipo-alcoven.png')
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', nombreOperacion)
 }
 aplicarTemaMarcaGuardado()
 // Apariencia (claro/oscuro/automático): el script de index.html ya la aplicó; aquí se sincroniza y sigue al sistema.

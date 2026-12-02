@@ -31,7 +31,9 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
   await page.getByRole('button', { name: 'Abrir panel' }).click();
   await expect(page).toHaveURL(new RegExp(`/galpones/alcoven/${id}`));
   const operacion = page.getByRole('region', { name: 'Operación activa' });
-  await expect(operacion.getByText('ALCOVEN', { exact: true })).toBeVisible();
+  await expect(operacion.getByRole('img', { name: 'ALCOVEN' })).toHaveAttribute('src', '/isotipo-alcoven.png');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-alcoven.png');
+  await expect(page.getByRole('heading', { name: 'ALCOVEN', exact: true }).getByRole('img')).toHaveAttribute('src', /logo-alcoven/);
   await expect(operacion.getByRole('link', { name: 'Volver al panel general' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-operacion', 'alcoven');
   await expect(operacion).toHaveCSS('background-color', 'rgb(36, 73, 197)');
@@ -103,7 +105,7 @@ test('el gerente entra a ALCOVEN y crea una cuenta sin grupo de Telegram', async
   await page.locator('#login-email').fill('gerente@e2e.test');
   await page.locator('#login-password').fill('gerente-sintetico');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Operación activa' })).toContainText('ALCOVEN');
+  await expect(page.getByRole('region', { name: 'Operación activa' }).getByRole('img', { name: 'ALCOVEN' })).toBeVisible();
   expect(loginPrincipal).toEqual([]);
   await expect(page.getByRole('link', { name: 'Volver al panel general' })).toHaveCount(0);
   await expect.poll(() => page.evaluate(k => localStorage.getItem(k), `galpon:${id}:pronoia_token`))
@@ -180,7 +182,7 @@ test('recupera el pesaje de ALCOVEN al recargar y al volver a abrir una pestaña
   await abrir(page, '/inventario-legacy?pestana=almacenes');
   await page.getByRole('button', { name: 'Abrir panel' }).click();
   const pesaje = `/galpones/alcoven/${id}/pesaje`;
-  await expect(page.getByRole('region', { name: 'Operación activa' })).toContainText('ALCOVEN');
+  await expect(page.getByRole('region', { name: 'Operación activa' }).getByRole('img', { name: 'ALCOVEN' })).toBeVisible();
   await abrir(page, pesaje);
   await llenarCompraConFotos(page, { bruto: '12345.678' });
   await page.getByPlaceholder('Notas del pesaje').fill('Solo en ALCOVEN');

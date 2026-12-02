@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { Menu, Warehouse } from 'lucide-react';
+import { Menu } from 'lucide-react';
+import logoAlcoven from '../assets/logo-alcoven.png';
 import Sidebar from './Sidebar';
 import Blob from '../features/blob/Blob';
 import BannerVincularTelegram from '../features/llaves/BannerVincularTelegram';
@@ -77,12 +78,19 @@ function Layout() {
           >
             <Menu size={22} />
           </button>
-          {operacionGalpon?.alcoven ? <Warehouse aria-hidden="true" className="size-6 text-brand-200" />
-            : <img src="/logo-pronoia.png" alt="" className="w-6 h-6" />}
-          <span className="font-semibold text-white">{nombreOperacion}</span>
+          {operacionGalpon?.alcoven ? (
+            <img src={logoAlcoven} alt={nombreOperacion} className="max-h-11 w-auto rounded-md" />
+          ) : (
+            <>
+              <img src="/logo-pronoia.png" alt="" className="w-6 h-6" />
+              <span className="font-semibold text-white">{nombreOperacion}</span>
+            </>
+          )}
         </header>
         {esGalpon && <section aria-label="Operación activa" className="flex items-center justify-between border-b border-border bg-brand-600 px-4 py-2 text-sm font-semibold text-white">
-          <span>{operacionGalpon?.alcoven ? 'ALCOVEN' : galpon ?? 'Galpón con administración propia'}</span>
+          {operacionGalpon?.alcoven ? (
+            <img src="/isotipo-alcoven.png" alt={nombreOperacion} className="size-6 rounded" />
+          ) : <span>{galpon ?? 'Galpón con administración propia'}</span>}
           {operacionGalpon && usuario?.puedeVolverAlPanelGeneral && (
             <a href="/inventario-legacy?pestana=almacenes" className="underline">Volver al panel general</a>
           )}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, Wallet, Users, Contact, Tag, Truck, Scale, ShoppingCart, ShoppingBag, Boxes, Recycle, TrendingDown, Weight, CalendarClock, BarChart3, Car, PackageOpen, KeyRound, ArrowLeftRight, Banknote, Ship, Warehouse, X } from 'lucide-react';
+import { LayoutDashboard, Package, Wallet, Users, Contact, Tag, Truck, Scale, ShoppingCart, ShoppingBag, Boxes, Recycle, TrendingDown, Weight, CalendarClock, BarChart3, Car, PackageOpen, KeyRound, ArrowLeftRight, Banknote, Ship, X } from 'lucide-react';
 import { useAuth } from '../hooks/use-auth-context';
+import logoAlcoven from '../assets/logo-alcoven.png';
 import { nombreOperacion, operacionGalpon } from '../lib/operacion-galpon';
 import BloqueUsuarioMenu from './BloqueUsuarioMenu';
 import { leerUltimasRutas, guardarUltimaRuta } from '../services/nav-memory';
@@ -182,12 +183,19 @@ function Sidebar({ abierto, onCerrar, llavesPendientes = 0 }: Props) {
       >
       {/* Logo */}
       <div className="p-6 border-b border-brand-800 flex items-center gap-3">
-        {operacionGalpon?.alcoven ? <Warehouse aria-hidden="true" className="size-9 shrink-0 text-brand-200" />
-          : <img src="/logo-pronoia.png" alt="" className="w-9 h-9 shrink-0" />}
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold tracking-wide">{nombreOperacion}</h1>
-          <p className="text-brand-300 text-xs mt-1">Sistema de compras</p>
-        </div>
+        {operacionGalpon?.alcoven ? (
+          <h1 className="min-w-0 flex-1">
+            <img src={logoAlcoven} alt={nombreOperacion} className="w-full max-w-44 rounded-md" />
+          </h1>
+        ) : (
+          <>
+            <img src="/logo-pronoia.png" alt="" className="w-9 h-9 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-bold tracking-wide">{nombreOperacion}</h1>
+              <p className="text-brand-300 text-xs mt-1">Sistema de compras</p>
+            </div>
+          </>
+        )}
         <button
           type="button"
           onClick={onCerrar}

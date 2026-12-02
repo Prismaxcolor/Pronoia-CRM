@@ -53,7 +53,7 @@ export default defineConfig(({ command }) => ({
       // 'prompt': el SW nuevo queda en espera hasta que el usuario toque
       // "Actualizar" (o la app esté ociosa); ver src/pwa-update.ts.
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'icons.svg', 'logo-pronoia.png'],
+      includeAssets: ['favicon.svg', 'icons.svg', 'logo-pronoia.png', 'favicon-alcoven.png', 'isotipo-alcoven.png'],
       manifest: {
         name: 'Pronoia — Sistema de compras',
         short_name: 'Pronoia',
