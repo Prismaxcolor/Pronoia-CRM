@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ENV } from '../config/env.js';
+import { gruposTelegramDeGalpon } from '../config/telegram-alcoven.js';
 import { logger } from '../utils/logger.js';
 import { ejecutarEnSegundoPlano } from '../utils/segundo-plano.js';
 import { buscarEvento, destinoEvento, type Metodo } from '../services/grupo-eventos.js';
@@ -20,7 +21,8 @@ const METODOS_MUTANTES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  */
 export function notificarGrupoMiddleware(req: Request, res: Response, next: NextFunction): void {
   try {
-    if (req.galponAutenticado || !ENV.GRUPO_NOTIFICACIONES_ACTIVAS || !METODOS_MUTANTES.has(req.method)) {
+    if (!ENV.GRUPO_NOTIFICACIONES_ACTIVAS || !METODOS_MUTANTES.has(req.method) ||
+        (req.galponAutenticado && !gruposTelegramDeGalpon(req.galponAutenticado))) {
       next();
       return;
     }

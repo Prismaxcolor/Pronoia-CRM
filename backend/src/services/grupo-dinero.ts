@@ -101,8 +101,10 @@ export function detallesExtraDinero(body: Cuerpo): string[] {
  * subió este mismo sistema al bucket "comprobantes" (el body lo controla el cliente y
  * Telegram descarga la URL desde sus servidores: no se acepta cualquier https).
  */
-export function comprobantesReenviables(body: Cuerpo, supabaseUrl: string, adicionales: readonly unknown[] = []): string[] {
-  if (!supabaseUrl) return [];
+export function comprobantesReenviables(
+  body: Cuerpo, supabaseUrl: string, adicionales: readonly unknown[] = [],
+  esComprobante: (url: unknown) => boolean = url => esUrlComprobanteValida(url, supabaseUrl),
+): string[] {
   // Los generales del body, los de cada cuenta (pago de nómina por banca) y los del desembolso de un préstamo.
   const generales = Array.isArray(body.comprobantes) ? body.comprobantes : [];
   const porCuenta = [...(Array.isArray(body.bancas) ? body.bancas : []), ...(Array.isArray(body.pagos) ? body.pagos : [])].flatMap(b => {
@@ -111,7 +113,7 @@ export function comprobantesReenviables(body: Cuerpo, supabaseUrl: string, adici
   });
   const desembolso = registro(body.desembolso).comprobantes;
   const lista = [...generales, ...porCuenta, ...(Array.isArray(desembolso) ? desembolso : []), ...adicionales];
-  const validas = lista.filter((u): u is string => esUrlComprobanteValida(u, supabaseUrl));
+  const validas = lista.filter((u): u is string => typeof u === 'string' && esComprobante(u));
   return [...new Set(validas)].slice(0, MAX_COMPROBANTES_AVISO);
 }
 

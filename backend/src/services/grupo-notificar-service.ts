@@ -1,5 +1,8 @@
-import { supabaseAdmin } from '../config/supabase.js';
+import { almacenamientoDeGalpon, supabaseAdmin } from '../config/supabase.js';
 import { ENV } from '../config/env.js';
+import { contextoGalponActual } from '../config/contexto-galpon.js';
+import { gruposTelegramDeGalpon } from '../config/telegram-alcoven.js';
+import { perteneceAlGalpon } from '../utils/comprobante-url.js';
 import { enviarAvisoN8n } from './n8n-aviso.js';
 import { logger } from '../utils/logger.js';
 import { formatCodigoNotaCredito, formatCodigoNotaDebito, formatCodigoNotaCreditoCliente, formatCodigoNotaDebitoCliente, formatCodigoTransformacion } from '../utils/codigos.js';
@@ -54,6 +57,15 @@ const VENTANA_AUDITORIA_MS = 2 * 60 * 1000;
  */
 export async function notificarGrupo(payload: PayloadGrupo): Promise<void> {
   try {
+    const galpon = contextoGalponActual();
+    if (galpon) {
+      const grupos = gruposTelegramDeGalpon(galpon.id);
+      if (grupos) {
+        const chat = payload.destino === 'cajas' ? grupos.cajas : grupos.operaciones;
+        await enviarACajas(payload, chat);
+      }
+      return;
+    }
     // El dinero tiene su propio grupo: jamás cae al webhook del grupo de operaciones.
     if (payload.destino === 'cajas') return await enviarACajas(payload);
     if (!ENV.GRUPO_NOTIFICACIONES_ACTIVAS || !ENV.N8N_WEBHOOK_GRUPO) return;
@@ -106,14 +118,15 @@ async function leerActor(user: UsuarioPeticion): Promise<ActorEvento> {
 }
 
 export async function resolverActor(user: UsuarioPeticion, ahora = Date.now()): Promise<ActorEvento> {
-  const enCache = cacheActores.get(user.sub);
+  const clave = JSON.stringify([contextoGalponActual()?.id, user.sub]);
+  const enCache = cacheActores.get(clave);
   if (enCache && enCache.expira > ahora) return enCache.actor;
 
   const actor = leerActor(user).catch((): ActorEvento => {
-    cacheActores.delete(user.sub); // un fallo no se cachea
+    cacheActores.delete(clave); // un fallo no se cachea
     return { nombre: user.email ?? user.sub, rol: user.rol ?? null };
   });
-  cacheActores.set(user.sub, { actor, expira: ahora + ACTOR_TTL_MS });
+  cacheActores.set(clave, { actor, expira: ahora + ACTOR_TTL_MS });
   return actor;
 }
 
@@ -344,7 +357,7 @@ const esUrlHttp = (u: unknown): u is string => typeof u === 'string' && /^https?
 /** Fotos del ticket (cabecera, materiales, pesadas globales y devolución), sin repetir, máx. 10. */
 export function recolectarFotosTicket(t: {
   fotos?: unknown; fotosDevolucion?: unknown; materiales?: unknown; pesajesGlobales?: unknown; pesajesGlobalesUnidos?: unknown;
-}): string[] {
+}, esFoto: (url: unknown) => boolean = esUrlHttp): string[] {
   const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
   const todas = [
     ...lista(t.fotos),
@@ -353,16 +366,40 @@ export function recolectarFotosTicket(t: {
     // Pesajes globales de los tickets que se unieron a este: también son evidencia del ticket terminado.
     ...lista(t.pesajesGlobalesUnidos).flatMap(u => lista(rec(u).pesajes).flatMap(p => lista(rec(p).fotos))),
     ...lista(t.fotosDevolucion),
-  ].filter(esUrlHttp);
+  ].filter((u): u is string => typeof u === 'string' && esFoto(u));
   return [...new Set(todas)].slice(0, MAX_FOTOS);
+}
+
+function archivoPrivadoDeGalpon(url: unknown, galponId: string): string | null {
+  return typeof url === 'string' && perteneceAlGalpon(url, galponId)
+    ? url.slice(url.lastIndexOf('/') + 1)
+    : null;
+}
+
+async function firmarFotosDeGalpon(galponId: string, urls: readonly string[]): Promise<string[]> {
+  if (urls.length === 0) return [];
+  try {
+    const bucket = await almacenamientoDeGalpon(galponId);
+    if (!bucket) return [];
+    const nombres = urls.map(url => archivoPrivadoDeGalpon(url, galponId)).filter(nombre => nombre !== null);
+    const { data, error } = await bucket.createSignedUrls(nombres, URL_FIRMADA_TTL_S);
+    if (error) throw error;
+    return (data ?? []).flatMap(foto => foto.signedUrl ? [foto.signedUrl] : []);
+  } catch {
+    logger.warn({ evento: 'alcoven_notify_fotos_no_disponibles', galponId });
+    return [];
+  }
 }
 
 /** Sube un PDF al bucket privado y devuelve su URL firmada (24 h) para que n8n lo baje. */
 async function subirPdfGrupo(carpeta: string, id: string, nombreArchivo: string, pdf: Buffer): Promise<string> {
   const ruta = `grupo/${carpeta}/${id}/${Date.now()}-${nombreArchivo}`;
-  const { error: errSubida } = await supabaseAdmin.storage.from(BUCKET).upload(ruta, pdf, { contentType: 'application/pdf' });
+  const galpon = contextoGalponActual();
+  const bucket = galpon ? await almacenamientoDeGalpon(galpon.id) : supabaseAdmin.storage.from(BUCKET);
+  if (!bucket) throw new Error('Almacenamiento del galpón no disponible');
+  const { error: errSubida } = await bucket.upload(ruta, pdf, { contentType: 'application/pdf' });
   if (errSubida) throw new Error(errSubida.message);
-  const { data: firmada, error: errFirma } = await supabaseAdmin.storage.from(BUCKET).createSignedUrl(ruta, URL_FIRMADA_TTL_S);
+  const { data: firmada, error: errFirma } = await bucket.createSignedUrl(ruta, URL_FIRMADA_TTL_S);
   if (errFirma || !firmada) throw new Error(errFirma?.message ?? 'sin URL firmada');
   return firmada.signedUrl;
 }
@@ -372,7 +409,10 @@ async function adjuntosDeTicket(ticketId: string, nombreEntidad: string | null):
   const ticket = await obtenerTicket(ticketId);
   if (!ticket || ticket.estado !== 'completo') return {};
   const adjuntos: Partial<PayloadGrupo> = {};
-  const fotos = recolectarFotosTicket(ticket);
+  const galpon = contextoGalponActual();
+  const fotos = galpon
+    ? await firmarFotosDeGalpon(galpon.id, recolectarFotosTicket(ticket, u => Boolean(archivoPrivadoDeGalpon(u, galpon.id))))
+    : recolectarFotosTicket(ticket);
   if (fotos.length > 0) adjuntos.fotos = fotos;
 
   try {
@@ -450,14 +490,18 @@ export async function construirPayloadGrupo(
   };
   const evento = resolverVariante(encontrado.evento, ctxBase);
   const destino = destinoEvento(evento, filtro);
+  const galpon = contextoGalponActual();
   // Dinero sin grupo de cajas configurado: no se envía (ni se gastan consultas armándolo).
   if (!destino) return null;
+  if (galpon && destino === 'operaciones' && !['pesaje', 'inventario', 'traslado', 'transformacion', 'toma_fisica'].includes(evento.categoria)) return null;
   // Proveedor oculto por el superadmin: ni su nombre ni sus montos salen al grupo.
   if (await eventoTocaProveedorOculto(evento, ctxBase)) return null;
   // Cajas apagadas por el superadmin (cuenta, proveedor o cliente): sin aviso ni más consultas.
   if (destino === 'cajas' && await avisoCajasSilenciado(evento, ctxBase)) return null;
   // Cajas: el chat es el de la banca que interviene o el general; sin ninguno no se arma el aviso.
-  const chatCajas = destino === 'cajas' ? await chatIdParaBody(ctxBase.reqBody) : '';
+  const chatCajas = destino !== 'cajas' ? '' : galpon
+    ? gruposTelegramDeGalpon(galpon.id)?.cajas ?? ''
+    : await chatIdParaBody(ctxBase.reqBody);
   if (destino === 'cajas' && !puedeEnviarACajas(chatCajas)) return null;
   const hallado: EventoEncontrado = { evento, params: encontrado.params };
 
@@ -498,7 +542,12 @@ async function adjuntosDeEvento(
   destino: DestinoGrupo, evento: EventoCatalogo, ctx: ContextoEvento, contexto: string | null
 ): Promise<Partial<PayloadGrupo>> {
   if (destino === 'cajas') {
-    const fotos = comprobantesReenviables(ctx.reqBody, ENV.SUPABASE_URL, evento.comprobantes?.(ctx) ?? []);
+    const adicionales = evento.comprobantes?.(ctx) ?? [];
+    const galpon = contextoGalponActual();
+    const fotos = galpon
+      ? await firmarFotosDeGalpon(galpon.id, comprobantesReenviables(ctx.reqBody, ENV.SUPABASE_URL, adicionales,
+        u => Boolean(archivoPrivadoDeGalpon(u, galpon.id))))
+      : comprobantesReenviables(ctx.reqBody, ENV.SUPABASE_URL, adicionales);
     const pdf = evento.enriquecer === 'factura' ? await adjuntosDeFactura(ctx.resBody) : {};
     return { destino, ...pdf, ...(fotos.length > 0 ? { fotos } : {}) };
   }

@@ -4,13 +4,14 @@ import { abrir, llenarCompraConFotos } from '../support/app';
 
 const id = 'b2341432-dfaa-4ace-8947-dff9a7f5b815';
 
-test('muestra un galpón compartido pendiente en el inventario del dueño', async ({ env: { context, page } }) => {
+test('muestra un galpón compartido pendiente en Sucursal', async ({ env: { context, page } }) => {
   await context.route('**/api/galpones-administrados', route => route.fulfill({ status: 404 }));
   await context.route('**/api/galpones-compartidos', route => route.fulfill({
     json: { galpones: [{ id, nombre: 'Galpón de prueba', habilitado: false }] },
   }));
 
-  await abrir(page, '/inventario-legacy?pestana=almacenes');
+  await abrir(page, '/sucursal');
+  await expect(page.getByRole('heading', { name: 'Sucursal', exact: true })).toBeVisible();
   const galpon = page.getByRole('listitem').filter({ hasText: 'Galpón de prueba' });
   await expect(galpon.getByRole('heading', { name: 'Galpón de prueba' })).toBeVisible();
   await expect(galpon.getByText('Pendiente de activación')).toBeVisible();
@@ -26,7 +27,7 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
     ...USUARIOS.superadmin,
     puedeVolverAlPanelGeneral: route.request().headers().authorization === 'Bearer alcoven-sintetico',
   } } }));
-  await abrir(page, '/inventario-legacy?pestana=almacenes');
+  await abrir(page, '/sucursal');
   const tokenPrincipal = await page.evaluate(() => localStorage.getItem('pronoia_token'));
   await page.getByRole('button', { name: 'Abrir panel' }).click();
   await expect(page).toHaveURL(new RegExp(`/galpones/alcoven/${id}`));
@@ -39,6 +40,7 @@ test('Jesús entra a ALCOVEN con otra sesión y su panel azul rey', async ({ env
   await expect(operacion).toHaveCSS('background-color', 'rgb(36, 73, 197)');
   await expect(page.getByRole('heading', { name: 'ALCOVEN', exact: true })).toBeAttached();
   await expect(page.getByRole('link', { name: 'Despachos', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sucursal', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Packing list', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Exportaciones', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Wallet', exact: true })).toHaveAttribute('href', new RegExp('/wallet$'));
@@ -179,7 +181,7 @@ test('recupera el pesaje de ALCOVEN al recargar y al volver a abrir una pestaña
     rol: route.request().headers().authorization === 'Bearer delegado-sintetico' ? 'superadmin' : 'administracion',
   } } }));
 
-  await abrir(page, '/inventario-legacy?pestana=almacenes');
+  await abrir(page, '/sucursal');
   await page.getByRole('button', { name: 'Abrir panel' }).click();
   const pesaje = `/galpones/alcoven/${id}/pesaje`;
   await expect(page.getByRole('region', { name: 'Operación activa' }).getByRole('img', { name: 'ALCOVEN' })).toBeVisible();

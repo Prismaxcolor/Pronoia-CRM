@@ -120,15 +120,6 @@ function EstadoCuentaPage({ tipo }: Props) {
     return () => clearTimeout(t);
   }, [estado]);
 
-  const notasDebitoPendientes = useMemo(
-    () => (estado?.entradas ?? []).filter(e => e.tipo === 'nota_debito' && !e.anulada && !e.pagada),
-    [estado]
-  );
-  const notasCreditoPendientes = useMemo(
-    () => (estado?.entradas ?? []).filter(e => e.tipo === 'nota_credito' && !e.anulada && !e.pagada),
-    [estado]
-  );
-
   // El saldo corrido se calcula con TODAS las entradas del periodo; el filtro por tipo solo decide qué filas se ven.
   const conSaldo = useMemo(() => saldoCorrido(estado?.entradas ?? []), [estado]);
   const visibles = useMemo(() => filtrarEntradasPorTipo(conSaldo, tipoEntrada), [conSaldo, tipoEntrada]);
@@ -160,17 +151,10 @@ function EstadoCuentaPage({ tipo }: Props) {
   const handlePagoRegistrado = (resultado: ResultadoCobroMultiple) => {
     setPagoAbierto(false);
     const etiquetaDoc = tipo === 'proveedor' ? 'Pago' : 'Cobro';
-    const etiquetaAdel = tipo === 'proveedor' ? 'adelanto' : 'anticipo';
-    if (resultado.numeroCruce != null) {
-      toast.exito(`Cruce ${tipo === 'proveedor' ? 'CR' : 'CRV'}-${String(resultado.numeroCruce).padStart(4, '0')} registrado.`);
-      cargar();
-      return;
-    }
-    const partes = [
-      resultado.numeroCobro != null ? `${etiquetaDoc} ${formatCodigoPago(tipo, resultado.numeroCobro)}` : null,
-      resultado.numeroAnticipo != null ? `${etiquetaAdel} ${formatCodigoAdelanto(tipo, resultado.numeroAnticipo)}` : null,
-    ].filter(Boolean);
-    toast.exito(partes.length > 0 ? `${partes.join(' y ')} registrados.` : `${etiquetaDoc} registrado.`);
+    const referencia = resultado.numeroCobro != null
+      ? formatCodigoPago(tipo, resultado.numeroCobro)
+      : formatCodigoAdelanto(tipo, resultado.numeroAnticipo);
+    toast.exito(`${etiquetaDoc} registrado${referencia ? ` · ${referencia}` : ''}.`);
     if (resultado.advertencia) toast.advertencia(resultado.advertencia);
     cargar();
   };
@@ -231,9 +215,7 @@ function EstadoCuentaPage({ tipo }: Props) {
                 <BotonAccion soloEnLinea variante="secundario" onClick={() => setNotaAbierta(true)} icono={<FileEdit size={16} />}>Nota crédito/débito</BotonAccion>
               )}
               {puedePagar && (
-                <span title="Selecciona facturas y/o notas, cruzalas con adelantos y notas de crédito, o regístralo como adelanto">
-                  <BotonAccion soloEnLinea onClick={() => setPagoAbierto(true)} icono={<DollarSign size={16} />}>{etiquetaAccionPago}</BotonAccion>
-                </span>
+                <BotonAccion soloEnLinea onClick={() => setPagoAbierto(true)} icono={<DollarSign size={16} />}>{etiquetaAccionPago}</BotonAccion>
               )}
               <BotonAccion variante="secundario" onClick={() => window.print()} icono={<Printer size={16} />}>Imprimir</BotonAccion>
               <BotonAccion variante="secundario" onClick={exportarExcel} disabled={exportandoExcel} icono={<FileSpreadsheet size={16} />}>{exportandoExcel ? 'Generando...' : 'Excel'}</BotonAccion>
@@ -324,8 +306,6 @@ function EstadoCuentaPage({ tipo }: Props) {
           tipoEntidad={tipo}
           entidadId={estado.entidad.id}
           nombreEntidad={estado.entidad.nombre}
-          notasDebitoPendientes={notasDebitoPendientes}
-          notasCreditoPendientes={notasCreditoPendientes}
           onClose={() => setPagoAbierto(false)}
           onRegistrado={handlePagoRegistrado}
         />

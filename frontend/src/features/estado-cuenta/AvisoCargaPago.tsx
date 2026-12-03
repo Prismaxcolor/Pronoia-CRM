@@ -6,10 +6,10 @@ interface Props {
   onReintentar: () => void;
 }
 
-/** Aviso de la carga de facturas, adelantos y cuentas: "cargando" o un error con botón Reintentar (nada si ya cargó). */
+/** Aviso de carga de cuentas con opción de reintentar. */
 function AvisoCargaPago({ fase, mensajeError, onReintentar }: Props) {
   if (fase === 'cargando') {
-    return <p role="status" className="text-xs text-text-muted">Cargando facturas, adelantos y cuentas…</p>;
+    return <p role="status" className="text-xs text-text-muted">Cargando cuentas…</p>;
   }
   if (fase === 'listo') return null;
   return (

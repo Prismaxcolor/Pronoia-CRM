@@ -45,6 +45,20 @@ export type ResultadoValidacionPago =
   | { error: string }
   | { bancas: BancaPago[]; items: ItemPagoMultiple[]; hayDinero: boolean };
 
+type EntradaBancas = Pick<EntradaPagoCobro, 'esProveedor' | 'lineas' | 'bancas' | 'tasaDeLinea' | 'comision' | 'totalEditadoNum'>;
+type EntradaCategorias = Pick<EntradaPagoCobro, 'esProveedor' | 'esCrucePuro' | 'categorias' | 'categoriaCobroId'>;
+
+export function validarPagoCobroDirecto(
+  e: EntradaBancas & Omit<EntradaCategorias, 'esCrucePuro'>,
+): { error: string } | { bancas: BancaPago[]; hayDinero: boolean } {
+  if (!Number.isFinite(e.totalEditadoNum) || e.totalEditadoNum < 0.01) return { error: 'Indica un monto mayor a cero.' };
+  const hayDinero = !e.esProveedor;
+  const errorCategoria = errorDeCategoria({ ...e, esCrucePuro: false }, hayDinero);
+  if (errorCategoria) return { error: errorCategoria };
+  const bancas = armarBancas(e);
+  return typeof bancas === 'string' ? { error: bancas } : { bancas, hayDinero };
+}
+
 const numero = (texto: string | undefined): number => parseFloat(texto ?? '') || 0;
 
 function errorDeTotales(e: EntradaPagoCobro): string | null {
@@ -81,14 +95,14 @@ function errorDeNotas(e: EntradaPagoCobro): string | null {
   return null;
 }
 
-function errorDeCategoria(e: EntradaPagoCobro, hayDinero: boolean): string | null {
+function errorDeCategoria(e: EntradaCategorias, hayDinero: boolean): string | null {
   if (e.esProveedor && categoriasBloqueanPago(e.categorias, e.esCrucePuro)) return 'Las categorías del pago están cargando: espera un momento.';
   if (categoriasBloqueanCobro(e.categorias, hayDinero)) return 'Las categorías del cobro no han cargado: usa Reintentar.';
   return errorCategoriaCobro(e.categorias.opciones, e.categoriaCobroId, hayDinero);
 }
 
 /** Error de comisión bancaria del Wallet: en una cuenta en Bs de un pago a proveedor hay que responder Sí o No (si está habilitada). */
-function errorDeComision(e: EntradaPagoCobro, linea: LineaBanca, nombreBanca: string, esBsLinea: boolean): string | null {
+function errorDeComision(e: EntradaBancas, linea: LineaBanca, nombreBanca: string, esBsLinea: boolean): string | null {
   if (!e.esProveedor || !esBsLinea) return null;
   const bloqueo = bloqueoPorComision({ estado: e.comision.estado, tipo: 'egreso', moneda: 'VES', mesaActiva: false });
   const eleccion = e.comision.disponible ? errorEleccionComisionPago(linea.comision ?? '', nombreBanca) : null;
@@ -96,7 +110,7 @@ function errorDeComision(e: EntradaPagoCobro, linea: LineaBanca, nombreBanca: st
 }
 
 /** Valida una línea de banca y la convierte al formato del servicio, o devuelve el mensaje de error. */
-function lineaAPayload(e: EntradaPagoCobro, linea: LineaBanca): BancaPago | string {
+function lineaAPayload(e: EntradaBancas, linea: LineaBanca): BancaPago | string {
   const banca = e.bancas.find(b => b.id === linea.bancaId);
   if (!banca) return 'Banca no encontrada.';
   const montoUsdLinea = numero(linea.montoUsd);
@@ -122,7 +136,7 @@ function lineaAPayload(e: EntradaPagoCobro, linea: LineaBanca): BancaPago | stri
   };
 }
 
-function armarBancas(e: EntradaPagoCobro): BancaPago[] | string {
+function armarBancas(e: EntradaBancas): BancaPago[] | string {
   if (e.lineas.length === 0 || e.lineas.some(l => !l.bancaId)) return 'Seleccioná la cuenta o caja en cada línea de pago.';
   const ids = e.lineas.map(l => l.bancaId);
   if (new Set(ids).size !== ids.length) return `No podés repetir la misma banca en un ${e.esProveedor ? 'pago' : 'cobro'}.`;

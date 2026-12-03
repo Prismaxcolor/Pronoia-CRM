@@ -57,6 +57,41 @@ test('las flechas de Compras siguen la lista de facturas de proveedores distinto
   await expect(page).toHaveURL(/\/compras\/compra-reciente$/);
 });
 
+for (const { entidad, ruta, accion, verbo, endpoint } of [
+  { entidad: 'proveedor', ruta: 'proveedores', accion: 'Registrar pago', verbo: 'pagar', endpoint: 'pagos' },
+  { entidad: 'cliente', ruta: 'clientes', accion: 'Registrar cobro', verbo: 'cobrar', endpoint: 'cobros' },
+]) {
+  test(`${entidad} registra dinero en Wallet desde su estado de cuenta sin seleccionar facturas`, async ({ env: { context, page } }) => {
+    const id = '4296bbb9-1c35-402d-9ced-957d8110905e';
+    const bancaId = '1a08b173-d972-4339-9f38-63a6d1595c4f';
+    const estado = `/${ruta}/${id}/estado-cuenta`;
+    await context.route(`**/api${estado}**`, route => route.fulfill({ json: {
+      entidad: { id, tipo: entidad, nombre: 'Contraparte de prueba' },
+      entradas: [{ fecha, tipo: 'factura', descripcion: 'Factura emitida', referencia: 'F-001', cargo: 200, abono: 0 }],
+      totales: { facturado: 200, pagado: 0, saldo: 200 }, saldoActual: 200,
+    } }));
+    await context.route('**/api/cochinito/bancas', route => route.fulfill({ json: { bancas: [
+      { id: bancaId, nombre: 'Caja USD de prueba', moneda: 'USD', saldoActual: 100, activo: true },
+    ] } }));
+    await context.route('**/api/**/categorias', route => route.fulfill({ json: { categorias: [] } }));
+    await context.route(`**/api/${endpoint}/multiple`, route => route.fulfill({
+      status: 201,
+      json: { grupoId: id, movimientoPrincipalId: id, movimientoIds: [id], numeroAdelanto: 1, numeroAnticipo: 1 },
+    }));
+    await abrir(page, estado);
+    await page.getByRole('button', { name: accion }).click();
+    const dialogo = page.getByRole('dialog', { name: accion });
+    await expect(dialogo.getByText(/facturas pendientes|cruzar/i)).toHaveCount(0);
+    await dialogo.getByLabel(`Monto a ${verbo} (USD)`).fill('25');
+    await dialogo.getByRole('button', { name: 'Cuenta o caja' }).click();
+    await page.getByText('Caja USD de prueba', { exact: true }).click();
+    const envio = page.waitForRequest(req => req.url().endsWith(`/api/${endpoint}/multiple`) && req.method() === 'POST');
+    await dialogo.getByRole('button', { name: accion }).click();
+    expect((await envio).postDataJSON()).toMatchObject({ montoUsd: 25, items: [], bancas: [{ bancaId, monto: 25, moneda: 'USD' }] });
+    await expect(dialogo).toHaveCount(0);
+  });
+}
+
 
 test('desde Caja Bolivares las flechas omiten los movimientos de otra banca', async ({ env: { context, page } }) => {
   const bolivares = { id: '00000000-0000-4000-8000-000000000001', nombre: 'Caja Bolivares', moneda: 'VES' };

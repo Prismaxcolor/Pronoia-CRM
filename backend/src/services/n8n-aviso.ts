@@ -1,5 +1,6 @@
 import { logger } from '../utils/logger.js';
 import { contextoGalponActual } from '../config/contexto-galpon.js';
+import { gruposTelegramDeGalpon } from '../config/telegram-alcoven.js';
 import { encolarAviso } from './avisos-pendientes-service.js';
 import { enviarN8n, urlDeDestino, type DestinoN8n, type OpcionesEnvioN8n, type ResultadoN8n } from './n8n-cliente.js';
 
@@ -30,7 +31,13 @@ function registrarFallo(envio: EnvioAviso, resultado: ResultadoN8n): void {
  * en la cola (avisos_pendientes) para el cron. Nunca lanza: el negocio no debe fallar por un aviso.
  */
 export async function enviarAvisoN8n(envio: EnvioAviso): Promise<ResultadoN8n> {
-  if (contextoGalponActual()) return { ok: false, status: null, intentos: 0, transitorio: false, error: 'Avisos de galpón pendientes de configuración' };
+  const galpon = contextoGalponActual();
+  if (galpon) {
+    const grupos = gruposTelegramDeGalpon(galpon.id);
+    const permitido = grupos && envio.destino === 'contenido' && envio.evento === 'alcoven_notify' &&
+      (envio.cuerpo.chatId === grupos.cajas || envio.cuerpo.chatId === grupos.operaciones);
+    if (!permitido) return { ok: false, status: null, intentos: 0, transitorio: false, error: 'Destino de galpón no autorizado' };
+  }
   const url = urlDeDestino(envio.destino);
   const fallo: ResultadoN8n = { ok: false, status: null, intentos: 0, transitorio: false, error: 'webhook no configurado' };
   if (!url) return fallo;
@@ -38,7 +45,7 @@ export async function enviarAvisoN8n(envio: EnvioAviso): Promise<ResultadoN8n> {
     const resultado = await enviarN8n(url, envio.cuerpo, envio.opciones);
     if (resultado.ok) return resultado;
     registrarFallo(envio, resultado);
-    if (resultado.transitorio && envio.encolar !== false) {
+    if (resultado.transitorio && envio.encolar !== false && !galpon) {
       await encolarAviso(envio.destino, envio.cuerpo, resultado.error ?? 'error desconocido', resultado.intentos);
     }
     return resultado;

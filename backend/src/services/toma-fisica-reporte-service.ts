@@ -1,6 +1,9 @@
 import { ENV } from '../config/env.js';
+import { contextoGalponActual } from '../config/contexto-galpon.js';
+import { gruposTelegramDeGalpon } from '../config/telegram-alcoven.js';
 import { logger } from '../utils/logger.js';
 import { enviarAvisoN8n } from './n8n-aviso.js';
+import { htmlATextoPlano } from './grupo-dinero.js';
 import { listarTomasFisicas, obtenerTomaFisica, resumenTomaFisica, type TomaFisicaPublica } from './toma-fisica-service.js';
 import {
   armarMensajesReporte,
@@ -33,11 +36,28 @@ const sinEnvio = (motivo: NonNullable<ResultadoReporteTomas['motivo']>): Resulta
   ({ ok: false, enviados: 0, total: 0, tomas: 0, motivo });
 
 function destinoConfigurado(): boolean {
-  return Boolean(ENV.GRUPO_NOTIFICACIONES_ACTIVAS && ENV.N8N_WEBHOOK_GRUPO);
+  const galpon = contextoGalponActual();
+  return Boolean(ENV.GRUPO_NOTIFICACIONES_ACTIVAS && (galpon ? gruposTelegramDeGalpon(galpon.id) : ENV.N8N_WEBHOOK_GRUPO));
 }
 
 /** Un mensaje al grupo de operaciones. true si n8n lo aceptó. No se encola: un reporte tardío duplicaría el reintento manual. */
 async function enviarAlGrupo(texto: string): Promise<boolean> {
+  const galpon = contextoGalponActual();
+  if (galpon) {
+    const grupos = gruposTelegramDeGalpon(galpon.id);
+    if (!grupos) return false;
+    const resultado = await enviarAvisoN8n({
+      destino: 'contenido',
+      evento: 'alcoven_notify',
+      cuerpo: {
+        tipoDocumento: 'aviso', entidadTipo: 'alcoven', chatId: grupos.operaciones, nombreEntidad: 'ALCOVEN',
+        accion: 'mensaje', mensaje: htmlATextoPlano(texto),
+      },
+      encolar: false,
+      opciones: { timeoutMs: WEBHOOK_TIMEOUT_MS },
+    });
+    return resultado.ok;
+  }
   const resultado = await enviarAvisoN8n({
     destino: 'grupo',
     evento: 'grupo_notify',

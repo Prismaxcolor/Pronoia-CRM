@@ -99,17 +99,17 @@ export async function lineaDeCategoria(body: Readonly<Record<string, unknown>>):
 }
 
 /** Devuelve true si el webhook aceptó el envío (con reintentos y cola). Nunca lanza. */
-async function llamarWebhook(chatId: string, cuerpo: Record<string, unknown>, timeoutMs: number): Promise<boolean> {
+async function llamarWebhook(chatId: string, cuerpo: Record<string, unknown>, timeoutMs: number, alcoven: boolean): Promise<boolean> {
   if (!chatId) return false;
   const resultado = await enviarAvisoN8n({
     destino: 'contenido',
-    evento: 'cajas_notify',
+    evento: alcoven ? 'alcoven_notify' : 'cajas_notify',
     contexto: { accion: cuerpo.accion },
     cuerpo: {
       tipoDocumento: 'aviso',
-      entidadTipo: 'cajas',
+      entidadTipo: alcoven ? 'alcoven' : 'cajas',
       chatId,
-      nombreEntidad: NOMBRE_GRUPO_CAJAS,
+      nombreEntidad: alcoven ? 'ALCOVEN' : NOMBRE_GRUPO_CAJAS,
       ...cuerpo,
     },
     opciones: { timeoutMs },
@@ -124,10 +124,11 @@ const recortar = (t: string, max: number): string => (t.length > max ? `${t.slic
  * (PDF de la factura o, si no hay, la primera foto del comprobante); si no cabe en el pie o no hay
  * adjuntos, va como mensaje aparte. Si el adjunto que llevaba el pie falla, se reintenta el texto.
  */
-export async function enviarACajas(payload: PayloadGrupo): Promise<void> {
+export async function enviarACajas(payload: PayloadGrupo, chatAlcoven?: string): Promise<void> {
   try {
     // chatId lo resolvió construirPayloadGrupo (banca o general); sin él, el general.
-    const chatId = payload.chatId || (await chatIdCajas());
+    const chatId = chatAlcoven || payload.chatId || (await chatIdCajas());
+    const alcoven = Boolean(chatAlcoven);
     if (!ENV.GRUPO_NOTIFICACIONES_ACTIVAS || !puedeEnviarACajas(chatId)) return;
     const texto = htmlATextoPlano(payload.texto);
     const albumes = repartirFotos((payload.fotos ?? []).map(url => ({ url })));
@@ -141,7 +142,7 @@ export async function enviarACajas(payload: PayloadGrupo): Promise<void> {
       accion: 'mensaje',
       mensaje: recortar(texto, MAX_MENSAJE),
       ...(botones.length > 0 ? { botones } : {}),
-    }, WEBHOOK_TIMEOUT_MS);
+    }, WEBHOOK_TIMEOUT_MS, alcoven);
     const textoPendiente = hayAdjuntos && cabeEnPie;
 
     if (!hayAdjuntos || !cabeEnPie) await enviarTexto();
@@ -151,7 +152,7 @@ export async function enviarACajas(payload: PayloadGrupo): Promise<void> {
         url: payload.documentoUrl,
         nombreArchivo: payload.nombreArchivo,
         ...(cabeEnPie ? { mensaje: texto } : {}),
-      }, WEBHOOK_FOTOS_TIMEOUT_MS);
+      }, WEBHOOK_FOTOS_TIMEOUT_MS, alcoven);
       if (!enviado && textoPendiente) {
         logger.error({ evento: 'cajas_notify_reintento_texto', clave: payload.evento });
         await enviarTexto();
@@ -160,7 +161,7 @@ export async function enviarACajas(payload: PayloadGrupo): Promise<void> {
     for (const [i, album] of albumes.entries()) {
       const llevaPie = i === 0 && cabeEnPie && !hayDocumento;
       const fotos = album.map((f, j) => ({ url: f.url, caption: llevaPie && j === 0 ? texto : undefined }));
-      const enviado = await llamarWebhook(chatId, { accion: fotos.length === 1 ? 'foto' : 'fotos', fotos }, WEBHOOK_FOTOS_TIMEOUT_MS);
+      const enviado = await llamarWebhook(chatId, { accion: fotos.length === 1 ? 'foto' : 'fotos', fotos }, WEBHOOK_FOTOS_TIMEOUT_MS, alcoven);
       if (!enviado && llevaPie && textoPendiente) {
         logger.error({ evento: 'cajas_notify_reintento_texto', clave: payload.evento });
         await enviarTexto();

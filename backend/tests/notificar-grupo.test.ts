@@ -12,6 +12,10 @@ const env = vi.hoisted(() => ({
   ENV: {
     GRUPO_NOTIFICACIONES_ACTIVAS: true,
     N8N_WEBHOOK_GRUPO: 'https://n8n.test/webhook/notificar-grupo-pronoia',
+    N8N_WEBHOOK_ENVIAR_CONTENIDO: '',
+    TELEGRAM_ALCOVEN_GALPON_ID: '',
+    TELEGRAM_ALCOVEN_CAJAS_CHAT_ID: '',
+    TELEGRAM_ALCOVEN_REPORTES_CHAT_ID: '',
     GRUPO_EVENTOS_SILENCIADOS: [] as string[],
     GRUPO_INCLUIR_RUIDOSOS: false,
     GRUPO_ZONA_HORARIA: 'America/Caracas',
@@ -82,6 +86,7 @@ vi.mock('../src/services/transformacion-service.js', () => ({ obtenerTransformac
 
 import { notificarGrupoMiddleware } from '../src/middlewares/notificar-grupo.js';
 import { limpiarCacheActores } from '../src/services/grupo-notificar-service.js';
+import { enContextoGalpon } from '../src/config/contexto-galpon.js';
 
 // Los reintentos de n8n esperan con backoff real; en tests se hacen al instante para que no se filtren a otros casos.
 vi.mock('../src/services/n8n-cliente.js', async (importOriginal) => {
@@ -124,6 +129,10 @@ beforeEach(() => {
   env.ENV.GRUPO_NOTIFICACIONES_ACTIVAS = true;
   env.ENV.GRUPO_EVENTOS_SILENCIADOS = [];
   env.ENV.GRUPO_INCLUIR_RUIDOSOS = false;
+  env.ENV.N8N_WEBHOOK_ENVIAR_CONTENIDO = '';
+  env.ENV.TELEGRAM_ALCOVEN_GALPON_ID = '';
+  env.ENV.TELEGRAM_ALCOVEN_CAJAS_CHAT_ID = '';
+  env.ENV.TELEGRAM_ALCOVEN_REPORTES_CHAT_ID = '';
   tablas.users = { data: { nombre: 'Ana Pérez', rol: 'administracion' } };
   tablas.proveedores = { data: { nombre: 'Chatarra SA' } };
   fetchMock = vi.fn(async () => ({ ok: true, status: 200 }));
@@ -138,6 +147,25 @@ afterEach(() => {
 });
 
 describe('notificarGrupoMiddleware', () => {
+  it.each([
+    ['/api/tickets-pesaje', { ticket: { ...ticketCompleto, estado: 'bruto' } }, '-600000002'],
+    ['/api/pagos/multiple', { numeroPago: 17, movimientoPrincipalId: 'm1' }, '-600000001'],
+  ])('envía %s al grupo privado correspondiente de ALCOVEN', async (originalUrl, respuesta, chatId) => {
+    const galpon = 'alcoven-sintetico';
+    Object.assign(env.ENV, {
+      N8N_WEBHOOK_ENVIAR_CONTENIDO: 'https://n8n.test/webhook/contenido',
+      TELEGRAM_ALCOVEN_GALPON_ID: galpon,
+      TELEGRAM_ALCOVEN_CAJAS_CHAT_ID: '-600000001',
+      TELEGRAM_ALCOVEN_REPORTES_CHAT_ID: '-600000002',
+    });
+    enContextoGalpon(galpon, {} as never, () => ejecutar({
+      method: 'POST', originalUrl, user: ana, body: { tipo: 'compra', montoUsd: 25 }, galponAutenticado: galpon,
+    }, 201, respuesta));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    expect(fetchMock.mock.calls[0][0]).toBe(env.ENV.N8N_WEBHOOK_ENVIAR_CONTENIDO);
+    expect(cuerpoEnviado()).toMatchObject({ chatId, entidadTipo: 'alcoven', accion: 'mensaje' });
+  });
+
   it('mantiene los pesajes de ALCOVEN fuera del grupo de Pronoia', async () => {
     const alcance = { method: 'POST', originalUrl: '/api/tickets-pesaje', user: ana, body: { tipo: 'compra' } };
     const resultado = { ticket: { ...ticketCompleto, estado: 'bruto' } };

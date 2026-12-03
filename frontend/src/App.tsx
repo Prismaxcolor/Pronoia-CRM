@@ -83,6 +83,7 @@ const SolicitudesLlavePage = lazyConReintento(() => import('./features/llaves/So
 const CitasPage = lazyConReintento(() => import('./features/citas/CitasPage'));
 const DashboardPage = lazyConReintento(() => import('./features/dashboard/DashboardPage'));
 const MetricasPage = lazyConReintento(() => import('./features/metricas/MetricasPage'));
+const SucursalPage = lazyConReintento(() => import('./features/inventario/SucursalPage'));
 const ProductosPage = lazyConReintento(() => import('./features/productos/ProductosPage'));
 const InventarioPage = lazyConReintento(() => import('./features/inventario/InventarioPage'));
 const InventarioNuevoPage = lazyConReintento(() => import('./features/inventario/InventarioNuevoPage'));
@@ -236,6 +237,7 @@ function AppRoutes() {
         <Route element={<SalidaConSuspense />}>
         <Route path="/" element={<InicioPage />} />
         <Route path="/metricas" element={<ProtectedRoute recurso="dashboard"><MetricasPage /></ProtectedRoute>} />
+        {!operacionGalpon && <Route path="/sucursal" element={<ProtectedRoute recurso="productos"><SucursalPage /></ProtectedRoute>} />}
         <Route path="/productos" element={<ProtectedRoute recurso="productos"><ProductosPage /></ProtectedRoute>} />
         <Route path="/listas-precios" element={<ProtectedRoute recurso="listas_precios"><ListasPreciosPage /></ProtectedRoute>} />
         <Route path="/listas-precios/:id" element={<ProtectedRoute recurso="listas_precios"><ListaDetallePage /></ProtectedRoute>} />

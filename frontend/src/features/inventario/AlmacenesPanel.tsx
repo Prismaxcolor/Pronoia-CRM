@@ -1,4 +1,4 @@
-import { esGalpon, operacionGalpon } from '../../lib/operacion-galpon';
+import { operacionGalpon } from '../../lib/operacion-galpon';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Layers, Plus, Star, Warehouse } from 'lucide-react';
 import {
@@ -20,7 +20,6 @@ import {
 } from '../../lib/almacenes-kpis';
 import AlmacenFormModal from './AlmacenFormModal';
 import AlmacenTarjeta from './AlmacenTarjeta';
-import GalponesAdministradosPanel from './GalponesAdministradosPanel';
 import type { Almacen } from '@shared/types/index.js';
 
 type Lectura<T> = { estado: 'cargando' } | { estado: 'ok'; dato: T } | { estado: 'error'; mensaje: string };
@@ -199,7 +198,6 @@ function AlmacenesPanel() {
         )}
       </Bloque>
 
-      {!esGalpon && <GalponesAdministradosPanel />}
 
       {formAbierto.abierto && (
         <AlmacenFormModal

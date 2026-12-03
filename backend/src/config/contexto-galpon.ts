@@ -12,3 +12,8 @@ export function enContextoGalpon<T>(id: string, cliente: ClienteGalpon, actuar: 
 export function contextoGalponActual() {
   return contextoGalpon.getStore();
 }
+
+/** Lee una credencial global de integración sin consultar el esquema de la operación. */
+export function sinContextoGalpon<T>(actuar: () => T): T {
+  return contextoGalpon.exit(actuar);
+}

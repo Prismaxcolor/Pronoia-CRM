@@ -30,6 +30,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Dashboard', to: '/', icon: <LayoutDashboard size={20} />, recurso: 'dashboard' },
       { label: 'Métricas', to: '/metricas', icon: <BarChart3 size={20} />, recurso: 'dashboard' },
+      { label: 'Sucursal', to: '/sucursal', icon: <PackageOpen size={20} />, recurso: 'productos' },
     ],
   },
   {
@@ -161,6 +162,7 @@ function Sidebar({ abierto, onCerrar, llavesPendientes = 0 }: Props) {
       ...sec,
       items: sec.items.filter(item =>
         (!operacionGalpon || item.recurso !== 'usuarios') &&
+        (!operacionGalpon || item.to !== '/sucursal') &&
         (!operacionGalpon?.alcoven || !['/citas', '/packing-list', RUTA_EXPORTACIONES, '/cochinito'].includes(item.to)) &&
         tienePermiso(item.recurso, 'ver')),
     }))

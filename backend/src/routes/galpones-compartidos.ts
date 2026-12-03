@@ -22,6 +22,10 @@ import { detectarFormatoImagen, infoFormatoImagen, mimeCoincideConFirma } from '
 import { esObjetoInexistente } from '../utils/migracion-pendiente.js';
 import { esRutaFotoPacking } from '../utils/packing-list-fotos.js';
 import { logger } from '../utils/logger.js';
+import { ENV } from '../config/env.js';
+import { gruposTelegramDeGalpon } from '../config/telegram-alcoven.js';
+import { enviarACajas } from '../services/grupo-cajas-service.js';
+import { ejecutarEnSegundoPlano } from '../utils/segundo-plano.js';
 
 const router = Router();
 const claveGerente = z.string().min(12).refine(p => Buffer.byteLength(p) <= 72, 'La contraseña ocupa más de 72 bytes.');
@@ -53,6 +57,21 @@ const envioAlcoven = z.object({
   monto: z.number().finite().positive().max(1_000_000_000_000),
 });
 
+function avisarEnvioAlcoven(id: string, anulado: boolean) {
+  if (!ENV.GRUPO_NOTIFICACIONES_ACTIVAS) return;
+  const grupos = gruposTelegramDeGalpon(ENV.TELEGRAM_ALCOVEN_GALPON_ID);
+  if (!grupos) return;
+  const asunto = anulado ? 'Se anuló un envío de fondos' : 'Se registró un envío de fondos';
+  const payload = {
+    parseMode: 'HTML' as const, destino: 'cajas' as const,
+    evento: anulado ? 'wallet.alcoven.anulacion' : 'wallet.alcoven.envio',
+  };
+  ejecutarEnSegundoPlano(() => Promise.all([
+    enviarACajas({ ...payload, texto: `${asunto} de Pronoia a ALCOVEN. Referencia ${id}.` }),
+    enviarACajas({ ...payload, texto: `${asunto} hacia ALCOVEN. Referencia ${id}.` }, grupos.cajas),
+  ]), payload.evento);
+}
+
 router.get('/envio-alcoven', requireAuth, requireSuperadmin(), async (req, res) => {
   const { data, error } = await supabaseAdmin.rpc('listar_cajas_envio_alcoven', { p_usuario: req.user!.sub });
   if (error) { res.status(503).json({ error: 'Los envíos a ALCOVEN aún no están disponibles.' }); return; }
@@ -67,7 +86,9 @@ router.post('/envio-alcoven', requireAuth, requireSuperadmin(), validateBody(env
   });
   switch (data) {
     case 'enviado': case 'repetido':
-      res.status(data === 'enviado' ? 201 : 200).json({ id: intento }); return;
+      res.status(data === 'enviado' ? 201 : 200).json({ id: intento });
+      if (data === 'enviado') avisarEnvioAlcoven(intento, false);
+      return;
     case 'monto_invalido': res.status(400).json({ error: 'Indica un monto positivo con hasta dos decimales.' }); return;
     case 'sin_acceso': res.status(403).json({ error: 'No tienes autorización para enviar fondos a ALCOVEN.' }); return;
     case 'origen_invalido': case 'destino_invalido':
@@ -99,6 +120,7 @@ router.post(
       case 'anulado': case 'repetido':
         logger.info({ evento: 'envio_alcoven_anulado', resultado: data, userId: req.user!.sub, movimientoId: id });
         res.json({ id });
+        if (data === 'anulado') avisarEnvioAlcoven(id, true);
         return;
       case 'sin_acceso':
         res.status(403).json({ error: 'No tienes autorización para anular este envío.' }); return;
