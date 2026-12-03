@@ -135,7 +135,7 @@ function EstadoCuentaTabla({ tipo, entidadId, nombreEntidad, filas, saldoFinal, 
             <span className="text-xs tabular-nums text-text-secondary">{fechaConHora(e.fecha, e.instante)}</span>
             <span className="text-xs">{referencia(e)}</span>
           </div>
-          <div className="mt-1 text-sm"><Concepto e={e} /></div>
+          <div className="mt-1 text-sm"><Concepto e={e} tipo={tipo} /></div>
           <dl className="mt-2 grid grid-cols-3 gap-x-3 text-xs">
             <div><dt className="text-text-secondary">{rotulos.tituloCargo}</dt><dd className="font-medium tabular-nums"><Importe e={e} lado="cargo" /></dd></div>
             <div><dt className="text-text-secondary">{rotulos.tituloAbono}</dt><dd className="font-medium tabular-nums"><Importe e={e} lado="abono" /></dd></div>
