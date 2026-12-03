@@ -33,17 +33,17 @@ export function etiquetasEntroSalio(tipo: TipoEntidad): EtiquetasEntroSalio {
   const esProveedor = tipo === 'proveedor';
   const tituloCargo = esProveedor ? 'Entró' : 'Salió';
   const tituloAbono = esProveedor ? 'Salió' : 'Entró';
-  const pagos = esProveedor ? 'pagos y adelantos' : 'cobros y anticipos';
+  const pagos = esProveedor ? 'pagos' : 'cobros';
   return {
     tituloCargo,
     tituloAbono,
     colCargo: `${tituloCargo} (factura)`,
-    colAbono: `${tituloAbono} (${esProveedor ? 'pago / adelanto' : 'cobro / anticipo'})`,
+    colAbono: `${tituloAbono} (${esProveedor ? 'pago' : 'cobro'})`,
     ayudaCargo: `Lo que ${tituloCargo.toLowerCase()}, en USD: las facturas (y las notas de débito vigentes). Hace subir el saldo.`,
     ayudaAbono: `Lo que ${tituloAbono.toLowerCase()}, en USD: ${pagos} (y las notas de crédito vigentes). Hace bajar el saldo.`,
     totalCargo: `Total ${tituloCargo.toLowerCase()} (facturas)`,
     totalAbono: `Total ${tituloAbono.toLowerCase()} (${pagos})`,
-    ayudaSaldo: 'Lo que queda por pagar o cobrar justo después de ese movimiento, en USD. Va sumando las facturas y restando los pagos y adelantos desde la primera fila del periodo consultado. Si filtras por tipo de movimiento, el saldo sigue contando todos los movimientos.',
+    ayudaSaldo: 'Lo que queda por pagar o cobrar justo después de ese movimiento, en USD. El saldo cuenta todos los movimientos, aunque filtres por tipo.',
   };
 }
 
@@ -54,6 +54,11 @@ export const LABEL_POR_TIPO: Record<EntradaEstadoCuenta['tipo'], string> = {
   nota_credito: 'Nota crédito',
   nota_debito: 'Nota débito',
 };
+
+export function etiquetaMovimiento(tipo: TipoEntidad, movimiento: EntradaEstadoCuenta['tipo']): string {
+  if (movimiento === 'pago' || movimiento === 'adelanto') return tipo === 'proveedor' ? 'Pago' : 'Cobro';
+  return LABEL_POR_TIPO[movimiento];
+}
 
 /** Qué significa cada tipo de movimiento (texto del title de su insignia). */
 export const AYUDA_POR_TIPO: Record<EntradaEstadoCuenta['tipo'], string> = {

@@ -6,7 +6,7 @@ import { Insignia, TablaDatos, type ColumnaTabla } from '../../components/ui';
 import type { EntradaConSaldo } from '../../lib/terceros-kpis';
 import type { EntradaEstadoCuenta, TipoEntidad } from '../../services/estado-cuenta-service';
 import { totalesEstadoCuenta } from '@shared/types/estado-cuenta-totales.js';
-import { AYUDA_POR_TIPO, LABEL_POR_TIPO, TONO_POR_TIPO, etiquetasEntroSalio, fmt, notaAplicadaEnParte, rutaDetalle } from './estado-cuenta-comun';
+import { AYUDA_POR_TIPO, TONO_POR_TIPO, etiquetaMovimiento, etiquetasEntroSalio, fmt, notaAplicadaEnParte, rutaDetalle } from './estado-cuenta-comun';
 import { fechaConHora } from '../../lib/fecha-negocio';
 import EtiquetaCategoria from '../cochinito/categorias/EtiquetaCategoria';
 import { useSoloEnLinea } from '../../lib/offline/solo-en-linea';
@@ -32,10 +32,10 @@ interface Props {
 const slug = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** Concepto de una fila: insignia del tipo + descripción + notas al pie (factura asociada, comprobantes, categoría). */
-function Concepto({ e }: { e: EntradaEstadoCuenta }) {
+function Concepto({ e, tipo }: { e: EntradaEstadoCuenta; tipo: TipoEntidad }) {
   return (
     <div className="min-w-[12rem]">
-      <Insignia tono={TONO_POR_TIPO[e.tipo]} forma="cuadrada" title={AYUDA_POR_TIPO[e.tipo]}>{LABEL_POR_TIPO[e.tipo]}</Insignia>
+      <Insignia tono={TONO_POR_TIPO[e.tipo === 'adelanto' ? 'pago' : e.tipo]} forma="cuadrada" title={AYUDA_POR_TIPO[e.tipo === 'adelanto' ? 'pago' : e.tipo]}>{etiquetaMovimiento(tipo, e.tipo)}</Insignia>
       <span className={`ml-2 ${e.anulada ? 'line-through' : ''}`}>{e.descripcion}</span>
       {e.anulada && <span className="ml-2 text-xs font-medium text-text-secondary">Anulada</span>}
       {e.pagada && !e.anulada && <span className="ml-2 text-xs text-text-secondary">(pagada)</span>}
@@ -69,7 +69,7 @@ function EstadoCuentaTabla({ tipo, entidadId, nombreEntidad, filas, saldoFinal, 
   const columnas = useMemo<Array<ColumnaTabla<EntradaConSaldo>>>(() => {
     const base: Array<ColumnaTabla<EntradaConSaldo>> = [
       { clave: 'fecha', titulo: 'Fecha', valorOrden: e => e.fecha, celda: e => <span className="whitespace-nowrap text-text-secondary">{fechaConHora(e.fecha, e.instante)}</span>, claseCelda: 'align-top' },
-      { clave: 'concepto', titulo: 'Concepto', valorOrden: e => e.descripcion, celda: e => <Concepto e={e} />, valorCsv: e => `${LABEL_POR_TIPO[e.tipo]}: ${e.descripcion}`, claseCelda: 'align-top' },
+      { clave: 'concepto', titulo: 'Concepto', valorOrden: e => e.descripcion, celda: e => <Concepto e={e} tipo={tipo} />, valorCsv: e => `${etiquetaMovimiento(tipo, e.tipo)}: ${e.descripcion}`, claseCelda: 'align-top' },
       { clave: 'referencia', titulo: 'Referencia', valorOrden: e => e.referencia, valorCsv: e => e.referencia ?? '', claseCelda: 'align-top' },
       {
         clave: 'cargo', titulo: rotulos.colCargo, alinear: 'derecha', valorOrden: e => e.cargo, celda: e => <Importe e={e} lado="cargo" />, valorCsv: e => e.cargo, decimalesCsv: 2,
@@ -122,7 +122,7 @@ function EstadoCuentaTabla({ tipo, entidadId, nombreEntidad, filas, saldoFinal, 
       onOrdenar={setOrden}
       filas={filas}
       claveFila={e => String(e.orden)}
-      etiquetaFila={e => `${LABEL_POR_TIPO[e.tipo]} ${e.referencia ?? ''}`.trim()}
+      etiquetaFila={e => `${etiquetaMovimiento(tipo, e.tipo)} ${e.referencia ?? ''}`.trim()}
       totales={{ etiqueta: filtradoPorTipo ? `Total ${rotulos.tituloCargo.toLowerCase()}, ${rotulos.tituloAbono.toLowerCase()} y saldo final (de las ${filas.length} filas filtradas; saldo final de toda la cuenta)` : `Total ${rotulos.tituloCargo.toLowerCase()}, ${rotulos.tituloAbono.toLowerCase()} y saldo final (las ${filas.length} filas, todas las páginas)` }}
       paginacion={{ tamano: 50 }}
       exportar={{ nombreArchivo: `estado-cuenta-${slug(nombreEntidad) || tipo}` }}

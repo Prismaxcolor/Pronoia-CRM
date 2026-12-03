@@ -11,7 +11,7 @@ import {
   celdaCabecera, celdaFecha, celdaImporte, celdaTexto, celdaTitulo, descargarXlsx, nombreArchivoXlsx, textoGenerado, type HojaXlsx,
 } from '../../lib/xlsx';
 import { hoyNegocio } from '../../lib/fecha-negocio';
-import { LABEL_POR_TIPO, etiquetasEntroSalio, fmt } from './estado-cuenta-comun';
+import { LABEL_POR_TIPO, etiquetaMovimiento, etiquetasEntroSalio, fmt } from './estado-cuenta-comun';
 
 export interface DatosEstadoCuentaXlsx {
   tipo: TipoEntidad;
@@ -52,9 +52,9 @@ export function estadoEntrada(e: Pick<EntradaConSaldo, 'anulada' | 'pagada' | 'm
   return '';
 }
 
-function filaEntrada(e: EntradaConSaldo): Row {
+function filaEntrada(e: EntradaConSaldo, tipo: TipoEntidad): Row {
   return [
-    celdaFecha(e.fecha), celdaTexto(LABEL_POR_TIPO[e.tipo]), celdaTexto(e.descripcion), celdaTexto(e.referencia), celdaTexto(e.referenciaExterna),
+    celdaFecha(e.fecha), celdaTexto(etiquetaMovimiento(tipo, e.tipo)), celdaTexto(e.descripcion), celdaTexto(e.referencia), celdaTexto(e.referenciaExterna),
     celdaTexto(e.facturaAsociadaCodigo), celdaTexto(e.categoria?.nombre), celdaImporte(e.cargo), celdaImporte(e.abono), celdaImporte(e.saldoCorrido),
     celdaTexto(estadoEntrada(e)),
   ];
@@ -62,7 +62,7 @@ function filaEntrada(e: EntradaConSaldo): Row {
 
 function encabezado(d: DatosEstadoCuentaXlsx): Row[] {
   const rol = d.tipo === 'proveedor' ? 'Proveedor' : 'Cliente';
-  const filtro = d.tipoEntrada && d.tipoEntrada in LABEL_POR_TIPO ? ` · Solo ${LABEL_POR_TIPO[d.tipoEntrada as keyof typeof LABEL_POR_TIPO]}` : '';
+  const filtro = d.tipoEntrada && d.tipoEntrada in LABEL_POR_TIPO ? ` · Solo ${etiquetaMovimiento(d.tipo, d.tipoEntrada as keyof typeof LABEL_POR_TIPO)}` : '';
   return [
     [celdaTitulo('Estado de cuenta')],
     [celdaTexto(`${rol}: ${d.nombreEntidad}`, true)],
@@ -91,7 +91,7 @@ export function hojaEstadoCuenta(d: DatosEstadoCuentaXlsx): HojaXlsx {
     filas: [
       ...cabecera,
       columnas(d.tipo).map((c, i) => celdaCabecera(c, COLUMNAS_IMPORTE.has(i))),
-      ...d.filas.map(filaEntrada),
+      ...d.filas.map(e => filaEntrada(e, d.tipo)),
       [],
       filaTotal(filtrado ? `Total facturas y pagos de las ${d.filas.length} filas filtradas` : `Total facturas y pagos (${d.filas.length} filas)`, new Map([[7, t.totalCargos], [8, t.totalAbonos]])),
       filaTotal('Saldo final de la cuenta en el periodo', new Map([[9, d.saldoFinal]])),

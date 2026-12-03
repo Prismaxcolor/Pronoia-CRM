@@ -8,7 +8,7 @@ import { lecturaSaldo, totalesEstadoCuenta } from '../src/utils/estado-cuenta-to
 import { lecturaSaldo as lecturaSaldoFrontend } from '../../shared/types/estado-cuenta-totales';
 import { estadoEntrada, hojaEstadoCuenta } from '../../frontend/src/features/estado-cuenta/estado-cuenta-xlsx';
 import { saldoCorrido } from '../../frontend/src/lib/terceros-kpis';
-import { etiquetasEntroSalio } from '../../frontend/src/features/estado-cuenta/estado-cuenta-comun';
+import { etiquetaMovimiento, etiquetasEntroSalio } from '../../frontend/src/features/estado-cuenta/estado-cuenta-comun';
 
 const prov = { id: 'p1', tipo: 'proveedor' as const, nombre: 'Prov' };
 const cli = { id: 'c1', tipo: 'cliente' as const, nombre: 'Cli' };
@@ -134,14 +134,16 @@ describe('rótulos Entró / Salió según la cuenta (decisión de Julio: proveed
   it('proveedor: la factura ENTRÓ y el pago/adelanto SALIÓ', () => {
     const r = etiquetasEntroSalio('proveedor');
     expect(r.colCargo).toBe('Entró (factura)');
-    expect(r.colAbono).toBe('Salió (pago / adelanto)');
+    expect(r.colAbono).toBe('Salió (pago)');
+    expect(etiquetaMovimiento('proveedor', 'adelanto')).toBe('Pago');
     expect([r.tituloCargo, r.tituloAbono]).toEqual(['Entró', 'Salió']);
   });
 
   it('cliente: la factura SALIÓ y el cobro/anticipo ENTRÓ', () => {
     const r = etiquetasEntroSalio('cliente');
     expect(r.colCargo).toBe('Salió (factura)');
-    expect(r.colAbono).toBe('Entró (cobro / anticipo)');
+    expect(r.colAbono).toBe('Entró (cobro)');
+    expect(etiquetaMovimiento('cliente', 'adelanto')).toBe('Cobro');
   });
 
   it('el sentido de los rótulos no cambia ningún importe ni la lectura del saldo', () => {

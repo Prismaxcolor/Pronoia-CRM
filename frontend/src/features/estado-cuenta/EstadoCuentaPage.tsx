@@ -73,7 +73,7 @@ function EstadoCuentaPage({ tipo }: Props) {
   const { filtros, cambiar, limpiar } = useFiltrosUrl(ESQUEMA_FILTROS);
   const desde = (filtros.desde as string | undefined) ?? '';
   const hasta = (filtros.hasta as string | undefined) ?? '';
-  const tipoEntrada = filtros.tipo as string | undefined;
+  const tipoEntrada = filtros.tipo === 'adelanto' ? 'pago' : filtros.tipo as string | undefined;
 
   const [estado, setEstado] = useState<EstadoCuenta | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -122,7 +122,9 @@ function EstadoCuentaPage({ tipo }: Props) {
 
   // El saldo corrido se calcula con TODAS las entradas del periodo; el filtro por tipo solo decide qué filas se ven.
   const conSaldo = useMemo(() => saldoCorrido(estado?.entradas ?? []), [estado]);
-  const visibles = useMemo(() => filtrarEntradasPorTipo(conSaldo, tipoEntrada), [conSaldo, tipoEntrada]);
+  const visibles = useMemo(() => tipoEntrada === 'pago'
+    ? conSaldo.filter(e => e.tipo === 'pago' || e.tipo === 'adelanto')
+    : filtrarEntradasPorTipo(conSaldo, tipoEntrada), [conSaldo, tipoEntrada]);
   /** Excel con TODAS las filas del filtro vigente (no solo la página visible), igual que la tabla y la impresión. */
   const exportarExcel = async () => {
     if (!estado) return;
@@ -234,6 +236,7 @@ function EstadoCuentaPage({ tipo }: Props) {
 
       <div data-no-imagen>
         <EstadoCuentaFiltros
+          tipoEntidad={tipo}
           filtros={{ desde: desde || undefined, hasta: hasta || undefined, tipo: tipoEntrada }}
           onCambiar={cambiar}
           onLimpiar={limpiar}
@@ -249,7 +252,7 @@ function EstadoCuentaPage({ tipo }: Props) {
       <div className={`print:hidden ${cargando ? 'opacity-60 transition-opacity' : ''}`}>
         <Bloque
           titulo="Movimientos"
-          queEstasViendo={`Cada factura, ${tipo === 'proveedor' ? 'pago' : 'cobro'}, adelanto y nota, de la más antigua a la más reciente. La columna Saldo muestra cuánto quedaba por ${tipo === 'proveedor' ? 'pagar' : 'cobrar'} después de cada movimiento${desde ? ' (con el filtro Desde, el saldo arranca en 0 en la primera fila)' : ''}.`}
+          queEstasViendo={`La columna Saldo muestra cuánto quedaba por ${tipo === 'proveedor' ? 'pagar' : 'cobrar'} después de cada movimiento${desde ? ' (con el filtro Desde, el saldo arranca en 0 en la primera fila)' : ''}.`}
         >
           <Suspense fallback={<SkeletonTabla />}>
             <EstadoCuentaTabla
@@ -271,7 +274,7 @@ function EstadoCuentaPage({ tipo }: Props) {
           <>
             <Bloque
               titulo="Evolución del saldo"
-              queEstasViendo="Cómo cambió el saldo de la cuenta, día por día, en USD. Sube con cada factura o nota de débito y baja con cada pago, adelanto o nota de crédito."
+              queEstasViendo="Cómo cambió el saldo de la cuenta, día por día, en USD."
             >
               <Suspense fallback={<SkeletonBloque alto="h-56" etiqueta="Cargando gráfica" />}>
                 <EstadoCuentaGrafica entradas={conSaldo} />

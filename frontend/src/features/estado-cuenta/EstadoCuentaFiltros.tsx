@@ -3,7 +3,8 @@ import { X } from 'lucide-react';
 import { Chip } from '../../components/ui';
 import { hoyLocal, rangoDeAtajo } from '../../lib/rango-fechas';
 import { TIPOS_ENTRADA } from '../../lib/terceros-kpis';
-import { LABEL_POR_TIPO } from './estado-cuenta-comun';
+import { etiquetaMovimiento } from './estado-cuenta-comun';
+import type { TipoEntidad } from '../../services/estado-cuenta-service';
 
 export interface FiltrosEstadoCuenta {
   desde?: string;
@@ -12,6 +13,7 @@ export interface FiltrosEstadoCuenta {
 }
 
 interface Props {
+  tipoEntidad: TipoEntidad;
   filtros: FiltrosEstadoCuenta;
   onCambiar: (cambios: Partial<Record<keyof FiltrosEstadoCuenta, string | undefined>>) => void;
   onLimpiar: () => void;
@@ -27,7 +29,7 @@ const ATAJOS = [
 
 /** Filtros del estado de cuenta (periodo y tipo de movimiento). Desde y Hasta son independientes (como siempre):
  *  sin ninguno se ve todo el historial. Local porque FiltrosBarra exige las dos fechas a la vez y siempre marca un atajo. */
-function EstadoCuentaFiltros({ filtros, onCambiar, onLimpiar }: Props) {
+function EstadoCuentaFiltros({ tipoEntidad, filtros, onCambiar, onLimpiar }: Props) {
   const hoy = hoyLocal();
   const hayFiltros = Boolean(filtros.desde || filtros.hasta || filtros.tipo);
   const esAtajo = (id: (typeof ATAJOS)[number]['id']) => {
@@ -50,7 +52,7 @@ function EstadoCuentaFiltros({ filtros, onCambiar, onLimpiar }: Props) {
           <label htmlFor="ec-tipo" className={etiquetaCampo}>Tipo de movimiento</label>
           <SelectLegible id="ec-tipo" value={filtros.tipo ?? ''} onChange={e => onCambiar({ tipo: e.target.value || undefined })} className={`${campo} w-full`}>
             <option value="">Todos</option>
-            {TIPOS_ENTRADA.map(t => <option key={t} value={t}>{LABEL_POR_TIPO[t]}</option>)}
+            {TIPOS_ENTRADA.filter(t => t !== 'adelanto').map(t => <option key={t} value={t}>{etiquetaMovimiento(tipoEntidad, t)}</option>)}
           </SelectLegible>
         </div>
         <div className="flex flex-wrap items-center gap-2 pb-1" role="group" aria-label="Atajos de periodo">

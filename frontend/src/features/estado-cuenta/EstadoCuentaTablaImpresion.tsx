@@ -1,6 +1,6 @@
 import type { EntradaEstadoCuenta, TipoEntidad } from '../../services/estado-cuenta-service';
 import { lecturaSaldo, totalesEstadoCuenta } from '@shared/types/estado-cuenta-totales.js';
-import { LABEL_POR_TIPO, etiquetasEntroSalio, fmt } from './estado-cuenta-comun';
+import { etiquetaMovimiento, etiquetasEntroSalio, fmt } from './estado-cuenta-comun';
 import { paginarImpresion } from './paginar-impresion';
 
 interface Props {
@@ -13,12 +13,12 @@ interface Props {
   saldoActual: number | null;
 }
 
-function FilaImpresion({ e }: { e: EntradaEstadoCuenta }) {
+function FilaImpresion({ e, tipo }: { e: EntradaEstadoCuenta; tipo: TipoEntidad }) {
   return (
     <tr className={`border-b border-border last:border-b-0 ${e.anulada ? 'opacity-50' : ''}`}>
       <td className="px-5 py-3 text-text-secondary whitespace-nowrap">{e.fecha}</td>
       <td className="px-5 py-3 text-text-primary">
-        <span className="mr-2 inline-block rounded-full border border-black px-2 py-0.5 text-xs">{LABEL_POR_TIPO[e.tipo]}</span>
+        <span className="mr-2 inline-block rounded-full border border-black px-2 py-0.5 text-xs">{etiquetaMovimiento(tipo, e.tipo)}</span>
         <span className={e.anulada ? 'line-through' : ''}>{e.descripcion}</span>
         {e.anulada && <span className="ml-2 text-xs font-medium">Anulada</span>}
         {e.pagada && !e.anulada && <span className="ml-2 text-xs text-text-muted">(pagada)</span>}
@@ -58,7 +58,7 @@ function PaginaImpresion({ tipo, filas, esUltima, vacia }: { tipo: TipoEntidad; 
           </tr>
         </thead>
         <tbody>
-          {filas.map((e, i) => <FilaImpresion key={i} e={e} />)}
+          {filas.map((e, i) => <FilaImpresion key={i} e={e} tipo={tipo} />)}
         </tbody>
       </table>
       {vacia && <p className="py-12 text-center text-sm text-text-muted">Sin movimientos en este período.</p>}
