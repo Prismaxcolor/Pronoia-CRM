@@ -211,7 +211,7 @@ test('desde Ventas abre el cobro con la factura elegida y su saldo pendiente', a
   } }));
   await abrir(page, `/ventas/${factura.id}`);
   await expect(page.getByText('Cobrado', { exact: true })).toBeVisible();
-  await expect(page.getByText('Saldo pendiente', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saldo pendiente', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'IR A COBRAR' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Registrar cobro' });
   await expect(dialogo.getByLabel('Factura pendiente')).toHaveValue(factura.id);
