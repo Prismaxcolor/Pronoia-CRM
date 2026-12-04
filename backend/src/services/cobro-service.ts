@@ -58,7 +58,7 @@ export async function registrarCobroMultiple(
         comprobantes: b.comprobantes ?? [],
       })),
       p_monto_usd: input.montoUsd,
-      p_descripcion: input.descripcion,
+      p_descripcion: input.descripcion?.trim() || (input.items.length ? 'Cobro a cliente' : 'Anticipo de cliente'),
       p_referencia: input.referencia,
       p_fecha: input.fecha,
       p_registrado_por: registradoPor,

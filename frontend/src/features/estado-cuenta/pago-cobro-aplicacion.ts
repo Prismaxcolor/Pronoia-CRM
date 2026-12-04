@@ -2,12 +2,16 @@ import type { EstadoCuenta } from '../../services/estado-cuenta-service';
 import type { ItemPagoMultiple } from '../../services/pago-service';
 
 export type ModoPagoCobro = 'todo' | 'parcial' | 'adelanto';
-export type DestinoPagoParcial = 'factura' | 'abono';
+export interface FacturaPendiente {
+  id: string;
+  referencia: string | null;
+  montoUsd: number;
+}
 
 export const centavos = (monto: number) => Math.round(monto * 100);
 
 export function documentosParaPagar(cuenta: EstadoCuenta | null) {
-  const facturas: Array<{ id: string; referencia: string | null; montoUsd: number }> = [];
+  const facturas: FacturaPendiente[] = [];
   const cargos: ItemPagoMultiple[] = [];
   const creditos: ItemPagoMultiple[] = [];
   for (const entrada of cuenta?.entradas ?? []) {
@@ -39,6 +43,10 @@ function aplicarHasta(documentos: readonly ItemPagoMultiple[], limite: number) {
     disponible -= monto;
   }
   return { items, aplicado: limite - disponible };
+}
+
+export function aplicarParcialPorFactura(montoUsd: number, facturas: readonly FacturaPendiente[]): ItemPagoMultiple[] {
+  return aplicarHasta(facturas.map(({ id, montoUsd }) => ({ tipo: 'factura', id, montoUsd })), centavos(montoUsd)).items;
 }
 
 export function aplicarPagoAlaCuenta(

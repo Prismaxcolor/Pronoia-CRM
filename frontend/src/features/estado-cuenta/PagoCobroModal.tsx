@@ -27,7 +27,8 @@ import { fotosPorBanca } from './pago-cobro-comprobantes';
 import { usePagoCobroDatos } from './usePagoCobroDatos';
 import AvisoCargaPago from './AvisoCargaPago';
 import SeccionBancasPago from './SeccionBancasPago';
-import { aplicarPagoAlaCuenta, cajaCuadraConPago, centavos, documentosParaPagar, type DestinoPagoParcial, type ModoPagoCobro } from './pago-cobro-aplicacion';
+import ListaFacturasPago from './ListaFacturasPago';
+import { aplicarPagoAlaCuenta, aplicarParcialPorFactura, cajaCuadraConPago, centavos, documentosParaPagar, type ModoPagoCobro } from './pago-cobro-aplicacion';
 
 interface Props {
   tipoEntidad: TipoEntidad;
@@ -68,8 +69,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
   const comisionDisponible = useComisionDisponible(esProveedor);
   const [totalEditadoManual, setTotalEditadoManual] = useState<string | null>(null);
   const [modoPago, setModoPago] = useState<ModoPagoCobro | null>(facturaInicial ? 'parcial' : null);
-  const [destinoParcial, setDestinoParcial] = useState<DestinoPagoParcial>('factura');
-  const [facturaId, setFacturaId] = useState(facturaInicial ?? '');
+  const [facturasSeleccionadas, setFacturasSeleccionadas] = useState<string[]>(facturaInicial ? [facturaInicial] : []);
   const [cuentaPago, setCuentaPago] = useState<EstadoCuenta | null>(null);
   const [errorCuenta, setErrorCuenta] = useState(false);
   const [intentoCuenta, setIntentoCuenta] = useState(0);
@@ -86,10 +86,6 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
     void cargarCuenta();
     return () => { vigente = false; };
   }, [tipoEntidad, entidadId, intentoCuenta]);
-  /** Solo aplica mientras hay una única línea: si es true, el usuario ya
-   *  editó el monto a mano y deja de auto-sincronizarse con el total. */
-  const [bancaLineaTocada, setBancaLineaTocada] = useState(false);
-
   const [fecha, setFecha] = useState(hoyNegocio());
   const [descripcion, setDescripcion] = useState('');
   const [comprobantes, setComprobantes] = useState<FotoLocal[]>([]);
@@ -106,26 +102,24 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
   };
   const quitarComprobante = (idx: number) => setComprobantes(prev => prev.filter((_, i) => i !== idx));
 
-  const estadoBorrador = { totalEditadoManual, lineasBanca, bancaLineaTocada, fecha, descripcion, comprobantes, modoPago, destinoParcial, facturaId };
+  const estadoBorrador = { totalEditadoManual, lineasBanca, fecha, descripcion, comprobantes, modoPago, facturasSeleccionadas };
   const hayCambiosBorrador = modoPago !== null || totalEditadoManual !== null || descripcion !== ''
-    || comprobantes.length > 0 || bancaLineaTocada || lineasBanca.length > 1
+    || comprobantes.length > 0 || lineasBanca.length > 1
     || lineasBanca.some(l => l.bancaId !== '' || l.montoUsd !== '' || l.referencia !== '' || (l.comprobantes?.length ?? 0) > 0);
-  const borrador = useBorradorPersistente<typeof estadoBorrador>({
+  const borrador = useBorradorPersistente<typeof estadoBorrador & { facturaId?: string; bancaLineaTocada?: boolean }>({
     formulario: `${esProveedor ? 'pago' : 'cobro'}-registrar`,
     docId: facturaInicial ? `${entidadId}/${facturaInicial}` : entidadId,
     version: 1,
     estado: estadoBorrador,
     hayCambios: hayCambiosBorrador,
     aplicar: d => {
-      setTotalEditadoManual(d.totalEditadoManual ?? null);
+      const lineas = d.lineasBanca ?? [];
+      setTotalEditadoManual(d.bancaLineaTocada && lineas.length === 1 ? lineas[0].montoUsd : d.totalEditadoManual ?? null);
       // Los cobros anteriores al selector se registraban como anticipos.
       setModoPago(d.modoPago ?? (d.totalEditadoManual ? (esProveedor ? 'parcial' : 'adelanto') : null));
-      setDestinoParcial(d.destinoParcial ?? 'abono');
-      setFacturaId(d.facturaId ?? '');
-      const lineas = d.lineasBanca ?? [];
+      setFacturasSeleccionadas(d.facturasSeleccionadas ?? (d.facturaId ? [d.facturaId] : []));
       nextLineaId.current = lineas.reduce((max, l) => Math.max(max, l.id + 1), nextLineaId.current);
       setLineasBanca(lineas);
-      setBancaLineaTocada(!!d.bancaLineaTocada);
       // Una fecha vieja no se restaura en silencio: el pago/cobro nuevo lleva la fecha de hoy.
       setFecha(fechaRestaurable(d.fecha, hoyNegocio()));
       setDescripcion(d.descripcion ?? '');
@@ -134,11 +128,9 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
     restablecer: () => {
       setTotalEditadoManual(null);
       setModoPago(null);
-      setDestinoParcial('factura');
-      setFacturaId('');
+      setFacturasSeleccionadas([]);
       // La cuenta/caja inicia vacía: la persona la elige (obligatoria al registrar).
       setLineasBanca([lineaVacia(nextLineaId.current++)]);
-      setBancaLineaTocada(false);
       setDescripcion('');
       setComprobantes([]);
     },
@@ -149,27 +141,32 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
 
   const saldoCuenta = cuentaPago?.saldoActual ?? saldoActual;
   const { facturas, cargos, creditos } = documentosParaPagar(cuentaPago);
-  const facturaSeleccionada = facturas.find(f => f.id === facturaId);
-  const esPagoFactura = modoPago === 'parcial' && destinoParcial === 'factura';
-  const limiteParcial = Math.min(saldoCuenta, esPagoFactura ? (facturaSeleccionada?.montoUsd ?? 0) : saldoCuenta);
-  const montoSugerido = esPagoFactura && facturaSeleccionada ? Math.max(0, limiteParcial).toFixed(2) : '';
+  const seleccion = facturas.filter(f => facturasSeleccionadas.includes(f.id));
+  const esParcial = modoPago === 'parcial';
+  const limiteParcial = seleccion.reduce((total, factura) => total + centavos(factura.montoUsd), 0) / 100;
+  const montoSugerido = esParcial && limiteParcial > 0 ? limiteParcial.toFixed(2) : '';
   const totalEditado = modoPago === 'todo' ? Math.max(0, saldoCuenta).toFixed(2) : (totalEditadoManual ?? montoSugerido);
   const totalEditadoNum = Number(totalEditado) || 0;
-  const modoSinSaldo = (modoPago === 'todo' || modoPago === 'parcial') && saldoCuenta <= 0;
+  const modoSinSaldo = modoPago === 'todo' && saldoCuenta <= 0;
+  const montoFueraLimite = esParcial && centavos(totalEditadoNum) > centavos(limiteParcial);
   const cruceIncompleto = modoPago === 'todo' && cuentaPago?.datosCruceIncompletos === true;
-  const faltaElegir = !cuentaPago || !modoPago || modoSinSaldo || cruceIncompleto || (esPagoFactura && !facturaSeleccionada);
+  const faltaElegir = !cuentaPago || !modoPago || modoSinSaldo || cruceIncompleto || (esParcial && seleccion.length === 0);
 
   const limpiarMonto = () => {
     setTotalEditadoManual(null);
-    setBancaLineaTocada(false);
     setLineasBanca(prev => prev.map(l => ({ ...l, montoUsd: '' })));
     setError(null);
   };
 
-  // Con una sola banca, su monto se muestra igual al total (mismo
-  // comportamiento que antes de agregar multi-banco) mientras no se toque a
-  // mano — derivado en cada render, no vive en el estado de la línea.
-  const lineasEfectivas: LineaBanca[] = lineasBanca.length === 1 && !bancaLineaTocada
+  const alternarFactura = (id: string) => {
+    setFacturasSeleccionadas(seleccion.map(f => f.id).includes(id)
+      ? seleccion.filter(f => f.id !== id).map(f => f.id)
+      : [...seleccion.map(f => f.id), id]);
+    limpiarMonto();
+  };
+
+  // Una sola cuenta y el total comparten el mismo importe.
+  const lineasEfectivas: LineaBanca[] = lineasBanca.length === 1
     ? [{ ...lineasBanca[0], montoUsd: totalEditado }]
     : lineasBanca;
   const actualizarLinea = (id: number, cambios: Partial<LineaBanca>) =>
@@ -177,14 +174,14 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
   const accionesLineas = {
     agregar: () => setLineasBanca(prev => {
       // Materializa el monto auto-sincronizado antes de dejar de sincronizar (a partir de 2 líneas cada una se edita a mano).
-      const base = prev.length === 1 && !bancaLineaTocada ? [{ ...prev[0], montoUsd: totalEditado }] : prev;
+      const base = prev.length === 1 ? [{ ...prev[0], montoUsd: totalEditado }] : prev;
       return [...base, lineaVacia(nextLineaId.current++)];
     }),
     quitar: (id: number) => setLineasBanca(prev => prev.filter(l => l.id !== id)),
     setBanca: (id: number, bancaId: string) => actualizarLinea(id, { bancaId }),
     setMonto: (id: number, montoUsd: string) => {
-      actualizarLinea(id, { montoUsd });
-      if (lineasBanca.length === 1) setBancaLineaTocada(true);
+      if (lineasBanca.length > 1) actualizarLinea(id, { montoUsd });
+      else if (modoPago !== 'todo') setTotalEditadoManual(montoUsd);
     },
     setReferencia: (id: number, referencia: string) => actualizarLinea(id, { referencia }),
     setCampos: actualizarLinea,
@@ -204,7 +201,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
     esProveedor ? tasaDePago(l.tasaFuente ?? FUENTE_TASA_PAGO_INICIAL, tasasUsd.tasas, l.tasaManual ?? '') : tasa;
 
   const sumaBancasUsd = lineasEfectivas.reduce((acc, l) => acc + (parseFloat(l.montoUsd) || 0), 0);
-  const sumaBancasCuadra = Math.abs(sumaBancasUsd - totalEditadoNum) <= 0.01;
+  const sumaBancasCuadra = centavos(sumaBancasUsd) === centavos(totalEditadoNum);
 
   const bloqueoCarga = bloqueoPorCarga(datos.fase);
   const bloqueoCategorias = esProveedor
@@ -213,10 +210,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
 
   const registrar = async () => {
     if (faltaElegir) return;
-    if (modoPago === 'parcial' && centavos(totalEditadoNum) > centavos(limiteParcial)) {
-      setError(`El monto supera el saldo disponible (${fmt(limiteParcial)} USD).`);
-      return;
-    }
+    if (montoFueraLimite) return;
     const validacion = validarPagoCobroDirecto({
       esProveedor, totalEditadoNum,
       lineas: lineasEfectivas, bancas, tasaDeLinea,
@@ -224,17 +218,15 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
       categorias, categoriaCobroId,
     });
     if ('error' in validacion) { setError(validacion.error); return; }
-    const items = esPagoFactura && facturaSeleccionada
-      ? [{ tipo: 'factura' as const, id: facturaSeleccionada.id, montoUsd: totalEditadoNum }]
-      : modoPago === 'todo' || modoPago === 'parcial'
-        ? aplicarPagoAlaCuenta(totalEditadoNum, cargos, modoPago === 'todo' ? creditos : [])
-        : [];
+    const items = esParcial ? aplicarParcialPorFactura(totalEditadoNum, seleccion)
+      : modoPago === 'todo' ? aplicarPagoAlaCuenta(totalEditadoNum, cargos, creditos) : [];
     if (!cajaCuadraConPago(totalEditadoNum, validacion.bancas, items)) {
       setError(`Verifica que las cuentas sumen el total exacto. Wallet exige al menos 0,02 USD en cada tramo de ${nombreOperacion} o ${etiquetaCredito.toLowerCase()}.`);
       return;
     }
     const datosEnvio = {
-      esProveedor, entidadId, bancas: validacion.bancas, items, esCrucePuro: false, hayDinero: validacion.hayDinero,
+      esProveedor, entidadId, bancas: validacion.bancas, items, soloFacturas: esParcial || undefined,
+      esCrucePuro: false, hayDinero: validacion.hayDinero,
       totalEditadoNum, descripcion: descripcion.trim(), fecha, comprobantes,
       comprobantesBanca: fotosPorBanca(lineasEfectivas), categoriaOpciones: categorias.opciones, categoriaCobroId,
     };
@@ -301,7 +293,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
               <div className="flex flex-wrap gap-2">
                 {([['todo', esProveedor ? 'Pagar todo' : 'Cobrar todo'], ['parcial', esProveedor ? 'Pago parcial' : 'Cobro parcial'], ['adelanto', etiquetaCredito]] as const).map(([modo, etiqueta]) => (
                   <button key={modo} type="button" aria-pressed={modoPago === modo}
-                    disabled={!cuentaPago || (modo !== 'adelanto' && saldoCuenta <= 0)}
+                    disabled={!cuentaPago || (modo === 'todo' && saldoCuenta <= 0)}
                     onClick={() => { if (modoPago !== modo) { setModoPago(modo); limpiarMonto(); } }}
                     className="min-h-11 rounded-lg border border-border px-3 text-sm font-medium aria-pressed:border-brand-600 aria-pressed:bg-brand-50 disabled:opacity-50">
                     {etiqueta}
@@ -310,38 +302,25 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
               </div>
               {cuentaPago && saldoCuenta <= 0 && <p className="text-sm text-text-muted">La cuenta no tiene saldo pendiente de {nombreOperacion}.</p>}
               {cruceIncompleto && <p role="alert" className="text-sm text-red-600">No se pudieron verificar los créditos disponibles. Cierra el formulario y vuelve a abrirlo.</p>}
-              {modoPago === 'parcial' && (
-                <label className={labelClass}>Cómo aplicar el {nombreOperacion} parcial
-                  <select className={inputClass} value={destinoParcial} onChange={e => { setDestinoParcial(e.target.value === 'factura' ? 'factura' : 'abono'); limpiarMonto(); }}>
-                    <option value="factura">{esProveedor ? 'Pagar factura' : 'Cobrar factura'}</option>
-                    <option value="abono">Abonar un monto</option>
-                  </select>
-                </label>
-              )}
-              {esPagoFactura && (
-                <label className={labelClass}>Factura pendiente
-                  <select className={inputClass} required value={facturaId} onChange={e => { setFacturaId(e.target.value); limpiarMonto(); }}>
-                    <option value="">{facturas.length ? 'Elige una factura' : 'No hay facturas pendientes'}</option>
-                    {facturas.map(f => <option key={f.id} value={f.id}>{f.referencia ?? f.id} · {fmt(f.montoUsd)} USD pendiente</option>)}
-                  </select>
-                </label>
-              )}
+              {esParcial && <ListaFacturasPago facturas={facturas} seleccionadas={facturasSeleccionadas} onToggle={alternarFactura} />}
             </fieldset>
             {modoPago && (
               <label className={labelClass}>
                 Monto a {verbo} (USD)
                 <input type="number" inputMode="decimal" step="0.01" min="0.01" required
                   readOnly={modoPago === 'todo'}
-                  max={modoPago === 'parcial' && limiteParcial > 0 ? limiteParcial : undefined}
+                  max={esParcial ? limiteParcial : undefined}
                   value={totalEditado} onChange={e => setTotalEditadoManual(e.target.value)} className={inputClass} />
               </label>
             )}
+            {esParcial && seleccion.length > 0 && <p className="text-xs text-text-secondary">Máximo según las facturas seleccionadas {fmt(limiteParcial)} USD</p>}
 
             <SeccionBancasPago
               etiqueta={esProveedor ? 'Cuenta de origen' : 'Cuenta de destino'} esProveedor={esProveedor} bancas={bancas}
               lineas={lineasEfectivas} tasaBcv={tasa} tasasUsd={tasasUsd} comisionEstado={comisionDisponible.estado}
               tasaDeLinea={tasaDeLinea} acciones={accionesLineas} onReintentarComision={comisionDisponible.reintentar}
               sumaUsd={sumaBancasUsd} totalUsd={totalEditadoNum} cuadra={sumaBancasCuadra}
+              montoSoloLectura={modoPago === 'todo' && lineasEfectivas.length === 1}
             />
 
             <div>
@@ -373,9 +352,9 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
 
           {/* Pie fijo: el total y el botón de registrar siempre a la vista, también con el teclado abierto en el celular. */}
           <div className="shrink-0 border-t border-border bg-surface p-4 space-y-2 rounded-b-2xl">
-            {error && (
+            {(error || montoFueraLimite) && (
               <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 max-h-24 overflow-y-auto">
-                <p className="text-red-600 text-sm">{error}</p>
+                <p className="text-red-600 text-sm">{montoFueraLimite ? `El monto supera el saldo de las facturas seleccionadas (${fmt(limiteParcial)} USD).` : error}</p>
               </div>
             )}
             <div className="flex items-center justify-between gap-3 text-sm">
@@ -389,7 +368,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
               </button>
               <button
                 type="submit"
-                disabled={guardando || bloqueoCarga !== null || bloqueoCategorias || faltaElegir}
+                disabled={guardando || bloqueoCarga !== null || bloqueoCategorias || faltaElegir || montoFueraLimite}
                 className="flex-1 min-h-11 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors disabled:opacity-50"
               >
                 {guardando ? 'Registrando...' : etiquetaAccion}

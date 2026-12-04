@@ -16,6 +16,7 @@ export interface DatosEnvioPagoCobro {
   entidadId: string;
   bancas: BancaPago[];
   items: ItemPagoMultiple[];
+  soloFacturas?: boolean;
   esCrucePuro: boolean;
   hayDinero: boolean;
   totalEditadoNum: number;
@@ -38,6 +39,7 @@ function huellaFoto(f: FotoLocal): string {
 export function huellaPagoCobro(d: DatosEnvioPagoCobro): string {
   return huellaDe({
     esProveedor: d.esProveedor, entidadId: d.entidadId, bancas: d.bancas, items: d.items, esCrucePuro: d.esCrucePuro,
+    soloFacturas: d.soloFacturas,
     total: d.esCrucePuro ? 0 : d.totalEditadoNum, descripcion: d.descripcion, fecha: d.fecha,
     categoria: d.esProveedor
       ? categoriaPagoParaEnviar(d.categoriaOpciones, d.categoriaCobroId, d.esCrucePuro)
@@ -73,7 +75,7 @@ export async function enviarPagoCobro(d: DatosEnvioPagoCobro, clientRequestId: s
   const comprobantes = subidos.generales;
   const comunes = {
     bancas: conComprobantesDeBanca(d.bancas, subidos.porBanca), montoUsd: d.esCrucePuro ? 0 : d.totalEditadoNum, descripcion: d.descripcion || null,
-    fecha: d.fecha, items: d.items, comprobantes, clientRequestId,
+    fecha: d.fecha, items: d.items, soloFacturas: d.soloFacturas, comprobantes, clientRequestId,
   };
   try {
     if (!d.esProveedor) {

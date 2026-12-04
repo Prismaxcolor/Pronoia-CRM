@@ -5,7 +5,8 @@ import { z } from 'zod';
 interface DatosPagoCombinado {
   bancas: Array<{ bancaId: string; montoUsd: number }>;
   montoUsd: number;
-  items: Array<{ tipo: 'factura' | 'nota_debito' | 'nota_credito' | 'adelanto'; montoUsd: number }>;
+  items: Array<{ tipo: 'factura' | 'nota_debito' | 'nota_credito' | 'adelanto'; id: string; montoUsd: number }>;
+  soloFacturas?: boolean;
 }
 
 const aCentavos = (n: number): number => Math.round(Number((n * 100).toPrecision(15)));
@@ -66,6 +67,19 @@ export function validarPagoCombinado(data: DatosPagoCombinado, ctx: z.Refinement
   }
 
   const sumaItems = cargos - creditos;
+  if (data.soloFacturas) {
+    const ids = new Set(data.items.map(i => i.id));
+    if (data.items.length === 0 || ids.size !== data.items.length
+      || data.items.some(i => i.tipo !== 'factura' || i.montoUsd <= 0)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['items'], message: 'Selecciona una o más facturas pendientes distintas.' });
+    }
+    if (aCentavos(data.montoUsd) !== sumaItems) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['montoUsd'], message: 'El importe debe aplicarse completo a las facturas seleccionadas.' });
+    }
+    if (data.bancas.reduce((acum, banca) => acum + aCentavos(banca.montoUsd), 0) !== aCentavos(data.montoUsd)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['bancas'], message: 'Las cuentas deben sumar exactamente el importe seleccionado.' });
+    }
+  }
   if (aCentavos(data.montoUsd) < sumaItems - 1) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

@@ -67,6 +67,7 @@ export interface RegistrarPagoMultipleInput {
   referencia?: string | null;
   fecha: string;
   items: ItemPagoMultiple[];
+  soloFacturas?: boolean;
   comprobantes?: string[];
   /** Categoría del Wallet elegida (una de /api/pagos/categorias); sin ella el servidor usa la fija por configuración. */
   categoriaId?: string | null;

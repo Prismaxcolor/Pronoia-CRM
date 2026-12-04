@@ -103,6 +103,7 @@ describe('pago combinado con el envoltorio SQL', () => {
     expect(bd.llamadas[0].args).toMatchObject({
       p_client_request_id: REQ, p_proveedor_id: P1, p_categoria_id: 'cat-pago',
       p_comprobantes: ['https://x/c.jpg'], p_bancas_con_comision: [B1], p_registrado_por: U,
+      p_descripcion: 'Pago a proveedor',
     });
     expect(r).toMatchObject({ grupoId: 'g1', numeroPago: 5, categoriaId: 'cat-pago', comisiones: [] });
     expect('advertencia' in r).toBe(false);
@@ -140,6 +141,13 @@ describe('pago combinado con el envoltorio SQL', () => {
   it('un error de negocio de la RPC se devuelve tal cual', async () => {
     bd.errorEnvoltorio = { message: 'Saldo insuficiente' };
     expect(await registrarPagoMultiple(pagoMulti(), U)).toEqual({ error: 'Saldo insuficiente' });
+  });
+
+  it('completa la descripción vacía del cobro y devuelve un aviso sin detalles de SQL', async () => {
+    bd.errorEnvoltorio = { message: 'null value in column "descripcion" of relation "movimientos" violates not-null constraint' };
+    expect(await registrarCobroMultiple(cobroMulti({ descripcion: '  ' }), U))
+      .toEqual({ error: 'No se pudo registrar el cobro.' });
+    expect(bd.llamadas[0].args.p_descripcion).toBe('Cobro a cliente');
   });
 
   it('audita la omisión de comisión con el grupo que devolvió la BD', async () => {

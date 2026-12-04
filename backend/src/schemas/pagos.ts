@@ -104,6 +104,7 @@ export const registrarPagoMultipleSchema = z.object({
   referencia: textoOpcional(50),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (YYYY-MM-DD).'),
   items: z.array(itemPagoRegistroSchema).default([]),
+  soloFacturas: z.boolean().optional(),
   /** Comprobantes generales del pago (van al movimiento principal); cada banca puede traer además los suyos. */
   comprobantes: z.array(comprobanteUrlSchema).default([]),
   /** Categoría del Wallet elegida; si se omite se usa la fija del pago por configuración. */

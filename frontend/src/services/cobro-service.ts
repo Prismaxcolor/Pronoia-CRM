@@ -16,6 +16,7 @@ export interface RegistrarCobroMultipleInput {
   referencia?: string | null;
   fecha: string;
   items: ItemPagoMultiple[];
+  soloFacturas?: boolean;
   comprobantes?: string[];
   /** Categoría del Wallet (venta de chatarra NF / PCB): obligatoria si el cobro mueve dinero y hay categorías configuradas. */
   categoriaId?: string | null;

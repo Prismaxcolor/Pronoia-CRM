@@ -31,6 +31,7 @@ interface Props {
   sumaUsd: number;
   totalUsd: number;
   cuadra: boolean;
+  montoSoloLectura?: boolean;
 }
 
 /** Bancas de origen (pago) o destino (cobro): una línea por cuenta, con su monto, referencia, comprobante (si son varias) y tasa. */
@@ -57,6 +58,7 @@ function SeccionBancasPago(p: Props) {
             bancasElegibles={p.bancas.filter(b => b.id === linea.bancaId || !usadas.has(b.id))}
             esProveedor={p.esProveedor}
             puedeQuitar={p.lineas.length > 1}
+            montoSoloLectura={p.montoSoloLectura}
             conComprobante={p.lineas.length > 1}
             tasaBs={p.tasaDeLinea(linea)}
             tasasUsd={p.tasasUsd}

@@ -151,6 +151,18 @@ describe('esquemas: tope y 2 decimales', () => {
     expect(registrarPagoMultipleSchema.safeParse({ ...multi, bancas: [], montoUsd: 0, items }).success).toBe(true);
   });
 
+  it('el parcial solo permite el importe aplicado a facturas distintas', () => {
+    const ejemplos = [
+      { ...multi, soloFacturas: true },
+      { ...multi, soloFacturas: true, montoUsd: 101, bancas: [{ ...multi.bancas[0], monto: 101, montoUsd: 101 }] },
+      { ...multi, soloFacturas: true, items: [{ ...multi.items[0], tipo: 'nota_debito' }] },
+    ];
+    for (const [i, cuerpo] of ejemplos.entries()) {
+      expect(registrarPagoMultipleSchema.safeParse(cuerpo).success).toBe(i === 0);
+      expect(registrarCobroMultipleSchema.safeParse({ ...cuerpo, clienteId: U }).success).toBe(i === 0);
+    }
+  });
+
   it('el cobro combinado hereda los mismos límites y acepta clientRequestId', () => {
     const cobro = { ...multi, proveedorId: undefined, clienteId: U };
     expect(registrarCobroMultipleSchema.safeParse({ ...cobro, clientRequestId: F }).success).toBe(true);

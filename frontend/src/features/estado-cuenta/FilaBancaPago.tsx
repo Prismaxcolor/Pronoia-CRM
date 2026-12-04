@@ -33,6 +33,7 @@ interface Props {
   bancasElegibles: Banca[];
   esProveedor: boolean;
   puedeQuitar: boolean;
+  montoSoloLectura?: boolean;
   /** Muestra el selector de comprobantes de esta banca (solo cuando el pago se reparte entre varias). */
   conComprobante: boolean;
   /** Bs por USD con la que se calcula esta línea (la elegida en pago a proveedor; la BCV en cobro); null si no hay. */
@@ -57,7 +58,7 @@ function fmt(n: number): string {
 
 /** Un renglón del "Registrar pago/cobro": cuenta, monto en USD, referencia, comprobante propio (si hay varias bancas) y, en un pago a proveedor desde Bs, tasa y comisión. */
 function FilaBancaPago({
-  linea, banca, bancasElegibles, esProveedor, puedeQuitar, conComprobante, tasaBs, tasasUsd, comisionEstado,
+  linea, banca, bancasElegibles, esProveedor, puedeQuitar, montoSoloLectura, conComprobante, tasaBs, tasasUsd, comisionEstado,
   onBanca, onMonto, onReferencia, onCampos, onAgregarComprobantes, onQuitarComprobante, onQuitar, onReintentarComision,
 }: Props) {
   const esBsLinea = banca?.moneda === 'VES';
@@ -79,7 +80,8 @@ function FilaBancaPago({
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-sm">$</span>
               <input
-                type="number" step="0.001" min="0.01"
+                type="number" step="0.01" min="0.01" aria-label="Monto de la cuenta (USD)"
+                readOnly={montoSoloLectura}
                 value={linea.montoUsd}
                 onChange={e => onMonto(e.target.value)}
                 className={`${inputClass} w-28 pl-6`}

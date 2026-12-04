@@ -28,6 +28,7 @@ export const registrarCobroMultipleSchema = z.object({
     .transform(v => (v && v.length > 0 ? v : null)),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (YYYY-MM-DD).'),
   items: z.array(itemPagoRegistroSchema).default([]),
+  soloFacturas: z.boolean().optional(),
   comprobantes: z.array(comprobanteUrlSchema).default([]),
   /** Categoría del Wallet (venta de chatarra NF / PCB). El servicio la exige si hay categorías configuradas y el cobro mueve dinero. */
   categoriaId: z.string().uuid('Categoría inválida.').optional().nullable(),

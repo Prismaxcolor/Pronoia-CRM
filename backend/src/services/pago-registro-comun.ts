@@ -96,9 +96,18 @@ async function completarTrasEnvoltorio(o: RegistroComun, data: unknown): Promise
   };
 }
 
+function errorDeRegistro(o: RegistroComun, error: { code?: string; message: string } | null): ResultadoRegistro {
+  if (!error) return { error: o.mensajeError };
+  if ((!error.code || error.code === 'P0001') && !/null value in column|violates .*constraint/i.test(error.message)) {
+    return { error: error.message };
+  }
+  logger.error({ evento: 'pago_rpc_error', rpc: o.envoltorio, codigo: error.code, mensaje: error.message });
+  return { error: o.mensajeError };
+}
+
 async function registrarConFlujoAnterior(o: RegistroComun): Promise<ResultadoRegistro> {
   const { data, error } = await supabaseAdmin.rpc(o.original, o.args);
-  if (error || !data) return { error: error?.message ?? o.mensajeError };
+  if (error || !data) return errorDeRegistro(o, error);
   const { creado, ids } = await o.normalizar(data, false);
   const estado = await aplicarPasosEnBackend({
     ...ids, categoriaId: o.categoriaId, comprobantes: o.comprobantes, comprobantesPorBanca: o.comprobantesPorBanca,
@@ -120,6 +129,6 @@ export async function registrarConPasos(o: RegistroComun): Promise<ResultadoRegi
     logger.warn({ evento: 'pago_envoltorio_no_disponible', envoltorio: o.envoltorio, mensaje: 'Falta docs/migration_idempotencia_pagos_cobros.sql: se usa el flujo anterior' });
     return registrarConFlujoAnterior(o);
   }
-  if (error || !data) return { error: error?.message ?? o.mensajeError };
+  if (error || !data) return errorDeRegistro(o, error);
   return completarTrasEnvoltorio(o, data);
 }
