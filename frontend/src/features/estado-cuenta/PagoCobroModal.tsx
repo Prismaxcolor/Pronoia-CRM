@@ -28,7 +28,7 @@ import { usePagoCobroDatos } from './usePagoCobroDatos';
 import AvisoCargaPago from './AvisoCargaPago';
 import SeccionBancasPago from './SeccionBancasPago';
 import ListaFacturasPago from './ListaFacturasPago';
-import { aplicarPagoAlaCuenta, aplicarParcialPorFactura, cajaCuadraConPago, centavos, documentosParaPagar, type ModoPagoCobro } from './pago-cobro-aplicacion';
+import { aplicarPagoAlaCuenta, aplicarParcialPorFactura, cajaCuadraConPago, centavos, documentosParaPagar, prepararAdelantos, type ModoPagoCobro } from './pago-cobro-aplicacion';
 
 interface Props {
   tipoEntidad: TipoEntidad;
@@ -141,16 +141,19 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
 
   const saldoCuenta = cuentaPago?.saldoActual ?? saldoActual;
   const { facturas, cargos, creditos } = documentosParaPagar(cuentaPago);
-  const seleccion = facturas.filter(f => facturasSeleccionadas.includes(f.id));
   const esParcial = modoPago === 'parcial';
+  const cruceIncompleto = (modoPago === 'todo' || esParcial) && cuentaPago?.datosCruceIncompletos === true;
+  const cruce = prepararAdelantos(facturas, cruceIncompleto ? [] : creditos);
+  const seleccion = cruce.pendientes.filter(f => facturasSeleccionadas.includes(f.id));
+  const esCrucePuro = esParcial && cruce.total > 0 && seleccion.length === 0;
   const limiteParcial = seleccion.reduce((total, factura) => total + centavos(factura.montoUsd), 0) / 100;
   const montoSugerido = esParcial && limiteParcial > 0 ? limiteParcial.toFixed(2) : '';
-  const totalEditado = modoPago === 'todo' ? Math.max(0, saldoCuenta).toFixed(2) : (totalEditadoManual ?? montoSugerido);
+  const totalEditado = modoPago === 'todo' ? Math.max(0, saldoCuenta).toFixed(2)
+    : esCrucePuro ? '0' : (totalEditadoManual ?? montoSugerido);
   const totalEditadoNum = Number(totalEditado) || 0;
   const modoSinSaldo = modoPago === 'todo' && saldoCuenta <= 0;
   const montoFueraLimite = esParcial && centavos(totalEditadoNum) > centavos(limiteParcial);
-  const cruceIncompleto = modoPago === 'todo' && cuentaPago?.datosCruceIncompletos === true;
-  const faltaElegir = !cuentaPago || !modoPago || modoSinSaldo || cruceIncompleto || (esParcial && seleccion.length === 0);
+  const faltaElegir = !cuentaPago || !modoPago || modoSinSaldo || cruceIncompleto || (esParcial && seleccion.length === 0 && !esCrucePuro);
 
   const limpiarMonto = () => {
     setTotalEditadoManual(null);
@@ -204,21 +207,21 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
   const sumaBancasCuadra = centavos(sumaBancasUsd) === centavos(totalEditadoNum);
 
   const bloqueoCarga = bloqueoPorCarga(datos.fase);
-  const bloqueoCategorias = esProveedor
+  const bloqueoCategorias = !esCrucePuro && (esProveedor
     ? categoriasBloqueanPago(categorias, false)
-    : categoriasBloqueanCobro(categorias, true);
+    : categoriasBloqueanCobro(categorias, true));
 
   const registrar = async () => {
     if (faltaElegir) return;
     if (montoFueraLimite) return;
-    const validacion = validarPagoCobroDirecto({
+    const validacion = esCrucePuro ? { bancas: [], hayDinero: false } : validarPagoCobroDirecto({
       esProveedor, totalEditadoNum,
       lineas: lineasEfectivas, bancas, tasaDeLinea,
       comision: { estado: comisionDisponible.estado, disponible: comisionDisponible.disponible },
       categorias, categoriaCobroId,
     });
     if ('error' in validacion) { setError(validacion.error); return; }
-    const items = esParcial ? aplicarParcialPorFactura(totalEditadoNum, seleccion)
+    const items = esParcial ? aplicarParcialPorFactura(totalEditadoNum, seleccion, cruce)
       : modoPago === 'todo' ? aplicarPagoAlaCuenta(totalEditadoNum, cargos, creditos) : [];
     if (!cajaCuadraConPago(totalEditadoNum, validacion.bancas, items)) {
       setError(`Verifica que las cuentas sumen el total exacto. Wallet exige al menos 0,02 USD en cada tramo de ${nombreOperacion} o ${etiquetaCredito.toLowerCase()}.`);
@@ -226,7 +229,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
     }
     const datosEnvio = {
       esProveedor, entidadId, bancas: validacion.bancas, items, soloFacturas: esParcial || undefined,
-      esCrucePuro: false, hayDinero: validacion.hayDinero,
+      esCrucePuro, hayDinero: validacion.hayDinero,
       totalEditadoNum, descripcion: descripcion.trim(), fecha, comprobantes,
       comprobantesBanca: fotosPorBanca(lineasEfectivas), categoriaOpciones: categorias.opciones, categoriaCobroId,
     };
@@ -257,7 +260,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (bloqueoCarga || !envio.iniciar()) return;
+    if ((!esCrucePuro && bloqueoCarga) || !envio.iniciar()) return;
     setError(null);
     setGuardando(true);
     try { await registrar(); } finally { setGuardando(false); envio.terminar(); }
@@ -279,7 +282,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
           <div className="overflow-y-auto p-5 space-y-4 flex-1 min-h-0">
             <AvisoBorrador formulario={esProveedor ? 'este pago' : 'este cobro'} aviso={borrador.aviso} onDescartar={borrador.descartar} onCerrar={borrador.cerrarAviso} />
-            <AvisoCargaPago fase={datos.fase} mensajeError={datos.mensajeError} onReintentar={datos.reintentar} />
+            {!esCrucePuro && <AvisoCargaPago fase={datos.fase} mensajeError={datos.mensajeError} onReintentar={datos.reintentar} />}
             <fieldset disabled={guardando} className="space-y-3">
               <legend className={labelClass}>Tipo de {nombreOperacion}</legend>
               <p className="text-sm text-text-secondary">Saldo actual de la cuenta <strong className="text-text-primary">{fmt(saldoCuenta)} USD</strong></p>
@@ -302,9 +305,12 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
               </div>
               {cuentaPago && saldoCuenta <= 0 && <p className="text-sm text-text-muted">La cuenta no tiene saldo pendiente de {nombreOperacion}.</p>}
               {cruceIncompleto && <p role="alert" className="text-sm text-red-600">No se pudieron verificar los créditos disponibles. Cierra el formulario y vuelve a abrirlo.</p>}
-              {esParcial && <ListaFacturasPago facturas={facturas} seleccionadas={facturasSeleccionadas} onToggle={alternarFactura} />}
+              {esParcial && cruce.total > 0 && (
+                <p className="text-xs text-text-secondary">{fmt(cruce.total)} USD de {etiquetaCredito.toLowerCase()} se aplicarán primero a las facturas más antiguas.</p>
+              )}
+              {esParcial && <ListaFacturasPago facturas={cruce.pendientes} seleccionadas={facturasSeleccionadas} onToggle={alternarFactura} />}
             </fieldset>
-            {modoPago && (
+            {modoPago && !esCrucePuro && (
               <label className={labelClass}>
                 Monto a {verbo} (USD)
                 <input type="number" inputMode="decimal" step="0.01" min="0.01" required
@@ -315,21 +321,21 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
             )}
             {esParcial && seleccion.length > 0 && <p className="text-xs text-text-secondary">Máximo según las facturas seleccionadas {fmt(limiteParcial)} USD</p>}
 
-            <SeccionBancasPago
+            {!esCrucePuro && <SeccionBancasPago
               etiqueta={esProveedor ? 'Cuenta de origen' : 'Cuenta de destino'} esProveedor={esProveedor} bancas={bancas}
               lineas={lineasEfectivas} tasaBcv={tasa} tasasUsd={tasasUsd} comisionEstado={comisionDisponible.estado}
               tasaDeLinea={tasaDeLinea} acciones={accionesLineas} onReintentarComision={comisionDisponible.reintentar}
               sumaUsd={sumaBancasUsd} totalUsd={totalEditadoNum} cuadra={sumaBancasCuadra}
               montoSoloLectura={modoPago === 'todo' && lineasEfectivas.length === 1}
-            />
+            />}
 
             <div>
               <label className={labelClass}>Fecha</label>
               <input type="date" required value={fecha} onChange={e => setFecha(e.target.value)} className={inputClass} />
             </div>
 
-            <AvisoCategoriasCobro cargando={categorias.cargando} fallo={categorias.fallo} onReintentar={categorias.reintentar} esPago={esProveedor} />
-            {(esProveedor ? categorias.opciones.length > 0 : cobroPideCategoria(categorias.opciones, true)) &&
+            {!esCrucePuro && <AvisoCategoriasCobro cargando={categorias.cargando} fallo={categorias.fallo} onReintentar={categorias.reintentar} esPago={esProveedor} />}
+            {!esCrucePuro && (esProveedor ? categorias.opciones.length > 0 : cobroPideCategoria(categorias.opciones, true)) &&
               <CategoriaCobroBotones opciones={categorias.opciones} valor={categoriaCobroId} onChange={setCategoriaCobroId} disabled={guardando} opcional={esProveedor} />}
 
             <div>
@@ -342,12 +348,12 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
               />
             </div>
 
-            <FotoMultiplePicker
+            {!esCrucePuro && <FotoMultiplePicker
               fotos={comprobantes}
               onAgregar={agregarComprobantes}
               onQuitar={quitarComprobante}
               label={`Comprobante ${lineasEfectivas.length > 1 ? 'general ' : ''}del ${esProveedor ? 'pago' : 'cobro'} (opcional)`}
-            />
+            />}
           </div>
 
           {/* Pie fijo: el total y el botón de registrar siempre a la vista, también con el teclado abierto en el celular. */}
@@ -361,17 +367,17 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
               <span className="text-text-secondary">Total a {verbo}</span>
               <span className="text-lg font-bold text-text-primary">${fmt(totalEditadoNum)}</span>
             </div>
-            {bloqueoCarga && datos.fase === 'cargando' && <p className="text-xs text-text-muted">{bloqueoCarga}</p>}
+            {!esCrucePuro && bloqueoCarga && datos.fase === 'cargando' && <p className="text-xs text-text-muted">{bloqueoCarga}</p>}
             <div className="flex gap-3">
               <button type="button" onClick={cerrar} className="flex-1 min-h-11 border border-border rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-hover transition-colors">
                 Cancelar
               </button>
               <button
                 type="submit"
-                disabled={guardando || bloqueoCarga !== null || bloqueoCategorias || faltaElegir || montoFueraLimite}
+                disabled={guardando || (!esCrucePuro && bloqueoCarga !== null) || bloqueoCategorias || faltaElegir || montoFueraLimite}
                 className="flex-1 min-h-11 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors disabled:opacity-50"
               >
-                {guardando ? 'Registrando...' : etiquetaAccion}
+                {guardando ? 'Registrando...' : esCrucePuro ? `Aplicar ${etiquetaCredito.toLowerCase()}` : etiquetaAccion}
               </button>
             </div>
           </div>

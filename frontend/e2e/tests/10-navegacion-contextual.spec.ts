@@ -188,21 +188,57 @@ test(`${operacion}: el ${tipo} liquida el saldo neto y puede elegir varias factu
   await expect(dialogo.getByRole('button', { name: accion, exact: true })).toBeDisabled();
   await dialogo.getByLabel('Monto de la cuenta (USD)').fill('75');
   await expect(dialogo.getByLabel(monto)).toHaveValue('75');
-  expect(await registrar(dialogo)).toMatchObject({ soloFacturas: true, montoUsd: 75, items: [{ tipo: 'factura', id: factura2, montoUsd: 75 }] });
+  expect(await registrar(dialogo)).toMatchObject({ soloFacturas: true, montoUsd: 75, items: [
+    { tipo: 'factura', id: factura1, montoUsd: 25 }, { tipo: 'factura', id: factura2, montoUsd: 75 },
+    { tipo: 'adelanto', id: adelanto, montoUsd: 25 },
+  ] });
 
   dialogo = await abrirPago();
   await dialogo.getByRole('button', { name: parcial }).click();
   await dialogo.getByRole('checkbox', { name: /C-0001/ }).check();
   await dialogo.getByRole('checkbox', { name: /C-0002/ }).check();
-  await expect(dialogo.getByLabel(monto)).toHaveValue('200.00');
-  await dialogo.getByLabel(monto).fill('201');
+  await expect(dialogo.getByLabel(monto)).toHaveValue('175.00');
+  await dialogo.getByLabel(monto).fill('176');
   await expect(dialogo.getByRole('button', { name: accion, exact: true })).toBeDisabled();
   await dialogo.getByLabel(monto).fill('150');
   expect(await registrar(dialogo)).toMatchObject({ soloFacturas: true, montoUsd: 150, items: [
-    { tipo: 'factura', id: factura1, montoUsd: 100 }, { tipo: 'factura', id: factura2, montoUsd: 50 },
+    { tipo: 'factura', id: factura1, montoUsd: 100 }, { tipo: 'factura', id: factura2, montoUsd: 75 },
+    { tipo: 'adelanto', id: adelanto, montoUsd: 25 },
   ] });
 });
 }
+
+test('aplica un adelanto existente sin generar un segundo egreso', async ({ env: { context, page } }) => {
+  const id = '4296bbb9-1c35-402d-9ced-957d8110905e';
+  const facturaId = '220f576c-5838-40c4-b95c-d611dece8b41';
+  const adelantoId = '6121a763-28d6-4ea6-b9b7-788b97dac673';
+  const estado = `/proveedores/${id}/estado-cuenta`;
+  await context.route(`**/api${estado}**`, route => route.fulfill({ json: {
+    entidad: { id, tipo: 'proveedor', nombre: 'Proveedor de prueba' },
+    entradas: [
+      { fecha, tipo: 'factura', facturaId, referencia: 'C-0096', descripcion: 'Compra', cargo: 38.46, abono: 0, facturaPendiente: 38.46 },
+      { fecha, tipo: 'adelanto', pagoId: adelantoId, referencia: 'AD-0051', descripcion: 'Adelanto', cargo: 0, abono: 37.58, adelantoDisponible: 37.58 },
+    ],
+    totales: { facturado: 38.46, pagado: 37.58, saldo: 0.88 },
+    saldoActual: 0.88,
+  } }));
+  await context.route('**/api/pagos/multiple', route => route.fulfill({ status: 201, json: {
+    grupoId: id, movimientoPrincipalId: null, movimientoIds: [], numeroCruce: 1,
+  } }));
+  await abrir(page, estado);
+  await page.getByRole('button', { name: 'Registrar pago' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Registrar pago' });
+  await dialogo.getByRole('button', { name: 'Pago parcial' }).click();
+  await expect(dialogo.getByRole('checkbox', { name: /C-0096.*0[.,]88 USD/ })).toBeVisible();
+  await expect(dialogo.getByText(/37[.,]58 USD de adelanto/)).toBeVisible();
+  const peticion = page.waitForRequest(req => req.url().endsWith('/api/pagos/multiple') && req.method() === 'POST');
+  await dialogo.getByRole('button', { name: 'Aplicar adelanto', exact: true }).click();
+  expect((await peticion).postDataJSON()).toMatchObject({ montoUsd: 0, bancas: [], soloFacturas: true, items: [
+    { tipo: 'factura', id: facturaId, montoUsd: 37.58 },
+    { tipo: 'adelanto', id: adelantoId, montoUsd: 37.58 },
+  ] });
+  await expect(page.getByText(/Crédito aplicado/)).toBeVisible();
+});
 
 test('desde Ventas abre el cobro con la factura elegida y su saldo pendiente', async ({ env: { context, page } }) => {
   const clienteId = '4296bbb9-1c35-402d-9ced-957d8110905e';

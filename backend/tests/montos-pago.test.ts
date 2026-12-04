@@ -163,6 +163,14 @@ describe('esquemas: tope y 2 decimales', () => {
     }
   });
 
+  it('el parcial puede aplicar un adelanto sin dinero nuevo y valida el neto', () => {
+    const items = [{ tipo: 'factura', id: F, montoUsd: 37.58 }, { tipo: 'adelanto', id: B, montoUsd: 37.58 }];
+    const cruce = { ...multi, soloFacturas: true, bancas: [], montoUsd: 0, items };
+    expect(registrarPagoMultipleSchema.safeParse(cruce).success).toBe(true);
+    expect(registrarCobroMultipleSchema.safeParse({ ...cruce, clienteId: U }).success).toBe(true);
+    expect(registrarPagoMultipleSchema.safeParse({ ...cruce, montoUsd: 1, bancas: [{ ...multi.bancas[0], monto: 1, montoUsd: 1 }] }).success).toBe(false);
+  });
+
   it('el cobro combinado hereda los mismos límites y acepta clientRequestId', () => {
     const cobro = { ...multi, proveedorId: undefined, clienteId: U };
     expect(registrarCobroMultipleSchema.safeParse({ ...cobro, clientRequestId: F }).success).toBe(true);

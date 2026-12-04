@@ -45,8 +45,33 @@ function aplicarHasta(documentos: readonly ItemPagoMultiple[], limite: number) {
   return { items, aplicado: limite - disponible };
 }
 
-export function aplicarParcialPorFactura(montoUsd: number, facturas: readonly FacturaPendiente[]): ItemPagoMultiple[] {
-  return aplicarHasta(facturas.map(({ id, montoUsd }) => ({ tipo: 'factura', id, montoUsd })), centavos(montoUsd)).items;
+const itemFactura = ({ id, montoUsd }: Pick<FacturaPendiente, 'id' | 'montoUsd'>): ItemPagoMultiple => ({ tipo: 'factura', id, montoUsd });
+
+export function prepararAdelantos(facturas: readonly FacturaPendiente[], creditos: readonly ItemPagoMultiple[]) {
+  const deuda = facturas.reduce((suma, f) => suma + centavos(f.montoUsd), 0);
+  const adelantos = aplicarHasta(creditos.filter(c => c.tipo === 'adelanto'), deuda);
+  const cubierta = aplicarHasta(facturas.map(itemFactura), adelantos.aplicado);
+  const porFactura = new Map(cubierta.items.map(f => [f.id, centavos(f.montoUsd)]));
+  const pendientes = facturas.map(f => ({
+    ...f, montoUsd: (centavos(f.montoUsd) - (porFactura.get(f.id) ?? 0)) / 100,
+  })).filter(f => f.montoUsd > 0);
+  return { pendientes, porFactura, adelantos: adelantos.items, total: adelantos.aplicado / 100 };
+}
+
+export function aplicarParcialPorFactura(
+  montoUsd: number,
+  facturas: readonly FacturaPendiente[],
+  cruce: ReturnType<typeof prepararAdelantos>,
+): ItemPagoMultiple[] {
+  const efectivo = aplicarHasta(facturas.map(itemFactura), centavos(montoUsd));
+  const aplicaciones = new Map(cruce.porFactura);
+  for (const item of efectivo.items) {
+    aplicaciones.set(item.id, (aplicaciones.get(item.id) ?? 0) + centavos(item.montoUsd));
+  }
+  return [
+    ...Array.from(aplicaciones, ([id, monto]) => itemFactura({ id, montoUsd: monto / 100 })),
+    ...cruce.adelantos,
+  ];
 }
 
 export function aplicarPagoAlaCuenta(

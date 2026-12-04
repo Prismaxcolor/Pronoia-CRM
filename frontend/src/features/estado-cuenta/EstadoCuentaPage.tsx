@@ -159,7 +159,10 @@ function EstadoCuentaPage({ tipo }: Props) {
     const referencia = resultado.numeroCobro != null
       ? formatCodigoPago(tipo, resultado.numeroCobro)
       : formatCodigoAdelanto(tipo, resultado.numeroAnticipo);
-    toast.exito(`${etiquetaDoc} registrado${referencia ? ` · ${referencia}` : ''}.`);
+    const referenciaCruce = resultado.numeroCruce != null
+      ? `${tipo === 'proveedor' ? 'CR' : 'CRV'}-${String(resultado.numeroCruce).padStart(4, '0')}`
+      : null;
+    toast.exito(referenciaCruce ? `Crédito aplicado · ${referenciaCruce}.` : `${etiquetaDoc} registrado${referencia ? ` · ${referencia}` : ''}.`);
     if (resultado.advertencia) toast.advertencia(resultado.advertencia);
     cargar();
   };

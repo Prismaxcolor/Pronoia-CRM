@@ -68,10 +68,10 @@ export function validarPagoCombinado(data: DatosPagoCombinado, ctx: z.Refinement
 
   const sumaItems = cargos - creditos;
   if (data.soloFacturas) {
-    const ids = new Set(data.items.map(i => i.id));
-    if (data.items.length === 0 || ids.size !== data.items.length
-      || data.items.some(i => i.tipo !== 'factura' || i.montoUsd <= 0)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['items'], message: 'Selecciona una o más facturas pendientes distintas.' });
+    const ids = new Set(data.items.map(i => `${i.tipo}:${i.id}`));
+    if (!data.items.some(i => i.tipo === 'factura') || ids.size !== data.items.length
+      || data.items.some(i => (i.tipo !== 'factura' && i.tipo !== 'adelanto') || i.montoUsd <= 0)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['items'], message: 'El parcial solo permite facturas y adelantos o anticipos disponibles.' });
     }
     if (aCentavos(data.montoUsd) !== sumaItems) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['montoUsd'], message: 'El importe debe aplicarse completo a las facturas seleccionadas.' });
