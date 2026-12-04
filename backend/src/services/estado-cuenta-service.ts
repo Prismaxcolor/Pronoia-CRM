@@ -361,13 +361,12 @@ export async function obtenerEstadoCuenta(
   if (esProveedor && !(await proveedorVisible(id))) return null; // proveedor oculto: igual que si no existiera
 
   // Las facturas anuladas (ticket corregido con llave de edición) no son deuda: no entran al estado de cuenta.
-  const columnasFactura = 'id, numero, total, descripcion, created_at';
   const facturasData = await leerPaginado<{
     id: string; numero: number | null; total: number; descripcion: string | null; created_at: string;
     estado?: EstadoFacturaGuardado; monto_pagado?: number | null;
   }>((inicio, fin) => {
     let consulta = supabaseAdmin.from(tablaFacturas)
-      .select(esProveedor ? `${columnasFactura}, estado, monto_pagado` : columnasFactura)
+      .select('id, numero, total, descripcion, created_at, estado, monto_pagado')
       .eq(columnaEntidad, id).neq('estado', 'anulada');
     if (desde) consulta = consulta.gte('created_at', inicioDiaNegocio(desde));
     if (hasta) consulta = consulta.lte('created_at', finDiaNegocio(hasta));
@@ -383,7 +382,7 @@ export async function obtenerEstadoCuenta(
       descripcion: f.descripcion,
       fecha: f.created_at,
       codigo: f.numero != null ? formatCodigo(tipoEntidad, f.numero) : null,
-      ...(esProveedor ? { pendiente } : {}),
+      pendiente,
     };
   });
 

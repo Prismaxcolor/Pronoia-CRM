@@ -32,7 +32,7 @@ export interface FacturaCV {
   ticketIds: string[];
   items: FacturaItemCV[];
   total: number;
-  /** Acumulado de pagos aplicados (USD). Solo compras; 0 en ventas. */
+  /** Acumulado de pagos o cobros aplicados (USD). */
   montoPagado: number;
   descripcion: string | null;
   observaciones: string | null;

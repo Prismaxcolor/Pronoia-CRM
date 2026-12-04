@@ -106,7 +106,7 @@ function FacturaDetalleContenido({ tipo }: Props) {
     return (
       <div className="max-w-4xl" aria-busy="true">
         <SkeletonBloque alto="h-16" conMargen etiqueta="Cargando encabezado de la factura" />
-        <SkeletonKpis cantidad={esCompra ? 4 : 3} />
+        <SkeletonKpis cantidad={4} />
         <SkeletonBloque alto="h-72" conMargen etiqueta="Cargando documento" />
       </div>
     );
@@ -135,15 +135,18 @@ function FacturaDetalleContenido({ tipo }: Props) {
   const estadoImporte = puedeVerImportes ? 'listo' : 'sinPermiso';
   const textoSaldo = anulada
     ? 'Anulada: no es deuda'
-    : factura.estado === 'pagada' ? 'Factura pagada por completo' : factura.estado === 'borrador' ? 'Borrador: aún no es deuda' : 'Por pagar de esta factura';
+    : factura.estado === 'pagada' ? 'Factura liquidada' : factura.estado === 'borrador' ? 'Borrador: aún no es deuda' : esCompra ? 'Por pagar de esta factura' : 'Por cobrar de esta factura';
 
   const acciones = (
     <>
-      {puedePagar && factura.estado !== 'pagada' && factura.estado !== 'anulada' && factura.entidadId && (
+      {puedePagar && factura.estado !== 'pagada' && factura.estado !== 'anulada' && factura.entidadId && (esCompra || saldo > 0) && (
         <BotonAccion
           icono={<DollarSign size={16} />}
           onClick={() => navigate(`/${esCompra ? 'proveedores' : 'clientes'}/${factura.entidadId}/estado-cuenta`, {
-            state: navState ?? { volverA: ruta, volverALabel: etiquetaLista },
+            state: {
+              ...(navState ?? { volverA: ruta, volverALabel: etiquetaLista }),
+              ...(!esCompra ? { cobrarFacturaId: factura.id } : {}),
+            },
           })}
         >
           {esCompra ? 'IR A PAGAR' : 'IR A COBRAR'}
@@ -184,26 +187,22 @@ function FacturaDetalleContenido({ tipo }: Props) {
             subtitulo={`${itemsConsolidados.length} ${itemsConsolidados.length === 1 ? 'material' : 'materiales'}`}
             estado={estadoImporte}
           />
-          {esCompra && (
-            <>
-              <TarjetaKpi
-                titulo="Pagado"
-                ayuda="Dinero (USD) que ya se pagó de esta factura. Los pagos se registran desde el estado de cuenta del proveedor. El porcentaje es lo pagado dividido entre el total."
-                valor={formatearUsdDecimales(factura.montoPagado)}
-                subtitulo={`${formatearNumero(porcentajeEntero(pctPagado), 0)} % del total`}
-                estado={estadoImporte}
-              >
-                <div className="mt-2"><BarraProgreso valor={pctPagado} etiqueta="Porcentaje pagado de esta factura" /></div>
-              </TarjetaKpi>
-              <TarjetaKpi
-                titulo="Saldo pendiente"
-                ayuda="Dinero (USD) que falta por pagar de esta factura: total menos lo pagado. Solo una factura emitida o pendiente tiene saldo; si está pagada, anulada o en borrador, muestra 0."
-                valor={formatearUsdDecimales(saldo)}
-                subtitulo={textoSaldo}
-                estado={estadoImporte}
-              />
-            </>
-          )}
+          <TarjetaKpi
+            titulo={esCompra ? 'Pagado' : 'Cobrado'}
+            ayuda="Importe en USD aplicado a esta factura. El porcentaje se calcula sobre el total."
+            valor={formatearUsdDecimales(factura.montoPagado)}
+            subtitulo={`${formatearNumero(porcentajeEntero(pctPagado), 0)} % del total`}
+            estado={estadoImporte}
+          >
+            <div className="mt-2"><BarraProgreso valor={pctPagado} etiqueta={esCompra ? 'Porcentaje pagado de esta factura' : 'Porcentaje cobrado de esta factura'} /></div>
+          </TarjetaKpi>
+          <TarjetaKpi
+            titulo="Saldo pendiente"
+            ayuda="Importe en USD de esta factura que falta por liquidar."
+            valor={formatearUsdDecimales(saldo)}
+            subtitulo={textoSaldo}
+            estado={estadoImporte}
+          />
           <TarjetaKpi
             titulo="Kg facturados"
             ayuda="Kilos (kg) de todos los materiales de la factura. Si al facturar una compra se descontó merma o tara, ese peso ya está restado; es el peso con el que se calcula el total."

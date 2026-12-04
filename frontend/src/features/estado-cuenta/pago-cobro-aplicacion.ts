@@ -1,7 +1,7 @@
 import type { EstadoCuenta } from '../../services/estado-cuenta-service';
 import type { ItemPagoMultiple } from '../../services/pago-service';
 
-export type ModoPagoProveedor = 'todo' | 'parcial' | 'adelanto';
+export type ModoPagoCobro = 'todo' | 'parcial' | 'adelanto';
 export type DestinoPagoParcial = 'factura' | 'abono';
 
 export const centavos = (monto: number) => Math.round(monto * 100);
@@ -51,7 +51,7 @@ export function aplicarPagoAlaCuenta(
   return [...aplicacionCargos.items, ...aplicacionCreditos.items];
 }
 
-/** La función de Wallet agrupa por pago y adelanto y descarta tramos de un centavo. */
+/** Wallet separa aplicaciones y anticipos o adelantos y descarta tramos de un centavo. */
 export function cajaCuadraConPago(
   montoUsd: number, bancas: readonly { montoUsd: number }[], items: readonly ItemPagoMultiple[],
 ): boolean {

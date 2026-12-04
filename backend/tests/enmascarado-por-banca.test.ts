@@ -175,4 +175,24 @@ describe('obtenerEstadoCuenta con cuentas restringidas', () => {
     expect(cuenta?.saldoActual).toBe(1056);
     expect(cuenta?.entradas.find(e => e.facturaId === 'parcial')?.facturaPendiente).toBe(70);
   });
+
+  it('devuelve el saldo neto del cliente y el pendiente real de cada factura de venta', async () => {
+    estado.tablas.clientes = [{ id: PROV, nombre: 'Cliente de prueba' }];
+    estado.tablas.facturas_venta = [
+      { id: 'venta', cliente_id: PROV, total: 150, estado: 'emitida', monto_pagado: 35, created_at: '2026-10-01' },
+      { id: 'liquidada', cliente_id: PROV, total: 20, estado: 'pagada', monto_pagado: 20, created_at: '2026-10-01' },
+    ];
+    estado.tablas.movimientos = [
+      { ...fila('cobro', 'bA', 'REF-A', []), tipo: 'ingreso', subtipo: 'cobro', cliente_id: PROV, monto_usd: 55 },
+      { ...fila('anticipo', 'bA', 'REF-B', []), tipo: 'ingreso', subtipo: 'anticipo', cliente_id: PROV, grupo_id: null, monto_usd: 25 },
+    ];
+    estado.tablas.notas_ajuste_cliente = [
+      { id: 'nd', cliente_id: PROV, tipo: 'debito', monto: 20, fecha: '2026-10-01' },
+      { id: 'nc', cliente_id: PROV, tipo: 'credito', monto: 10, fecha: '2026-10-01' },
+    ];
+    const cuenta = await obtenerEstadoCuenta('cliente', PROV);
+    expect(cuenta?.saldoActual).toBe(100);
+    expect(cuenta?.entradas.find(e => e.facturaId === 'venta')?.facturaPendiente).toBe(115);
+    expect(cuenta?.entradas.find(e => e.facturaId === 'liquidada')?.facturaPendiente).toBe(0);
+  });
 });

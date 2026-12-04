@@ -78,7 +78,10 @@ function EstadoCuentaPage({ tipo }: Props) {
   const [estado, setEstado] = useState<EstadoCuenta | null>(null);
   const [cargando, setCargando] = useState(true);
   const [mostrarPesados, setMostrarPesados] = useState(false);
-  const [pagoAbierto, setPagoAbierto] = useState(false);
+  const [formularioPago, setFormularioPago] = useState<{ facturaInicial?: string } | null>(() => {
+    const facturaInicial = (location.state as { cobrarFacturaId?: unknown } | null)?.cobrarFacturaId;
+    return tipo === 'cliente' && typeof facturaInicial === 'string' ? { facturaInicial } : null;
+  });
   const [notaAbierta, setNotaAbierta] = useState(false);
   const [notaAAnular, setNotaAAnular] = useState<EntradaEstadoCuenta | null>(null);
   const [enviandoTelegram, setEnviandoTelegram] = useState(false);
@@ -151,7 +154,7 @@ function EstadoCuentaPage({ tipo }: Props) {
   );
 
   const handlePagoRegistrado = (resultado: ResultadoCobroMultiple) => {
-    setPagoAbierto(false);
+    setFormularioPago(null);
     const etiquetaDoc = tipo === 'proveedor' ? 'Pago' : 'Cobro';
     const referencia = resultado.numeroCobro != null
       ? formatCodigoPago(tipo, resultado.numeroCobro)
@@ -217,7 +220,7 @@ function EstadoCuentaPage({ tipo }: Props) {
                 <BotonAccion soloEnLinea variante="secundario" onClick={() => setNotaAbierta(true)} icono={<FileEdit size={16} />}>Nota crédito/débito</BotonAccion>
               )}
               {puedePagar && (
-                <BotonAccion soloEnLinea onClick={() => setPagoAbierto(true)} icono={<DollarSign size={16} />}>{etiquetaAccionPago}</BotonAccion>
+                <BotonAccion soloEnLinea onClick={() => setFormularioPago({})} icono={<DollarSign size={16} />}>{etiquetaAccionPago}</BotonAccion>
               )}
               <BotonAccion variante="secundario" onClick={() => window.print()} icono={<Printer size={16} />}>Imprimir</BotonAccion>
               <BotonAccion variante="secundario" onClick={exportarExcel} disabled={exportandoExcel} icono={<FileSpreadsheet size={16} />}>{exportandoExcel ? 'Generando...' : 'Excel'}</BotonAccion>
@@ -304,13 +307,15 @@ function EstadoCuentaPage({ tipo }: Props) {
       {/* Versión impresa: la tabla clásica y los totales, igual que antes del rediseño. */}
       <EstadoCuentaTablaImpresion tipo={tipo} entradas={visibles} saldoFinal={conSaldo.length > 0 ? conSaldo[conSaldo.length - 1].saldoCorrido : 0} filtradoPorTipo={Boolean(tipoEntrada)} saldoActual={estado.periodo ? (estado.saldoActual ?? estado.totales.saldo) : null} />
 
-      {pagoAbierto && (
+      {formularioPago && puedePagar && (
         <PagoCobroModal
+          key={estado.entidad.id}
           tipoEntidad={tipo}
           entidadId={estado.entidad.id}
           nombreEntidad={estado.entidad.nombre}
           saldoActual={estado.saldoActual ?? estado.totales.saldo}
-          onClose={() => setPagoAbierto(false)}
+          facturaInicial={formularioPago.facturaInicial}
+          onClose={() => setFormularioPago(null)}
           onRegistrado={handlePagoRegistrado}
         />
       )}

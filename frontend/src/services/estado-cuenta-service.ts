@@ -30,7 +30,7 @@ export interface EntradaEstadoCuenta {
   notaDisponible?: number;
   /** Solo facturas: id para abrir el detalle. Ausente para pagos/notas. */
   facturaId?: string;
-  /** USD pendiente de aplicación en una factura de compra. */
+  /** USD pendiente de aplicación en una factura. */
   facturaPendiente?: number;
   /** Solo pagos/adelantos: id para abrir el comprobante imprimible. Ausente para facturas/notas. */
   pagoId?: string;
@@ -61,8 +61,9 @@ export interface EstadoCuenta {
 }
 
 /** Consulta el historial completo sin usar la caché para iniciar un pago. */
-export function obtenerCuentaParaPago(id: string): Promise<EstadoCuenta> {
-  return apiFetch<EstadoCuenta>(`/api/proveedores/${id}/estado-cuenta`);
+export function obtenerCuentaParaPago(tipo: TipoEntidad, id: string): Promise<EstadoCuenta> {
+  const base = tipo === 'proveedor' ? '/api/proveedores' : '/api/clientes';
+  return apiFetch<EstadoCuenta>(`${base}/${id}/estado-cuenta`);
 }
 
 /** Manda el estado de cuenta (PDF, versión externa) al Telegram de la entidad. Devuelve el mensaje de error si no se pudo. */

@@ -27,7 +27,7 @@ import { fotosPorBanca } from './pago-cobro-comprobantes';
 import { usePagoCobroDatos } from './usePagoCobroDatos';
 import AvisoCargaPago from './AvisoCargaPago';
 import SeccionBancasPago from './SeccionBancasPago';
-import { aplicarPagoAlaCuenta, cajaCuadraConPago, centavos, documentosParaPagar, type DestinoPagoParcial, type ModoPagoProveedor } from './pago-proveedor';
+import { aplicarPagoAlaCuenta, cajaCuadraConPago, centavos, documentosParaPagar, type DestinoPagoParcial, type ModoPagoCobro } from './pago-cobro-aplicacion';
 
 interface Props {
   tipoEntidad: TipoEntidad;
@@ -35,6 +35,7 @@ interface Props {
   /** Nombre del proveedor/cliente: se muestra arriba del modal para saber a quién se le registra. */
   nombreEntidad: string;
   saldoActual: number;
+  facturaInicial?: string;
   onClose: () => void;
   onRegistrado: (resultado: ResultadoCobroMultiple) => void;
 }
@@ -46,10 +47,12 @@ const labelClass = 'block text-xs font-medium text-text-secondary mb-1';
 /** "Registrar pago" (proveedor) / "Registrar cobro" (cliente) — misma
  *  pantalla (Bloque 45), la única diferencia real es el sentido del dinero
  *  (sale de una banca vs entra a una banca) y a qué RPC/tabla apunta. */
-function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, onClose, onRegistrado }: Props) {
+function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, facturaInicial, onClose, onRegistrado }: Props) {
   const esProveedor = tipoEntidad === 'proveedor';
   const verbo = esProveedor ? 'pagar' : 'cobrar';
   const etiquetaAccion = esProveedor ? 'Registrar pago' : 'Registrar cobro';
+  const nombreOperacion = esProveedor ? 'pago' : 'cobro';
+  const etiquetaCredito = esProveedor ? 'Adelanto' : 'Anticipo';
   const tituloId = useId();
 
   const nextLineaId = useRef(0);
@@ -64,18 +67,17 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, on
   const tasasUsd = useTasasUsd(esProveedor);
   const comisionDisponible = useComisionDisponible(esProveedor);
   const [totalEditadoManual, setTotalEditadoManual] = useState<string | null>(null);
-  const [modoPago, setModoPago] = useState<ModoPagoProveedor | null>(null);
+  const [modoPago, setModoPago] = useState<ModoPagoCobro | null>(facturaInicial ? 'parcial' : null);
   const [destinoParcial, setDestinoParcial] = useState<DestinoPagoParcial>('factura');
-  const [facturaId, setFacturaId] = useState('');
+  const [facturaId, setFacturaId] = useState(facturaInicial ?? '');
   const [cuentaPago, setCuentaPago] = useState<EstadoCuenta | null>(null);
   const [errorCuenta, setErrorCuenta] = useState(false);
   const [intentoCuenta, setIntentoCuenta] = useState(0);
   useEffect(() => {
-    if (!esProveedor) return;
     let vigente = true;
     const cargarCuenta = async () => {
       try {
-        const cuenta = await obtenerCuentaParaPago(entidadId);
+        const cuenta = await obtenerCuentaParaPago(tipoEntidad, entidadId);
         if (vigente) setCuentaPago(cuenta);
       } catch {
         if (vigente) setErrorCuenta(true);
@@ -83,7 +85,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, on
     };
     void cargarCuenta();
     return () => { vigente = false; };
-  }, [esProveedor, entidadId, intentoCuenta]);
+  }, [tipoEntidad, entidadId, intentoCuenta]);
   /** Solo aplica mientras hay una única línea: si es true, el usuario ya
    *  editó el monto a mano y deja de auto-sincronizarse con el total. */
   const [bancaLineaTocada, setBancaLineaTocada] = useState(false);
@@ -110,14 +112,14 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, on
     || lineasBanca.some(l => l.bancaId !== '' || l.montoUsd !== '' || l.referencia !== '' || (l.comprobantes?.length ?? 0) > 0);
   const borrador = useBorradorPersistente<typeof estadoBorrador>({
     formulario: `${esProveedor ? 'pago' : 'cobro'}-registrar`,
-    docId: entidadId,
+    docId: facturaInicial ? `${entidadId}/${facturaInicial}` : entidadId,
     version: 1,
     estado: estadoBorrador,
     hayCambios: hayCambiosBorrador,
     aplicar: d => {
       setTotalEditadoManual(d.totalEditadoManual ?? null);
-      // Los borradores anteriores al selector eran pagos generales.
-      setModoPago(d.modoPago ?? (esProveedor && d.totalEditadoManual ? 'parcial' : null));
+      // Los cobros anteriores al selector se registraban como anticipos.
+      setModoPago(d.modoPago ?? (d.totalEditadoManual ? (esProveedor ? 'parcial' : 'adelanto') : null));
       setDestinoParcial(d.destinoParcial ?? 'abono');
       setFacturaId(d.facturaId ?? '');
       const lineas = d.lineasBanca ?? [];
@@ -155,7 +157,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, on
   const totalEditadoNum = Number(totalEditado) || 0;
   const modoSinSaldo = (modoPago === 'todo' || modoPago === 'parcial') && saldoCuenta <= 0;
   const cruceIncompleto = modoPago === 'todo' && cuentaPago?.datosCruceIncompletos === true;
-  const faltaElegir = esProveedor && (!cuentaPago || !modoPago || modoSinSaldo || cruceIncompleto || (esPagoFactura && !facturaSeleccionada));
+  const faltaElegir = !cuentaPago || !modoPago || modoSinSaldo || cruceIncompleto || (esPagoFactura && !facturaSeleccionada);
 
   const limpiarMonto = () => {
     setTotalEditadoManual(null);
@@ -227,8 +229,8 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, on
       : modoPago === 'todo' || modoPago === 'parcial'
         ? aplicarPagoAlaCuenta(totalEditadoNum, cargos, modoPago === 'todo' ? creditos : [])
         : [];
-    if (esProveedor && !cajaCuadraConPago(totalEditadoNum, validacion.bancas, items)) {
-      setError('Verifica que las cuentas sumen el total exacto. Wallet exige al menos 0,02 USD en cada tramo de pago o adelanto.');
+    if (!cajaCuadraConPago(totalEditadoNum, validacion.bancas, items)) {
+      setError(`Verifica que las cuentas sumen el total exacto. Wallet exige al menos 0,02 USD en cada tramo de ${nombreOperacion} o ${etiquetaCredito.toLowerCase()}.`);
       return;
     }
     const datosEnvio = {
@@ -238,9 +240,9 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, on
     };
     // Misma clave mientras no cambien los datos: un reintento tras un corte no duplica el registro.
     const intentoId = envio.idPara(huellaPagoCobro(datosEnvio));
-    if (esProveedor && modoPago !== 'adelanto' && ultimoIntentoEnviado.current !== intentoId) {
+    if (modoPago !== 'adelanto' && ultimoIntentoEnviado.current !== intentoId) {
       try {
-        const actualizado = await obtenerCuentaParaPago(entidadId);
+        const actualizado = await obtenerCuentaParaPago(tipoEntidad, entidadId);
         if (actualizado.saldoActual !== saldoCuenta
           || actualizado.datosCruceIncompletos !== cuentaPago?.datosCruceIncompletos
           || JSON.stringify(documentosParaPagar(actualizado)) !== JSON.stringify({ facturas, cargos, creditos })) {
@@ -286,48 +288,46 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, on
           <div className="overflow-y-auto p-5 space-y-4 flex-1 min-h-0">
             <AvisoBorrador formulario={esProveedor ? 'este pago' : 'este cobro'} aviso={borrador.aviso} onDescartar={borrador.descartar} onCerrar={borrador.cerrarAviso} />
             <AvisoCargaPago fase={datos.fase} mensajeError={datos.mensajeError} onReintentar={datos.reintentar} />
-            {esProveedor && (
-              <fieldset disabled={guardando} className="space-y-3">
-                <legend className={labelClass}>Tipo de pago</legend>
-                <p className="text-sm text-text-secondary">Saldo actual de la cuenta <strong className="text-text-primary">{fmt(saldoCuenta)} USD</strong></p>
-                {errorCuenta && (
-                  <p role="alert" className="text-sm text-red-600">
-                    No se pudo actualizar el saldo.{' '}
-                    <button type="button" className="underline" onClick={() => { setErrorCuenta(false); setIntentoCuenta(n => n + 1); }}>Reintentar saldo</button>
-                  </p>
-                )}
-                {!cuentaPago && !errorCuenta && <p role="status" className="text-sm text-text-muted">Actualizando saldo…</p>}
-                <div className="flex flex-wrap gap-2">
-                  {([['todo', 'Pagar todo'], ['parcial', 'Pago parcial'], ['adelanto', 'Adelanto']] as const).map(([modo, etiqueta]) => (
-                    <button key={modo} type="button" aria-pressed={modoPago === modo}
-                      disabled={!cuentaPago || (modo !== 'adelanto' && saldoCuenta <= 0)}
-                      onClick={() => { if (modoPago !== modo) { setModoPago(modo); limpiarMonto(); } }}
-                      className="min-h-11 rounded-lg border border-border px-3 text-sm font-medium aria-pressed:border-brand-600 aria-pressed:bg-brand-50 disabled:opacity-50">
-                      {etiqueta}
-                    </button>
-                  ))}
-                </div>
-                {cuentaPago && saldoCuenta <= 0 && <p className="text-sm text-text-muted">La cuenta no tiene saldo pendiente de pago.</p>}
-                {cruceIncompleto && <p role="alert" className="text-sm text-red-600">No se pudieron verificar los créditos disponibles. Cierra el formulario y vuelve a abrirlo.</p>}
-                {modoPago === 'parcial' && (
-                  <label className={labelClass}>Cómo aplicar el pago parcial
-                    <select className={inputClass} value={destinoParcial} onChange={e => { setDestinoParcial(e.target.value === 'factura' ? 'factura' : 'abono'); limpiarMonto(); }}>
-                      <option value="factura">Pagar factura</option>
-                      <option value="abono">Abonar un monto</option>
-                    </select>
-                  </label>
-                )}
-                {esPagoFactura && (
-                  <label className={labelClass}>Factura pendiente
-                    <select className={inputClass} required value={facturaId} onChange={e => { setFacturaId(e.target.value); limpiarMonto(); }}>
-                      <option value="">{facturas.length ? 'Elige una factura' : 'No hay facturas pendientes'}</option>
-                      {facturas.map(f => <option key={f.id} value={f.id}>{f.referencia ?? f.id} · {fmt(f.montoUsd)} USD pendiente</option>)}
-                    </select>
-                  </label>
-                )}
-              </fieldset>
-            )}
-            {(!esProveedor || modoPago) && (
+            <fieldset disabled={guardando} className="space-y-3">
+              <legend className={labelClass}>Tipo de {nombreOperacion}</legend>
+              <p className="text-sm text-text-secondary">Saldo actual de la cuenta <strong className="text-text-primary">{fmt(saldoCuenta)} USD</strong></p>
+              {errorCuenta && (
+                <p role="alert" className="text-sm text-red-600">
+                  No se pudo actualizar el saldo.{' '}
+                  <button type="button" className="underline" onClick={() => { setErrorCuenta(false); setIntentoCuenta(n => n + 1); }}>Reintentar saldo</button>
+                </p>
+              )}
+              {!cuentaPago && !errorCuenta && <p role="status" className="text-sm text-text-muted">Actualizando saldo…</p>}
+              <div className="flex flex-wrap gap-2">
+                {([['todo', esProveedor ? 'Pagar todo' : 'Cobrar todo'], ['parcial', esProveedor ? 'Pago parcial' : 'Cobro parcial'], ['adelanto', etiquetaCredito]] as const).map(([modo, etiqueta]) => (
+                  <button key={modo} type="button" aria-pressed={modoPago === modo}
+                    disabled={!cuentaPago || (modo !== 'adelanto' && saldoCuenta <= 0)}
+                    onClick={() => { if (modoPago !== modo) { setModoPago(modo); limpiarMonto(); } }}
+                    className="min-h-11 rounded-lg border border-border px-3 text-sm font-medium aria-pressed:border-brand-600 aria-pressed:bg-brand-50 disabled:opacity-50">
+                    {etiqueta}
+                  </button>
+                ))}
+              </div>
+              {cuentaPago && saldoCuenta <= 0 && <p className="text-sm text-text-muted">La cuenta no tiene saldo pendiente de {nombreOperacion}.</p>}
+              {cruceIncompleto && <p role="alert" className="text-sm text-red-600">No se pudieron verificar los créditos disponibles. Cierra el formulario y vuelve a abrirlo.</p>}
+              {modoPago === 'parcial' && (
+                <label className={labelClass}>Cómo aplicar el {nombreOperacion} parcial
+                  <select className={inputClass} value={destinoParcial} onChange={e => { setDestinoParcial(e.target.value === 'factura' ? 'factura' : 'abono'); limpiarMonto(); }}>
+                    <option value="factura">{esProveedor ? 'Pagar factura' : 'Cobrar factura'}</option>
+                    <option value="abono">Abonar un monto</option>
+                  </select>
+                </label>
+              )}
+              {esPagoFactura && (
+                <label className={labelClass}>Factura pendiente
+                  <select className={inputClass} required value={facturaId} onChange={e => { setFacturaId(e.target.value); limpiarMonto(); }}>
+                    <option value="">{facturas.length ? 'Elige una factura' : 'No hay facturas pendientes'}</option>
+                    {facturas.map(f => <option key={f.id} value={f.id}>{f.referencia ?? f.id} · {fmt(f.montoUsd)} USD pendiente</option>)}
+                  </select>
+                </label>
+              )}
+            </fieldset>
+            {modoPago && (
               <label className={labelClass}>
                 Monto a {verbo} (USD)
                 <input type="number" inputMode="decimal" step="0.01" min="0.01" required

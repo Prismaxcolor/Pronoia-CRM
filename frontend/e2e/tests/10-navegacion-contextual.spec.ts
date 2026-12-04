@@ -82,7 +82,7 @@ for (const { entidad, ruta, accion, verbo, endpoint } of [
     await abrir(page, estado);
     await page.getByRole('button', { name: accion }).click();
     const dialogo = page.getByRole('dialog', { name: accion });
-    if (entidad === 'proveedor') await dialogo.getByRole('button', { name: 'Adelanto', exact: true }).click();
+    await dialogo.getByRole('button', { name: entidad === 'proveedor' ? 'Adelanto' : 'Anticipo', exact: true }).click();
     await expect(dialogo.getByText(/facturas pendientes|cruzar/i)).toHaveCount(0);
     await dialogo.getByLabel(`Monto a ${verbo} (USD)`).fill('25');
     await dialogo.getByRole('button', { name: 'Cuenta o caja' }).click();
@@ -94,11 +94,18 @@ for (const { entidad, ruta, accion, verbo, endpoint } of [
   });
 }
 
-for (const operacion of ['Pronoia', 'ALCOVEN']) {
-test(`${operacion}: el proveedor puede liquidar el saldo neto, elegir una factura o abonar un monto desde Wallet`, async ({ env: { context, page } }) => {
+for (const [operacion, tipo] of [
+  ['Pronoia', 'proveedor'], ['ALCOVEN', 'proveedor'], ['Pronoia', 'cliente'], ['ALCOVEN', 'cliente'],
+] as const) {
+test(`${operacion}: el ${tipo} puede liquidar el saldo neto, elegir una factura o abonar un monto desde Wallet`, async ({ env: { context, page } }) => {
   const id = '4296bbb9-1c35-402d-9ced-957d8110905e';
   const bancaId = '1a08b173-d972-4339-9f38-63a6d1595c4f';
-  const estado = `/proveedores/${id}/estado-cuenta`;
+  const esCliente = tipo === 'cliente';
+  const estado = `/${esCliente ? 'clientes' : 'proveedores'}/${id}/estado-cuenta`;
+  const endpoint = `/api/${esCliente ? 'cobros' : 'pagos'}/multiple`;
+  const accion = esCliente ? 'Registrar cobro' : 'Registrar pago';
+  const monto = esCliente ? 'Monto a cobrar (USD)' : 'Monto a pagar (USD)';
+  const parcial = esCliente ? 'Cobro parcial' : 'Pago parcial';
   const factura1 = '220f576c-5838-40c4-b95c-d611dece8b41';
   const factura2 = '6a3b8a50-71b1-4a45-87b7-34d863f8fb19';
   const debito = 'dcb23d34-b4a3-4fae-b60b-f18cd221ccb8';
@@ -125,7 +132,7 @@ test(`${operacion}: el proveedor puede liquidar el saldo neto, elegir una factur
   await context.route(`**/api${estado}**`, route => {
     const filtrado = new URL(route.request().url()).searchParams.has('desde');
     return route.fulfill({ json: {
-      entidad: { id, tipo: 'proveedor', nombre: 'Proveedor de prueba' },
+      entidad: { id, tipo, nombre: 'Contraparte de prueba' },
       entradas: filtrado ? [] : [
         { ...fila, tipo: 'factura', facturaId: factura1, referencia: 'C-0001', cargo: 150, facturaPendiente: 120 },
         { ...fila, tipo: 'factura', facturaId: factura2, referencia: 'C-0002', cargo: 30, facturaPendiente: 30 },
@@ -142,19 +149,19 @@ test(`${operacion}: el proveedor puede liquidar el saldo neto, elegir una factur
     { id: bancaId, nombre: 'Caja USD de prueba', moneda: 'USD', saldoActual: 500, activo: true },
   ] } }));
   await context.route('**/api/**/categorias', route => route.fulfill({ json: { categorias: [] } }));
-  await context.route('**/api/pagos/multiple', route => route.fulfill({
-    status: 201, json: { grupoId: id, movimientoPrincipalId: id, movimientoIds: [id], numeroPago: 1 },
+  await context.route(`**${endpoint}`, route => route.fulfill({
+    status: 201, json: { grupoId: id, movimientoPrincipalId: id, movimientoIds: [id], numeroPago: 1, numeroCobro: 1 },
   }));
   await abrir(page, `${prefijo}${estado}?desde=${fecha}`);
   const abrirPago = async () => {
-    await page.getByRole('button', { name: 'Registrar pago', exact: true }).click();
-    return page.getByRole('dialog', { name: 'Registrar pago' });
+    await page.getByRole('button', { name: accion, exact: true }).click();
+    return page.getByRole('dialog', { name: accion });
   };
   const registrar = async (dialogo: Awaited<ReturnType<typeof abrirPago>>) => {
     await dialogo.getByRole('button', { name: 'Cuenta o caja' }).click();
     await page.getByText('Caja USD de prueba', { exact: true }).click();
-    const envio = page.waitForRequest(req => req.url().endsWith('/api/pagos/multiple') && req.method() === 'POST');
-    await dialogo.getByRole('button', { name: 'Registrar pago', exact: true }).click();
+    const envio = page.waitForRequest(req => req.url().endsWith(endpoint) && req.method() === 'POST');
+    await dialogo.getByRole('button', { name: accion, exact: true }).click();
     const peticion = await envio;
     if (prefijo) expect(peticion.headers().authorization).toBe('Bearer alcoven-pagos-sintetico');
     const payload = peticion.postDataJSON();
@@ -164,30 +171,52 @@ test(`${operacion}: el proveedor puede liquidar el saldo neto, elegir una factur
 
   let dialogo = await abrirPago();
   await expect(dialogo.getByText(/Saldo actual de la cuenta/)).toContainText(/135[.,]00 USD/);
-  await dialogo.getByRole('button', { name: 'Pagar todo' }).click();
-  await expect(dialogo.getByLabel('Monto a pagar (USD)')).toHaveValue('135.00');
-  expect(await registrar(dialogo)).toMatchObject({ montoUsd: 135, items: [
+  await dialogo.getByRole('button', { name: esCliente ? 'Cobrar todo' : 'Pagar todo' }).click();
+  await expect(dialogo.getByLabel(monto)).toHaveValue('135.00');
+  expect(await registrar(dialogo)).toMatchObject({ [esCliente ? 'clienteId' : 'proveedorId']: id, montoUsd: 135, items: [
     { tipo: 'factura', id: factura1, montoUsd: 120 }, { tipo: 'factura', id: factura2, montoUsd: 30 },
     { tipo: 'nota_debito', id: debito, montoUsd: 20 }, { tipo: 'nota_credito', id: credito, montoUsd: 10 },
     { tipo: 'adelanto', id: adelanto, montoUsd: 25 },
   ] });
 
   dialogo = await abrirPago();
-  await dialogo.getByRole('button', { name: 'Pago parcial' }).click();
+  await dialogo.getByRole('button', { name: parcial }).click();
   await dialogo.getByLabel('Factura pendiente').selectOption(factura2);
-  await expect(dialogo.getByLabel('Monto a pagar (USD)')).toHaveValue('30.00');
-  await dialogo.getByLabel('Monto a pagar (USD)').fill('15');
+  await expect(dialogo.getByLabel(monto)).toHaveValue('30.00');
+  await dialogo.getByLabel(monto).fill('15');
   expect(await registrar(dialogo)).toMatchObject({ montoUsd: 15, items: [{ tipo: 'factura', id: factura2, montoUsd: 15 }] });
 
   dialogo = await abrirPago();
-  await dialogo.getByRole('button', { name: 'Pago parcial' }).click();
-  await dialogo.getByLabel('Cómo aplicar el pago parcial').selectOption('abono');
-  await dialogo.getByLabel('Monto a pagar (USD)').fill('125');
+  await dialogo.getByRole('button', { name: parcial }).click();
+  await dialogo.getByLabel(`Cómo aplicar el ${parcial.toLowerCase()}`).selectOption('abono');
+  await dialogo.getByLabel(monto).fill('125');
   expect(await registrar(dialogo)).toMatchObject({ montoUsd: 125, items: [
     { tipo: 'factura', id: factura1, montoUsd: 120 }, { tipo: 'factura', id: factura2, montoUsd: 5 },
   ] });
 });
 }
+
+test('desde Ventas abre el cobro con la factura elegida y su saldo pendiente', async ({ env: { context, page } }) => {
+  const clienteId = '4296bbb9-1c35-402d-9ced-957d8110905e';
+  const factura = {
+    id: '6a3b8a50-71b1-4a45-87b7-34d863f8fb19', codigo: 'V-0002', nombreEntidad: 'Cliente de prueba',
+    entidadId: clienteId, tipo: 'venta', estado: 'pendiente', total: 150, montoPagado: 40, items: [], ticketIds: [],
+    createdAt: `${fecha}T13:00:00Z`,
+  };
+  await context.route(`**/api/facturas-venta/${factura.id}`, route => route.fulfill({ json: { factura } }));
+  await context.route(`**/api/clientes/${clienteId}/estado-cuenta**`, route => route.fulfill({ json: {
+    entidad: { id: clienteId, tipo: 'cliente', nombre: factura.nombreEntidad },
+    entradas: [{ fecha, tipo: 'factura', facturaId: factura.id, facturaPendiente: 110, cargo: 150, abono: 0, referencia: factura.codigo, descripcion: 'Venta' }],
+    totales: { facturado: 150, pagado: 65, saldo: 85 }, saldoActual: 85,
+  } }));
+  await abrir(page, `/ventas/${factura.id}`);
+  await expect(page.getByText('Cobrado', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saldo pendiente', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'IR A COBRAR' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Registrar cobro' });
+  await expect(dialogo.getByLabel('Factura pendiente')).toHaveValue(factura.id);
+  await expect(dialogo.getByLabel('Monto a cobrar (USD)')).toHaveValue('85.00');
+});
 
 
 test('desde Caja Bolivares las flechas omiten los movimientos de otra banca', async ({ env: { context, page } }) => {
