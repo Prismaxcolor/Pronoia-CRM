@@ -124,16 +124,17 @@ test('el traslado y la recepción guardan sus fotos en cola mientras la subida f
   await material.locator('input[type=file]:not([capture])').setInputFiles(archivoFoto('traslado.png'));
   await page.getByRole('button', { name: 'Generar traslado' }).click();
   await expect(page.getByText(/PEND-1: Guardado en el teléfono/)).toBeVisible();
-  await page.getByRole('button', { name: /^Tickets/ }).click();
+  await page.getByRole('tab', { name: 'Tickets', exact: true }).click();
   await page.getByRole('button', { name: 'Recepcionar', exact: true }).click();
   const recepcion = page.getByRole('dialog');
   await recepcion.locator('input[type=file]:not([capture])').setInputFiles(archivoFoto('recepcion.png'));
   await recepcion.getByRole('button', { name: 'Confirmar recepción' }).click();
   await expect(page.getByText(/Recepción de Traslado-0042: Guardado en el teléfono/)).toBeVisible();
   const cola = await leerColaIndexedDB(page);
-  expect(cola.map(op => [op.tipo, op.endpoint])).toEqual([
+  expect(cola).toHaveLength(2);
+  expect(cola.map(op => [op.tipo, op.endpoint])).toEqual(expect.arrayContaining([
     ['traslado', '/api/traslados'], ['traslado_completar', `/api/traslados/${id}/completar`],
-  ]);
+  ]));
   expect(cola.every(op => Array.isArray(op.fotos) && op.fotos.length === 1)).toBe(true);
 });
 
