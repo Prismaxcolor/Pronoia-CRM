@@ -90,7 +90,7 @@ test('integra el selector con las acciones y compara compras por operación', as
   expect(await page.evaluate(() => Object.keys(sessionStorage).some(k => k.endsWith(':pronoia_token')))).toBe(false);
 });
 
-test('el gerente entra a ALCOVEN y crea una cuenta sin grupo de Telegram', async ({ env: { context, page } }) => {
+test('el gerente entra a ALCOVEN sin franja superior y crea una cuenta sin grupo de Telegram', async ({ env: { context, page } }) => {
   const loginPrincipal: string[] = [];
   await context.route('**/api/auth/login', route => {
     loginPrincipal.push(route.request().url());
@@ -107,7 +107,12 @@ test('el gerente entra a ALCOVEN y crea una cuenta sin grupo de Telegram', async
   await page.locator('#login-email').fill('gerente@e2e.test');
   await page.locator('#login-password').fill('gerente-sintetico');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Operación activa' }).getByRole('img', { name: 'ALCOVEN' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir menú' })).toBeVisible();
+  await expect(page.locator('header').getByRole('img', { name: 'ALCOVEN' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Operación activa' })).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('aside').getByRole('img', { name: 'ALCOVEN' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Operación activa' })).toHaveCount(0);
   expect(loginPrincipal).toEqual([]);
   await expect(page.getByRole('link', { name: 'Volver al panel general' })).toHaveCount(0);
   await expect.poll(() => page.evaluate(k => localStorage.getItem(k), `galpon:${id}:pronoia_token`))
@@ -179,6 +184,7 @@ test('recupera el pesaje de ALCOVEN al recargar y al volver a abrir una pestaña
   await context.route('**/api/auth/me', route => route.fulfill({ json: { usuario: {
     ...USUARIOS.superadmin,
     rol: route.request().headers().authorization === 'Bearer delegado-sintetico' ? 'superadmin' : 'administracion',
+    puedeVolverAlPanelGeneral: route.request().headers().authorization === 'Bearer delegado-sintetico',
   } } }));
 
   await abrir(page, '/sucursal');

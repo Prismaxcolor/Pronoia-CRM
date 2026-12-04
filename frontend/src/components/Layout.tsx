@@ -25,6 +25,8 @@ function Layout() {
   const { pathname } = useLocation();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const { usuario } = useAuth();
+  const puedeVolverAlPanelGeneral = Boolean(operacionGalpon && usuario?.puedeVolverAlPanelGeneral);
+  const mostrarOperacionActiva = esGalpon && (!operacionGalpon?.alcoven || puedeVolverAlPanelGeneral);
   const llavesPendientes = useSolicitudesLlavePendientes(usuario?.rol === 'superadmin' && !operacionGalpon);
   const [galpon, setGalpon] = useState<string | null>(null);
   const usuarioId = usuario?.id;
@@ -87,11 +89,11 @@ function Layout() {
             </>
           )}
         </header>
-        {esGalpon && <section aria-label="Operación activa" className="flex items-center justify-between border-b border-border bg-brand-600 px-4 py-2 text-sm font-semibold text-white">
+        {mostrarOperacionActiva && <section aria-label="Operación activa" className="flex items-center justify-between border-b border-border bg-brand-600 px-4 py-2 text-sm font-semibold text-white">
           {operacionGalpon?.alcoven ? (
             <img src="/isotipo-alcoven-transparente.png" alt={nombreOperacion} className="size-6 rounded" />
           ) : <span>{galpon ?? 'Galpón con administración propia'}</span>}
-          {operacionGalpon && usuario?.puedeVolverAlPanelGeneral && (
+          {puedeVolverAlPanelGeneral && (
             <a href="/inventario-legacy?pestana=almacenes" className="underline">Volver al panel general</a>
           )}
         </section>}
