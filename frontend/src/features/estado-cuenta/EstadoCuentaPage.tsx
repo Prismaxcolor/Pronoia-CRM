@@ -309,6 +309,7 @@ function EstadoCuentaPage({ tipo }: Props) {
           tipoEntidad={tipo}
           entidadId={estado.entidad.id}
           nombreEntidad={estado.entidad.nombre}
+          saldoActual={estado.saldoActual ?? estado.totales.saldo}
           onClose={() => setPagoAbierto(false)}
           onRegistrado={handlePagoRegistrado}
         />

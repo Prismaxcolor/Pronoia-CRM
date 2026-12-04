@@ -48,11 +48,12 @@ function consulta(tabla: string) {
   if (estado.tablaQueLanza === tabla) throw new Error(`BD caída (${tabla})`);
   const filtros: Array<(f: Fila) => boolean> = [];
   let cambios: Fila | null = null;
+  let rango: [number, number] | null = null;
   const filas = () => {
     const encontradas = (estado.tablas[tabla] ?? []).filter(f => filtros.every(p => p(f)));
     // update(...) aplica de verdad el cambio al ejecutarse (como la BD), una sola vez.
     if (cambios) { for (const f of encontradas) Object.assign(f, cambios); cambios = null; }
-    return encontradas;
+    return rango ? encontradas.slice(rango[0], rango[1] + 1) : encontradas;
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const b: any = {
@@ -60,6 +61,7 @@ function consulta(tabla: string) {
     eq: (col: string, valor: unknown) => { filtros.push(f => f[col] === valor); return b; },
     in: (col: string, valores: unknown[]) => { filtros.push(f => valores.includes(f[col])); return b; },
     neq: () => b, not: () => b, or: () => b, is: () => b, gte: () => b, lte: () => b, order: () => b, limit: () => b,
+    range: (desde: number, hasta: number) => { rango = [desde, hasta]; return b; },
     update: (valores: Fila) => { estado.updates.push({ tabla, valores }); cambios = valores; return b; },
     insert: () => b,
     maybeSingle: async () => ({ data: filas()[0] ?? null, error: null }),

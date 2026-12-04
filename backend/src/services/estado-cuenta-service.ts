@@ -19,6 +19,7 @@ import { categoriasParaNotas, leerConCategoria } from './categoria-nota-service.
 import { diaNegocio, inicioDiaNegocio, finDiaNegocio } from '../utils/fecha-negocio.js';
 import { sinTextoCombinado } from '../utils/descripcion-pago.js';
 import { esColumnaInexistente } from '../utils/migracion-pendiente.js';
+import { saldoFactura, tieneSaldoPendiente, derivarEstadoFactura, type EstadoFacturaGuardado } from '../utils/estado-factura.js';
 
 export type TipoEntidad = 'proveedor' | 'cliente';
 type EntidadEstadoCuenta = { id: string; tipo: TipoEntidad; nombre: string; imagenUrl?: string | null };
@@ -49,6 +50,7 @@ export interface EntradaEstadoCuenta {
   notaId?: string;
   /** Solo facturas: id para abrir el detalle. Ausente para pagos/notas. */
   facturaId?: string;
+  facturaPendiente?: number;
   /** Solo pagos/adelantos: id para abrir el comprobante imprimible — es el
    *  grupo_id de la operación, o el id del movimiento si es una fila legacy
    *  sin grupo_id (mismo criterio que agruparPagos). Ausente para facturas/notas. */
@@ -103,7 +105,7 @@ function soloFecha(valor: string): string {
 
 // ---- núcleo puro (testeable sin BD) ----------------------------------------
 
-export interface FacturaCruda { id: string; total: number; descripcion: string | null; fecha: string; codigo?: string | null }
+export interface FacturaCruda { id: string; total: number; descripcion: string | null; fecha: string; codigo?: string | null; pendiente?: number }
 
 /** `fecha` de una factura es su created_at (instante): la hora solo aplica si trae parte horaria. */
 const instanteSiTrae = (valor: string | null | undefined): string | null => (valor && valor.length > 10 ? valor : null);
@@ -256,6 +258,7 @@ export function construirEstadoCuenta(
       cargo: Number(f.total),
       abono: 0,
       facturaId: f.id,
+      ...(f.pendiente !== undefined ? { facturaPendiente: f.pendiente } : {}),
     });
   }
   for (const p of pagos) {
@@ -358,34 +361,46 @@ export async function obtenerEstadoCuenta(
   if (esProveedor && !(await proveedorVisible(id))) return null; // proveedor oculto: igual que si no existiera
 
   // Las facturas anuladas (ticket corregido con llave de edición) no son deuda: no entran al estado de cuenta.
-  let qFacturas = supabaseAdmin.from(tablaFacturas).select('id, numero, total, descripcion, created_at').eq(columnaEntidad, id).neq('estado', 'anulada');
-  if (desde) qFacturas = qFacturas.gte('created_at', inicioDiaNegocio(desde));
-  if (hasta) qFacturas = qFacturas.lte('created_at', finDiaNegocio(hasta));
-  const { data: facturasData } = await qFacturas;
-  const facturas: FacturaCruda[] = ((facturasData as Array<{ id: string; numero: number | null; total: number; descripcion: string | null; created_at: string }> | null) ?? [])
-    .map(f => ({
+  const columnasFactura = 'id, numero, total, descripcion, created_at';
+  const facturasData = await leerPaginado<{
+    id: string; numero: number | null; total: number; descripcion: string | null; created_at: string;
+    estado?: EstadoFacturaGuardado; monto_pagado?: number | null;
+  }>((inicio, fin) => {
+    let consulta = supabaseAdmin.from(tablaFacturas)
+      .select(esProveedor ? `${columnasFactura}, estado, monto_pagado` : columnasFactura)
+      .eq(columnaEntidad, id).neq('estado', 'anulada');
+    if (desde) consulta = consulta.gte('created_at', inicioDiaNegocio(desde));
+    if (hasta) consulta = consulta.lte('created_at', finDiaNegocio(hasta));
+    return consulta.order('id').range(inicio, fin);
+  });
+  const facturas: FacturaCruda[] = facturasData.map(f => {
+    const montos = { total: Number(f.total), montoPagado: Number(f.monto_pagado ?? 0) };
+    const pendiente = f.estado && tieneSaldoPendiente(derivarEstadoFactura({ ...montos, estado: f.estado }))
+      ? saldoFactura(montos) : 0;
+    return {
       id: f.id,
       total: f.total,
       descripcion: f.descripcion,
       fecha: f.created_at,
       codigo: f.numero != null ? formatCodigo(tipoEntidad, f.numero) : null,
-    }));
+      ...(esProveedor ? { pendiente } : {}),
+    };
+  });
 
-  let qPagos = supabaseAdmin
-    .from('movimientos')
-    .select('id, monto, monto_usd, descripcion, referencia, fecha, subtipo, numero, grupo_id, creado_en, banca_origen_id, comprobantes')
-    .eq(columnaEntidad, id)
-    .eq('tipo', tipoMovAbono)
-    .eq('anulado', false);
-  if (desde) qPagos = qPagos.gte('fecha', desde);
-  if (hasta) qPagos = qPagos.lte('fecha', hasta);
-  const { data: pagosData } = await qPagos;
-  const pagosCrudos: PagoCrudo[] = ((pagosData as Array<{
+  const pagosData = await leerPaginado<{
     id: string; monto: number; monto_usd: number | null; descripcion: string | null;
     referencia: string | null; fecha: string; subtipo: 'pago' | 'adelanto' | 'cobro' | 'anticipo' | null;
     numero: number | null; grupo_id: string | null; creado_en?: string | null; banca_origen_id?: string | null;
     comprobantes?: string[] | null;
-  }> | null) ?? [])
+  }>((inicio, fin) => {
+    let consulta = supabaseAdmin.from('movimientos')
+      .select('id, monto, monto_usd, descripcion, referencia, fecha, subtipo, numero, grupo_id, creado_en, banca_origen_id, comprobantes')
+      .eq(columnaEntidad, id).eq('tipo', tipoMovAbono).eq('anulado', false);
+    if (desde) consulta = consulta.gte('fecha', desde);
+    if (hasta) consulta = consulta.lte('fecha', hasta);
+    return consulta.order('id').range(inicio, fin);
+  });
+  const pagosCrudos: PagoCrudo[] = pagosData
     // El estado de cuenta se lleva en USD (facturas_compra/venta.total está en USD).
     // monto_usd es el equivalente correcto cuando el pago salió de una banca en
     // otra moneda (ej. Bs); si no está presente, el movimiento ya estaba en USD.
@@ -413,17 +428,19 @@ export async function obtenerEstadoCuenta(
   // leen con la misma forma acá — solo cambia tabla/columna/tabla-de-facturas.
   const tablaNotas = esProveedor ? 'notas_ajuste_proveedor' : 'notas_ajuste_cliente';
 
-  const { data: notasData } = await leerConCategoria(columnas => {
-    let qNotas = supabaseAdmin.from(tablaNotas).select(columnas).eq(columnaEntidad, id);
-    if (desde) qNotas = qNotas.gte('fecha', desde);
-    if (hasta) qNotas = qNotas.lte('fecha', hasta);
-    return qNotas;
-  }, 'id, tipo, monto, motivo, anulada, pagada, fecha, numero, factura_id, created_at');
-  const notasCrudas = (notasData as Array<{
+  const notasCrudas = await leerPaginado<{
     id: string; tipo: 'credito' | 'debito'; monto: number; motivo: string; anulada: boolean;
     pagada: boolean; fecha: string; numero: number | null; factura_id: string | null; created_at?: string | null;
     categoria_id?: string | null;
-  }> | null) ?? [];
+  }>(async (inicio, fin) => {
+    const { data, error } = await leerConCategoria(columnas => {
+      let qNotas = supabaseAdmin.from(tablaNotas).select(columnas).eq(columnaEntidad, id);
+      if (desde) qNotas = qNotas.gte('fecha', desde);
+      if (hasta) qNotas = qNotas.lte('fecha', hasta);
+      return qNotas.order('id').range(inicio, fin);
+    }, 'id, tipo, monto, motivo, anulada, pagada, fecha, numero, factura_id, created_at');
+    return { data, error: error ? { code: error.code, message: error.message ?? 'No se pudieron leer las notas de ajuste.' } : null };
+  });
 
   // Selects planos, no embedding anidado de PostgREST — mismo estilo que
   // nota-ajuste-service.ts: se resuelve el código de cada factura asociada

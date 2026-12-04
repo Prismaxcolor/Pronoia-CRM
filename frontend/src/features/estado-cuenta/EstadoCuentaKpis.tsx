@@ -48,9 +48,9 @@ function EstadoCuentaKpis({ tipo, kpis, conFiltroFechas, saldoActual }: Props) {
         comparacion={null}
       />
       <TarjetaKpi
-        titulo={conFiltroFechas ? 'Saldo del periodo' : 'Saldo'}
+        titulo={conFiltroFechas ? 'Saldo del periodo' : esProveedor ? 'Saldo actual' : 'Saldo'}
         icono={<Scale size={16} />}
-        ayuda={`Facturas menos pagos y adelantos, en USD. ${esProveedor ? 'Positivo: le debemos al proveedor. Negativo: el proveedor nos debe (se le pagó de más).' : 'Positivo: el cliente nos debe. Negativo: le debemos al cliente (pagó o anticipó de más).'} Es el total de la cuenta: no indica qué facturas están pagadas.`}
+        ayuda={`Facturas y notas de débito menos ${esProveedor ? 'pagos y adelantos' : 'cobros y anticipos'} y notas de crédito, en USD. ${esProveedor ? 'Positivo: le debemos al proveedor. Negativo: tenemos saldo a favor.' : 'Positivo: el cliente nos debe. Negativo: le debemos al cliente (pagó o anticipó de más).'}`}
         valor={formatearUsdDecimales(kpis.saldo, 2)}
         subtitulo={textoLectura(tipo, kpis.saldo)}
         comparacion={null}

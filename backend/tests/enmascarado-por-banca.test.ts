@@ -154,4 +154,25 @@ describe('obtenerEstadoCuenta con cuentas restringidas', () => {
     expect(sinRango?.periodo).toBeUndefined();
     expect(sinRango?.saldoActual).toBe(sinRango?.totales.saldo);
   });
+
+  it('incluye todas las páginas en el saldo y expone el monto pendiente de cada factura', async () => {
+    estado.tablas.facturas_compra = Array.from({ length: 1001 }, (_, i) => ({
+      id: `factura-${i}`, proveedor_id: PROV, total: 1, estado: 'emitida', monto_pagado: 0, created_at: '2026-10-01',
+    }));
+    estado.tablas.facturas_compra.push({
+      id: 'parcial', proveedor_id: PROV, total: 100, estado: 'emitida', monto_pagado: 30, created_at: '2026-10-01',
+    });
+    estado.tablas.notas_ajuste_proveedor = [
+      { id: 'nd', proveedor_id: PROV, tipo: 'debito', monto: 20, fecha: '2026-10-01' },
+      { id: 'nc', proveedor_id: PROV, tipo: 'credito', monto: 10, fecha: '2026-10-01' },
+    ];
+    estado.tablas.movimientos = [
+      { ...fila('pago', 'bA', 'REF-A', []), monto_usd: 30 },
+      { ...fila('adelanto', 'bA', 'REF-B', []), subtipo: 'adelanto', grupo_id: null, monto_usd: 25 },
+    ];
+    const cuenta = await obtenerEstadoCuenta('proveedor', PROV);
+    expect(cuenta?.totales).toEqual({ facturado: 1121, pagado: 65, saldo: 1056 });
+    expect(cuenta?.saldoActual).toBe(1056);
+    expect(cuenta?.entradas.find(e => e.facturaId === 'parcial')?.facturaPendiente).toBe(70);
+  });
 });

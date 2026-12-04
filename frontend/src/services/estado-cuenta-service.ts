@@ -30,6 +30,8 @@ export interface EntradaEstadoCuenta {
   notaDisponible?: number;
   /** Solo facturas: id para abrir el detalle. Ausente para pagos/notas. */
   facturaId?: string;
+  /** USD pendiente de aplicación en una factura de compra. */
+  facturaPendiente?: number;
   /** Solo pagos/adelantos: id para abrir el comprobante imprimible. Ausente para facturas/notas. */
   pagoId?: string;
   /** Solo adelantos: cuánto ya se aplicó a facturas (dato interno de saldos; no se muestra en el estado de cuenta). */
@@ -55,6 +57,12 @@ export interface EstadoCuenta {
   saldoActual: number;
   /** Rango consultado; ausente si se pidió todo el historial. */
   periodo?: { desde: string | null; hasta: string | null };
+  datosCruceIncompletos?: true;
+}
+
+/** Consulta el historial completo sin usar la caché para iniciar un pago. */
+export function obtenerCuentaParaPago(id: string): Promise<EstadoCuenta> {
+  return apiFetch<EstadoCuenta>(`/api/proveedores/${id}/estado-cuenta`);
 }
 
 /** Manda el estado de cuenta (PDF, versión externa) al Telegram de la entidad. Devuelve el mensaje de error si no se pudo. */
