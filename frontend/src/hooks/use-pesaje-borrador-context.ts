@@ -39,7 +39,7 @@ export interface PesajeBorradorContextType {
   /** true mientras un borrador restaurado espera validarse contra los catálogos vigentes
    *  (ids de tara, lote, material, almacén… que pudieron dejar de existir). */
   saneoPendiente: boolean;
-  /** Mensaje de lo que se reseteó al validar el borrador restaurado (null si nada). */
+  /** Aviso sobre selecciones que no aparecen en los catálogos cargados. */
   avisoSaneo: string | null;
   /** La pantalla llama esto tras validar el borrador; el mensaje se muestra junto al aviso. */
   finalizarSaneo: (mensaje: string | null) => void;
@@ -57,7 +57,9 @@ export interface PesajeBorradorContextType {
   setObservaciones: Dispatch<SetStateAction<string>>;
   setVehiculo: Dispatch<SetStateAction<string>>;
   /** Vuelve el borrador a su estado inicial — se llama tras guardar con éxito. */
-  limpiarBorrador: () => void;
+  limpiarBorrador: (guardado: PesajeBorrador) => void;
+  guardarBorradorLocal: () => Promise<boolean>;
+  tieneBorrador: boolean;
 }
 
 export const PesajeBorradorContext = createContext<PesajeBorradorContextType | null>(null);

@@ -1,20 +1,22 @@
-/** Guardado de pesajes/traslados con respaldo sin conexión. Con red todo es como siempre (se sube y se
- *  envía), pero con un `clientRequestId` generado ANTES del primer intento: si el envío se corta tras
- *  llegar al servidor, el reintento no duplica. Sin red (o si el envío falla por red) la operación se
- *  guarda en el teléfono y se envía sola al volver la señal. */
+/** Pesajes y traslados con guardado local previo al envío cuando el modo sin conexión está habilitado. */
 import { subirFotosLocal, type FotoLocal } from '../../lib/foto-picker';
 import { subirFotoTicket } from '../../services/storage-service';
 import {
-  crearGuardadorFotosLocal, encolarOperacion, modoGuardadoActual, nuevoIdOperacion,
+  crearGuardadorFotosLocal, encolarOperacion, nuevoIdOperacion,
   sePuedeEncolarTrasFallo, type GuardadorFotosLocal,
 } from '../../lib/offline/cola-guardado';
-import type { OperacionCola } from '../../lib/offline/cola';
+import { colaDisponible, procesarCola, type OperacionCola } from '../../lib/offline/cola';
+import { estaOnline } from '../../lib/offline/conexion';
+import { offlineHabilitado } from '../../lib/offline/sesion';
+import { getToken } from '../../services/api-client';
+import { usuarioDeToken } from '../../lib/offline/cola-red';
 
 export interface EnvioPesaje {
   id: string;
   modo: 'cola' | 'enlinea';
   guardador?: GuardadorFotosLocal;
   capturadoEn: string;
+  usuarioId: string | null;
   /** Sube las fotos (en línea) o las guarda en el teléfono (sin red); devuelve URLs o referencias locales. */
   subirFotos(fotos: FotoLocal[]): Promise<string[] | null>;
 }
@@ -22,12 +24,13 @@ export interface EnvioPesaje {
 /** `idPrevio`: el id de un intento anterior de este mismo formulario (se conserva hasta guardar con éxito). */
 export function iniciarEnvio(idPrevio: string | null): EnvioPesaje {
   const id = idPrevio ?? nuevoIdOperacion();
-  const modo = modoGuardadoActual();
+  const modo = offlineHabilitado() && colaDisponible() ? 'cola' : 'enlinea';
   const guardador = modo === 'cola' ? crearGuardadorFotosLocal(id) : undefined;
   const subir = guardador ? guardador.subir : subirFotoTicket;
   return {
     id, modo, guardador,
     capturadoEn: new Date().toISOString(),
+    usuarioId: usuarioDeToken(getToken()),
     subirFotos: fotos => subirFotosLocal(fotos, subir),
   };
 }
@@ -51,12 +54,18 @@ export interface DatosEnvio<P extends object, T> {
 
 export async function enviarOEncolar<P extends object, T>(d: DatosEnvio<P, T>): Promise<ResultadoEnvio<T>> {
   const { envio } = d;
+  if (!envio.usuarioId || envio.usuarioId !== usuarioDeToken(getToken())) {
+    await envio.guardador?.descartar();
+    return { tipo: 'error', mensaje: 'La sesión cambió durante el guardado. Vuelve a abrir el pesaje con tu cuenta.' };
+  }
   const encolar = async (): Promise<ResultadoEnvio<T>> => {
     const r = await encolarOperacion({
       id: envio.id, tipo: d.tipo, endpoint: d.endpoint, metodo: d.metodo ?? 'POST',
       payload: d.payload, descripcion: d.descripcion, capturadoEn: envio.capturadoEn, guardador: envio.guardador,
     });
-    return r.ok ? { tipo: 'encolado', op: r.op } : { tipo: 'error', mensaje: r.error };
+    if (!r.ok) return { tipo: 'error', mensaje: r.error };
+    if (estaOnline()) void procesarCola().catch(() => undefined);
+    return { tipo: 'encolado', op: r.op };
   };
 
   if (envio.modo === 'cola') return encolar();

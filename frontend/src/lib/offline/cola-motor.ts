@@ -95,9 +95,13 @@ export function crearMotorCola(deps: DepsMotor) {
     if (excesivo) throw new Error(`No se pudo guardar la operación: ${excesivo}.`);
     escrituras += 1;
     try {
+      const usuarioId = deps.usuarioActual() ?? undefined;
       const id = nueva.id ?? deps.nuevoId();
       const existente = normalizarOperacion(await deps.almacen.obtener(id));
-      if (existente) return existente;
+      if (existente) {
+        if (existente.usuarioId !== usuarioId) throw new Error('La operación pertenece a otra sesión.');
+        return existente;
+      }
       const ahora = deps.ahora();
       const op: OperacionCola = {
         v: VERSION_COLA,
@@ -110,7 +114,7 @@ export function crearMotorCola(deps: DepsMotor) {
         dependeDe: nueva.dependeDe,
         descripcion: nueva.descripcion,
         codigoProvisional: nueva.codigoProvisional ?? `PEND-${deps.siguienteNumero()}`,
-        usuarioId: deps.usuarioActual() ?? undefined,
+        usuarioId,
         estado: 'pendiente',
         capturadoEn: nueva.capturadoEn ?? new Date(ahora).toISOString(),
         creadoEn: ahora,
@@ -205,8 +209,9 @@ export function crearMotorCola(deps: DepsMotor) {
     for (const foto of op.fotos) {
       if (foto.url) continue;
       const archivo = deps.fotos ? await leerImagen(deps.fotos, foto.clave, foto.id) : null;
+      if (!esDelUsuarioActual(actual)) return { op: actual, fallo: 'sesion' };
       if (!archivo) {
-        await marcarRechazo(actual, 0, 'Falta una foto guardada en el teléfono. Descarta la operación y vuelve a registrarla.');
+        await marcarRechazo(actual, 0, 'No se pudo leer una foto de este dispositivo. Reintenta desde Pendientes de envío.');
         return { op: actual, fallo: 'rechazada' };
       }
       let resultado: ResultadoSubida;
@@ -278,6 +283,7 @@ export function crearMotorCola(deps: DepsMotor) {
 
     let respuesta: RespuestaHttp;
     try {
+      if (!esDelUsuarioActual(conFotos)) return 'sesion';
       respuesta = await deps.enviar({ tipo: conFotos.tipo, metodo: conFotos.metodo, endpoint: peticion.endpoint, payload });
     } catch (e) {
       await marcarFallo(conFotos, `Sin conexión: ${textoError(e)}`);
@@ -333,7 +339,8 @@ export function crearMotorCola(deps: DepsMotor) {
       try {
         resultado = await enviarUna(vigente);
       } catch (e) {
-        await marcarFallo(vigente, textoError(e));
+        const guardada = normalizarOperacion(await deps.almacen.obtener(vigente.id));
+        if (guardada) await marcarFallo(guardada, textoError(e));
         resultado = 'reintentar';
       }
       emitir();

@@ -2,6 +2,15 @@ const DIMENSION_MAXIMA = 1600;
 const CALIDAD_JPEG = 0.75;
 /** Bajo este tamaño no vale la pena comprimir — ya es chica. */
 const TAMANO_MINIMO_PARA_COMPRIMIR = 300 * 1024;
+const compresiones = new WeakMap<File, Promise<File>>();
+
+export function comprimirImagen(file: File): Promise<File> {
+  const previa = compresiones.get(file);
+  if (previa) return previa;
+  const resultado = comprimir(file);
+  compresiones.set(file, resultado);
+  return resultado;
+}
 
 /**
  * Redimensiona y recomprime una foto en el navegador antes de subirla. Las
@@ -12,7 +21,7 @@ const TAMANO_MINIMO_PARA_COMPRIMIR = 300 * 1024;
  * resultado no queda más chico, se devuelve el archivo original — nunca
  * bloquea la subida por un error de compresión.
  */
-export async function comprimirImagen(file: File): Promise<File> {
+async function comprimir(file: File): Promise<File> {
   if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
   if (file.size <= TAMANO_MINIMO_PARA_COMPRIMIR) return file;
 
@@ -26,9 +35,12 @@ export async function comprimirImagen(file: File): Promise<File> {
     canvas.width = ancho;
     canvas.height = alto;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return file;
-    ctx.drawImage(bitmap, 0, 0, ancho, alto);
-    bitmap.close();
+    try {
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, ancho, alto);
+    } finally {
+      bitmap.close();
+    }
 
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', CALIDAD_JPEG));
     if (!blob || blob.size >= file.size) return file;

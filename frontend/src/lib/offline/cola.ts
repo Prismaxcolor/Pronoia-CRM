@@ -120,7 +120,7 @@ function idCreado(resultado: unknown): string | null {
   return typeof id === 'string' ? id : null;
 }
 
-function manejadorBase(): ManejadorTipo {
+function manejadorBase(exigirDocumento = false): ManejadorTipo {
   return {
     async preparar(op) {
       if (!op.endpoint.includes(MARCADOR_DEPENDENCIA)) return undefined;
@@ -129,6 +129,7 @@ function manejadorBase(): ManejadorTipo {
       return { endpoint: op.endpoint.replace(MARCADOR_DEPENDENCIA, id) };
     },
     async alExito(op, respuesta) {
+      if (exigirDocumento && !idCreado(respuesta)) throw new Error('El servidor aún no confirmó el documento.');
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent(EVENTO_OPERACION_ENVIADA, { detail: { op, respuesta } }));
       }
@@ -139,7 +140,7 @@ function manejadorBase(): ManejadorTipo {
 export const TIPOS_PESAJE = ['ticket_pesaje', 'ticket_completar', 'traslado', 'traslado_completar'] as const;
 
 function registrarTiposDePesaje(m: MotorCola): void {
-  for (const tipo of TIPOS_PESAJE) m.registrarTipoOperacion(tipo, manejadorBase());
+  for (const tipo of TIPOS_PESAJE) m.registrarTipoOperacion(tipo, manejadorBase(true));
 }
 
 // ---- API del contrato --------------------------------------------------------------------

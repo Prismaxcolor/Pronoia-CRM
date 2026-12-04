@@ -1,10 +1,10 @@
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { filaVacia, filasDesdeBorrador, type MaterialFila, type FotoMaterial } from '../features/pesaje/material-fila';
 import { pesajeGlobalVacio, pesajesDesdeBorrador, type PesajeGlobalFila } from '../features/pesaje/pesaje-global-fila';
 import { lotesTrasladoDesdeBorrador, type LoteTrasladoFila } from '../features/pesaje/lote-traslado-fila';
 import { revocarFotos, revocarFotosDeFilas } from '../features/pesaje/fotos-preview';
 import { useRevocarFotosAlDesmontar } from '../features/pesaje/use-revocar-fotos';
-import { difiereEstado } from '../lib/borrador';
+import { difiereEstado, TTL_ALTA_BORRADOR_MS } from '../lib/borrador';
 import { fechaRestaurable } from '../lib/borrador-vigentes';
 import { useAuth } from './use-auth-context';
 import { useBorradorPersistente } from './use-borrador-persistente';
@@ -116,6 +116,8 @@ function PesajeBorradorEstado({ children }: { children: ReactNode }) {
     tipo, entidadId, almacenOrigenId, almacenDestinoId, fecha,
     pesajesGlobales, pesajeExterior, devolucion, fotosDevolucion, materiales, observaciones, vehiculo, loteFilas,
   };
+  const borradorActual = useRef(borrador);
+  useLayoutEffect(() => { borradorActual.current = borrador; });
 
   const aplicarBorradorGuardado = (d: Partial<PesajeBorrador>) => {
     const base = borradorInicial();
@@ -137,18 +139,22 @@ function PesajeBorradorEstado({ children }: { children: ReactNode }) {
     setSaneoPendiente(true);
   };
 
+  const tieneBorrador = difiereEstado(borrador, borradorInicial());
   const persistente = useBorradorPersistente<PesajeBorrador>({
     formulario: 'pesaje-nuevo',
     recuperarDePestana: true,
+    guardadoInmediato: true,
+    ttlMs: TTL_ALTA_BORRADOR_MS,
     version: VERSION_BORRADOR_PESAJE,
     estado: borrador,
-    hayCambios: difiereEstado(borrador, borradorInicial()),
+    hayCambios: tieneBorrador,
     aplicar: aplicarBorradorGuardado,
     restablecer: aplicarInicial,
   });
 
   /** Vuelve el borrador a su estado inicial y borra la copia guardada — se llama tras guardar con éxito. */
-  const limpiarBorrador = () => {
+  const limpiarBorrador = (guardado: PesajeBorrador) => {
+    if (difiereEstado(borradorActual.current, guardado)) return;
     persistente.limpiar();
     setSaneoPendiente(false);
     setAvisoSaneo(null);
@@ -162,6 +168,8 @@ function PesajeBorradorEstado({ children }: { children: ReactNode }) {
       setPesajesGlobales, setPesajeExterior, setDevolucion, setFotosDevolucion, setMateriales, setObservaciones, setVehiculo,
       setLoteFilas,
       limpiarBorrador,
+      guardarBorradorLocal: persistente.guardarCompleto,
+      tieneBorrador,
       avisoRestauracion: persistente.aviso,
       descartarBorradorRestaurado: () => { persistente.descartar(); setSaneoPendiente(false); setAvisoSaneo(null); },
       saneoPendiente,

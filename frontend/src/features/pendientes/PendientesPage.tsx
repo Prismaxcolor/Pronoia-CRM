@@ -164,7 +164,7 @@ function PendientesPage() {
     <div className="max-w-3xl mx-auto space-y-5">
       <header>
         <h1 className="text-xl font-bold flex items-center gap-2"><CloudUpload className="w-5 h-5" /> Pendientes de envío</h1>
-        <p className="text-sm text-text-secondary">Lo que registraste sin conexión vive en este teléfono y se envía solo cuando vuelve la señal. No se borra por cerrar sesión ni por actualizar la app.</p>
+        <p className="text-sm text-text-secondary">Estas operaciones y sus fotos se guardaron en este dispositivo. Se envían automáticamente cuando hay conexión y se conservan aunque cierres sesión o actualices la app.</p>
       </header>
 
       {pausadaPorSesion && (

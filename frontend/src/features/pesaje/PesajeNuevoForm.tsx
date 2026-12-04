@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useToast } from '../../hooks/use-toast-context';
 import { Loader2 } from 'lucide-react';
 import type { TicketPesaje } from '@shared/types/index.js';
 import type { PesajeBorradorContextType } from '../../hooks/use-pesaje-borrador-context';
@@ -35,6 +36,11 @@ interface Props {
 /** Formulario "Nuevo pesaje": compra, venta o traslado entre almacenes. */
 function PesajeNuevoForm(p: Props) {
   const { datos, ctx, filas, sel, guardado } = p;
+  const toast = useToast();
+  const guardarBorrador = async () => {
+    if (await ctx.guardarBorradorLocal()) toast.exito('Borrador guardado en este dispositivo.');
+    else toast.advertencia('El dispositivo aún no confirmó el borrador completo. Mantén abierta esta pantalla y vuelve a intentar.');
+  };
   const { tipo, entidadId, almacenOrigenId, almacenDestinoId, fecha, pesajesGlobales, pesajeExterior, devolucion, fotosDevolucion, materiales, observaciones, vehiculo, loteFilas } = ctx.borrador;
   const almacenPredeterminado = datos.almacenes.find(a => a.esPredeterminado);
 
@@ -48,7 +54,8 @@ function PesajeNuevoForm(p: Props) {
   const lotesEnOrigen = useMemo(() => lotesConStockEnAlmacen(datos.lotes, almacenOrigenId), [datos.lotes, almacenOrigenId]);
 
   return (
-    <form onSubmit={guardado.handleSubmit} className="bg-surface rounded-xl border border-border p-5 space-y-4 h-fit">
+    <form onSubmit={guardado.handleSubmit} aria-busy={guardado.guardando} className="bg-surface rounded-xl border border-border p-5 h-fit">
+      <fieldset disabled={guardado.guardando} className="space-y-4">
       <AvisoBorrador formulario="pesaje" aviso={ctx.avisoRestauracion} onDescartar={ctx.descartarBorradorRestaurado} onCerrar={ctx.cerrarAvisoRestauracion} />
       {ctx.avisoSaneo && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">{ctx.avisoSaneo}</p>}
       <ToggleTipoOperacion tipo={tipo} setTipo={ctx.setTipo} setEntidadId={ctx.setEntidadId} setPesajeExterior={ctx.setPesajeExterior} />
@@ -106,6 +113,13 @@ function PesajeNuevoForm(p: Props) {
 
       {guardado.error && <p className="text-red-500 text-sm">{guardado.error}</p>}
 
+      {ctx.tieneBorrador && (
+        <button type="button" onClick={() => void guardarBorrador()}
+          className="w-full rounded-lg border border-border py-2.5 text-sm font-medium text-text-secondary hover:bg-surface-hover">
+          Guardar borrador
+        </button>
+      )}
+
       <button type="submit" disabled={guardado.guardando} className="w-full flex items-center justify-center gap-2 py-2.5 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors disabled:opacity-50">
         {guardado.guardando
           ? <><Loader2 size={16} className="animate-spin" /> Guardando...</>
@@ -122,6 +136,7 @@ function PesajeNuevoForm(p: Props) {
           Guardar pesaje global, completar después
         </button>
       )}
+      </fieldset>
     </form>
   );
 }

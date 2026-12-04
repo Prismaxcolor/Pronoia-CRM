@@ -65,7 +65,7 @@ export interface DatosEncolado {
   guardador?: GuardadorFotosLocal;
 }
 
-/** Encola y confirma (leyendo de vuelta). Si falla (cuota llena, IndexedDB bloqueada) NO deja fotos a medias. */
+/** Las fotos se conservan si falla la confirmación: el registro pudo haberse escrito antes del fallo de lectura. */
 export async function encolarOperacion(d: DatosEncolado): Promise<{ ok: true; op: OperacionCola } | { ok: false; error: string }> {
   try {
     const op = await encolar({
@@ -74,7 +74,6 @@ export async function encolarOperacion(d: DatosEncolado): Promise<{ ok: true; op
     });
     return { ok: true, op };
   } catch {
-    await d.guardador?.descartar();
     return { ok: false, error: 'No se pudo guardar en el teléfono (¿sin espacio?). Libera espacio e inténtalo de nuevo; tu formulario sigue intacto.' };
   }
 }

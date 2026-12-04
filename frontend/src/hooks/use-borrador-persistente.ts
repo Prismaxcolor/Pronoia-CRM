@@ -68,6 +68,8 @@ export interface OpcionesBorradorPersistente<T> {
   restaurar?: boolean;
   /** Recupera el borrador de la pestaña si la sesión pasó a recordarse en el dispositivo. */
   recuperarDePestana?: boolean;
+  /** Guarda los campos locales al editar, sin esperar el debounce. */
+  guardadoInmediato?: boolean;
 }
 
 export interface BorradorPersistente {
@@ -77,6 +79,7 @@ export interface BorradorPersistente {
   /** "Descartar" del aviso: borra el borrador y restablece el formulario. */
   descartar: () => void;
   cerrarAviso: () => void;
+  guardarCompleto: () => Promise<boolean>;
 }
 
 let caducadosLimpiados = false;
@@ -254,29 +257,26 @@ export function useBorradorPersistente<T>(opciones: OpcionesBorradorPersistente<
     return r;
   }, [clave, version]);
 
-  // Registro central: antes de actualizar la app se guarda ya (sin debounce) y se espera la
-  // confirmación de escritura del texto y de las fotos. false = algo NO quedó guardado.
-  useEffect(() => {
-    if (!clave) return;
-    const guardarTodoAhora = async (): Promise<boolean> => {
-      if (restaurando.current) return true;
-      const r = guardarAhora(true);
-      if (r === 'grande' || r === 'error' || r === 'serializacion') return false;
-      await colaImagenes.current.catch(() => undefined);
-      const { fotos, hayCambios: cambios } = ultimo.current;
-      if (!cambios || fotos.length === 0) return true;
-      if (!almacenImagenesDelNavegador()) return false;
-      return fotos.every(f => persistidas.current.has(f.id));
-    };
-    return registrarGuardadoPendiente(guardarTodoAhora, () => ultimo.current.hayCambios);
-  }, [clave, guardarAhora]);
+  const guardarCompleto = useCallback(async (): Promise<boolean> => {
+    if (restaurando.current) return false;
+    await colaImagenes.current.catch(() => undefined);
+    const r = guardarAhora(true);
+    const { fotos, hayCambios: cambios } = ultimo.current;
+    return !cambios || (r === 'guardado' && fotos.every(f => persistidas.current.has(f.id)));
+  }, [guardarAhora]);
 
-  // Guardado con debounce en cada cambio del estado.
   useEffect(() => {
     if (!clave) return;
+    return registrarGuardadoPendiente(guardarCompleto, () => ultimo.current.hayCambios);
+  }, [clave, guardarCompleto]);
+
+  const guardadoInmediato = opciones.guardadoInmediato ?? false;
+  useEffect(() => {
+    if (!clave) return;
+    if (guardadoInmediato) { guardarAhora(); return; }
     const t = setTimeout(() => guardarAhora(), DEBOUNCE_BORRADOR_MS);
     return () => clearTimeout(t);
-  }, [clave, huellaActual, hayCambios, guardarAhora]);
+  }, [clave, huellaActual, hayCambios, guardadoInmediato, guardarAhora]);
 
   // Fotos pendientes -> IndexedDB, sin debounce: cuanto antes se escriba el Blob, menos
   // probable es perderlo si el navegador recarga la pestaña (cámara en Android, poca memoria).
@@ -356,5 +356,5 @@ export function useBorradorPersistente<T>(opciones: OpcionesBorradorPersistente<
 
   const cerrarAviso = useCallback(() => setAviso(null), []);
 
-  return { aviso, limpiar, descartar, cerrarAviso };
+  return { aviso, limpiar, descartar, cerrarAviso, guardarCompleto };
 }

@@ -88,7 +88,7 @@ function PesajePage() {
   const guardado = usePesajeGuardado({
     ...ctx.borrador, labelEntidad, sinPesajeGlobal, diferencia,
     productos: datos.productos, taras: datos.taras, almacenes: datos.almacenes,
-    limpiar: ctx.limpiarBorrador, recargarTickets: datos.cargarTickets,
+    limpiar: () => ctx.limpiarBorrador(ctx.borrador), recargarTickets: datos.cargarTickets,
   });
 
   const handleEliminarTicket = async (t: TicketPesaje) => {

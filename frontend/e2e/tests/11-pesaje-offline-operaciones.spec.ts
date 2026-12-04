@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { chromium, devices, type BrowserContext } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
-import { jwtFalso } from '../fixtures/datos';
-import { abrir, contarRegistrosIDB, encolarCompraSinRed, esperarShellOffline, leerColaIndexedDB, modoAvion } from '../support/app';
+import { ID, jwtFalso, TICKETS_INICIALES } from '../fixtures/datos';
+import { abrir, archivoFoto, botonGenerarTicket, contarRegistrosIDB, encolarCompraSinRed, esperarShellOffline, leerColaIndexedDB, llenarCompraConFotos, modoAvion } from '../support/app';
 import { ApiSimulada } from '../support/api-simulada';
 
 const galpon = 'b2341432-dfaa-4ace-8947-dff9a7f5b815';
@@ -12,6 +12,130 @@ const rutaAlcoven = '/galpones/alcoven/' + galpon + '/pesaje';
 const rutaFotosAlcoven = '/api/galpones-compartidos/' + galpon + '/comprobantes';
 const tokenPrincipal = jwtFalso('superadmin');
 const tokenAlcoven = jwtFalso('superadmin', 8 * 3600);
+
+test('con señal aparente confirma el guardado aunque la subida esté detenida y recupera el envío tras recargar', async ({ env }) => {
+  const { page, context, api } = env;
+  const urlFotos = '**/api/uploads/tickets';
+  await abrir(page, '/pesaje');
+  await llenarCompraConFotos(page);
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
+  await expect(page.getByText('Borrador guardado en este dispositivo.')).toBeVisible();
+  let liberarSubida!: () => void;
+  const subidaDetenida = new Promise<void>(resolve => { liberarSubida = resolve; });
+  let inicioSubida = false;
+  await context.route(urlFotos, async route => {
+    inicioSubida = true;
+    await subidaDetenida;
+    await route.abort('failed').catch(() => undefined);
+  });
+  try {
+    await botonGenerarTicket(page).click();
+    await expect(page.getByText(/PEND-\d+: Guardado en el teléfono/)).toBeVisible();
+    await expect(page.getByText('Proveedor *').locator('xpath=..').getByText('— Selecciona —')).toBeVisible();
+    await expect.poll(() => inicioSubida).toBe(true);
+    const [pendiente] = await leerColaIndexedDB(page);
+    expect(pendiente.fotos).toHaveLength(2);
+    expect(api.postsTicket).toHaveLength(0);
+    liberarSubida();
+    await context.unroute(urlFotos);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect.poll(() => api.ticketsCreados.length, { timeout: 30_000 }).toBe(1);
+    await expect.poll(async () => (await leerColaIndexedDB(page)).length).toBe(0);
+    expect(api.postsTicket[0].clientRequestId).toBe(pendiente.id);
+    expect(api.subidas).toBe(2);
+  } finally {
+    liberarSubida();
+  }
+});
+
+test('recupera las selecciones del borrador después de recibir catálogos incompletos', async ({ env }) => {
+  const { page, context } = env;
+  await abrir(page, '/pesaje');
+  await llenarCompraConFotos(page, { pesoGlobal: '125' });
+  await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
+  await expect(page.getByText('Borrador guardado en este dispositivo.')).toBeVisible();
+  await context.route('**/api/proveedores', route => route.fulfill({ json: { proveedores: [] } }));
+  await context.route('**/api/lotes', route => route.fulfill({ json: { lotes: [] } }));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByText(/Algunas selecciones no aparecen/)).toBeVisible();
+  await expect(page.getByPlaceholder('0.000').first()).toHaveValue('125');
+  await expect(page.locator('img[src^="blob:"]')).toHaveCount(2);
+  await context.unroute('**/api/proveedores');
+  await context.unroute('**/api/lotes');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: /Proveedor Uno E2E/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Lote 1 E2E/ })).toBeVisible();
+});
+
+test('cerrar un ticket en proceso conserva su borrador de finalización', async ({ env }) => {
+  const { page, context } = env;
+  await context.route(/\/api\/tickets-pesaje(?:\?|$)/, route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({ json: { tickets: [{ ...TICKETS_INICIALES[0], estado: 'bruto' }] } });
+  });
+  await abrir(page, '/pesaje');
+  await page.getByText('Proveedor *').locator('xpath=..').getByRole('button').click();
+  await page.getByRole('button', { name: /Proveedor Uno E2E/ }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  const notas = page.getByLabel('Notas del pesaje (opcional)');
+  await notas.fill('Detalle pendiente de completar');
+  await page.getByRole('button', { name: 'Cerrar y conservar borrador' }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(notas).toHaveValue('Detalle pendiente de completar');
+});
+
+test('una venta y un pesaje global quedan en cola aunque el servidor siga esperando', async ({ env }) => {
+  const { page, context } = env;
+  await context.route('**/api/uploads/tickets', route => route.abort('failed'));
+  await abrir(page, '/pesaje');
+  await llenarCompraConFotos(page, { tipo: 'venta' });
+  await botonGenerarTicket(page).click();
+  await expect(page.getByText(/PEND-1: Guardado en el teléfono/)).toBeVisible();
+  await page.getByRole('button', { name: /^Compra/ }).click();
+  await llenarCompraConFotos(page, { soloGlobal: true, pesoGlobal: '45' });
+  await page.getByRole('button', { name: 'Guardar pesaje global, completar después' }).click();
+  await expect(page.getByText(/PEND-2: Guardado en el teléfono/)).toBeVisible();
+  const cola = await leerColaIndexedDB(page);
+  expect(cola).toEqual(expect.arrayContaining([
+    expect.objectContaining({ payload: expect.objectContaining({ tipo: 'venta', estado: 'completo' }), fotos: expect.any(Array) }),
+    expect.objectContaining({ payload: expect.objectContaining({ tipo: 'compra', estado: 'bruto', pesoGlobal: 45 }), fotos: [expect.any(Object)] }),
+  ]));
+});
+
+test('el traslado y la recepción guardan sus fotos en cola mientras la subida falla', async ({ env }) => {
+  const { page, context } = env;
+  const id = 'be93baa1-a105-4943-bff2-d947fd4506fa';
+  await context.route('**/api/uploads/tickets', route => route.abort('failed'));
+  await context.route('**/api/traslados', route => route.fulfill({ json: { traslados: [{
+    id, codigo: 'Traslado-0042', numero: 42, estado: 'pendiente', createdAt: new Date().toISOString(),
+    almacenOrigenId: ID.almacen1, almacenDestinoId: ID.almacen2, pesoNetoEnviado: 35, fotos: [],
+    materiales: [{ id: ID.producto1, productoId: ID.producto1, nombreProducto: 'Chatarra E2E', pesoBruto: 35, tara: 0, pesoNeto: 35, fotos: [] }],
+  }] } }));
+  await abrir(page, '/pesaje');
+  await page.getByRole('button', { name: /^Traslado/ }).click();
+  await page.getByText('Almacén origen *').locator('xpath=..').getByRole('button').click();
+  await page.getByRole('button', { name: /Almacen Principal E2E/ }).click();
+  await page.getByText('Almacén destino *').locator('xpath=..').getByRole('button').click();
+  await page.getByRole('button', { name: /Almacen Secundario E2E/ }).click();
+  const material = page.getByText('Material 1', { exact: true }).locator('xpath=ancestor::div[contains(@class,"border")][1]');
+  await material.getByText('Material *').locator('xpath=..').getByRole('button').click();
+  await page.getByRole('button', { name: /Chatarra E2E/ }).click();
+  await material.getByPlaceholder('0.00').last().fill('35');
+  await material.locator('input[type=file]:not([capture])').setInputFiles(archivoFoto('traslado.png'));
+  await page.getByRole('button', { name: 'Generar traslado' }).click();
+  await expect(page.getByText(/PEND-1: Guardado en el teléfono/)).toBeVisible();
+  await page.getByRole('button', { name: /^Tickets/ }).click();
+  await page.getByRole('button', { name: 'Recepcionar', exact: true }).click();
+  const recepcion = page.getByRole('dialog');
+  await recepcion.locator('input[type=file]:not([capture])').setInputFiles(archivoFoto('recepcion.png'));
+  await recepcion.getByRole('button', { name: 'Confirmar recepción' }).click();
+  await expect(page.getByText(/Recepción de Traslado-0042: Guardado en el teléfono/)).toBeVisible();
+  const cola = await leerColaIndexedDB(page);
+  expect(cola.map(op => [op.tipo, op.endpoint])).toEqual([
+    ['traslado', '/api/traslados'], ['traslado_completar', `/api/traslados/${id}/completar`],
+  ]);
+  expect(cola.every(op => Array.isArray(op.fotos) && op.fotos.length === 1)).toBe(true);
+});
 
 test('conserva ambos pesajes con fotos al cerrar el navegador y sincroniza cada uno en su operacion', async ({ baseURL }) => {
   test.setTimeout(100_000);

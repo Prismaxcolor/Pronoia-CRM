@@ -93,22 +93,24 @@ export const usuarioDe = (rol: RolE2E) => USUARIOS[rol];
 
 // --- Formulario de pesaje (compra) -------------------------------------------------------
 
-/** Rellena un pesaje de COMPRA completo con fotos (pesaje global + material). No envia. */
+/** Rellena un pesaje con fotos. No envía. */
 export async function llenarCompraConFotos(
   page: Page,
-  opciones: { pesoGlobal?: string; bruto?: string; tara?: string } = {},
+  opciones: { pesoGlobal?: string; bruto?: string; tara?: string; tipo?: 'compra' | 'venta'; soloGlobal?: boolean } = {},
 ): Promise<void> {
-  const { pesoGlobal = '100', bruto = '90', tara = '2' } = opciones;
+  const { pesoGlobal = '100', bruto = '90', tara = '2', tipo = 'compra', soloGlobal } = opciones;
   await expect(page.getByRole('heading', { name: /Pesaje global/ })).toBeVisible();
 
-  // Proveedor
-  await page.getByText('Proveedor *').locator('xpath=..').getByRole('button').click();
-  await page.getByRole('button', { name: /Proveedor Uno E2E/ }).click();
+  if (tipo === 'venta') await page.getByRole('button', { name: /^Venta/ }).click();
+  const entidad = tipo === 'compra' ? 'Proveedor' : 'Cliente';
+  await page.getByText(`${entidad} *`).locator('xpath=..').getByRole('button').click();
+  await page.getByRole('button', { name: new RegExp(`${entidad} Uno E2E`) }).click();
 
   // Pesaje global: peso + foto
   const globalCard = page.getByText('Pesaje 1', { exact: true }).locator('xpath=ancestor::div[contains(@class,"border")][1]');
   await globalCard.getByPlaceholder('0.000').first().fill(pesoGlobal);
   await globalCard.locator('input[type=file]:not([capture])').first().setInputFiles(archivoFoto('global.png'));
+  if (soloGlobal) return;
 
   // Material
   const materialCard = page.getByText('Material 1', { exact: true }).locator('xpath=ancestor::div[contains(@class,"border")][1]');

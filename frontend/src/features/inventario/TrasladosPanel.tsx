@@ -13,6 +13,7 @@ import {
   formatearFecha, formatearKg, formatearKgDecimales, formatearNumero,
 } from '../../components/ui';
 import { hoyLocal, rangoDeAtajo } from '../../lib/rango-fechas';
+import { EVENTO_OPERACION_ENVIADA, type OperacionCola } from '../../lib/offline/cola';
 import type { EsquemaFiltros } from '../../lib/filtros-url';
 import {
   DIAS_PENDIENTE_ATENCION, alertasTraslados, almacenesDeTraslados, diasDesde, filtrarTraslados, kpisTraslados, resumenMaterialesTraslado,
@@ -52,10 +53,18 @@ function TrasladosPanel() {
   const [aEditar, setAEditar] = useState<Traslado | null>(null);
   const { filtros, cambiar, limpiar } = useFiltrosUrl(ESQUEMA);
 
-  const recargar = () => obtenerTraslados().then(setTraslados).finally(() => setCargando(false));
+  const recargar = useCallback(() => obtenerTraslados().then(setTraslados).finally(() => setCargando(false)), []);
   const cargar = () => { setCargando(true); recargar(); };
 
-  useEffect(() => { recargar(); }, []);
+  useEffect(() => {
+    void recargar();
+    const alEnviar = (evento: Event) => {
+      const tipo = (evento as CustomEvent<{ op: OperacionCola }>).detail?.op.tipo;
+      if (tipo === 'traslado' || tipo === 'traslado_completar') void recargar();
+    };
+    window.addEventListener(EVENTO_OPERACION_ENVIADA, alEnviar);
+    return () => window.removeEventListener(EVENTO_OPERACION_ENVIADA, alEnviar);
+  }, [recargar]);
   useEffect(() => { obtenerConfigLlaves().then(cfg => setRequiereLlave(cfg.requiereLlave)); }, []);
 
   const hoy = useMemo(() => new Date(), []);

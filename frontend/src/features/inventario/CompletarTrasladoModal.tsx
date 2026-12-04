@@ -5,6 +5,7 @@ import { X, Loader2, ImagePlus, Camera } from 'lucide-react';
 import { completarTraslado } from '../../services/traslado-service';
 import { iniciarEnvio, enviarOEncolar } from '../pesaje/pesaje-envio';
 import { mensajeGuardadoEnTelefono } from '../../lib/offline/cola-guardado';
+import { useCola } from '../../lib/offline/cola';
 import { useToast } from '../../hooks/use-toast-context';
 import type { Traslado, Tara } from '@shared/types/index.js';
 import { obtenerTaras } from '../../services/tara-service';
@@ -16,7 +17,7 @@ import {
 import { TOLERANCIA_DIFERENCIA_KG } from '../../lib/almacenes-kpis';
 import AvisoBorrador from '../../components/AvisoBorrador';
 import { useBorradorPersistente } from '../../hooks/use-borrador-persistente';
-import { difiereEstado } from '../../lib/borrador';
+import { difiereEstado, TTL_ALTA_BORRADOR_MS } from '../../lib/borrador';
 import { fotoLocalDeFile, type FotoLocal } from '../../lib/foto-picker';
 
 interface Props {
@@ -41,6 +42,9 @@ function fmt(n: number): string {
 
 function CompletarTrasladoModal({ traslado, onClose, onCompletado }: Props) {
   const toast = useToast();
+  const { pendientes, rechazadas } = useCola();
+  const endpoint = `/api/traslados/${traslado.id}/completar`;
+  const yaEnCola = [...pendientes, ...rechazadas].some(op => op.endpoint === endpoint);
   const filasIniciales = (): Record<string, FilaRecepcion> =>
     Object.fromEntries(traslado.materiales.map(m => [m.id, filaRecepcionInicial(m.pesoNeto)]));
   const [filas, setFilas] = useState<Record<string, FilaRecepcion>>(filasIniciales);
@@ -58,6 +62,7 @@ function CompletarTrasladoModal({ traslado, onClose, onCompletado }: Props) {
   const camaraRef = useRef<HTMLInputElement>(null);
   const [guardando, setGuardando] = useState(false);
   const idEnvioRef = useRef<string | null>(null);
+  const enCurso = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   // Borrador de lo recibido por material (bruto + taras) y de las fotos de evidencia (los Blobs van a
@@ -68,6 +73,8 @@ function CompletarTrasladoModal({ traslado, onClose, onCompletado }: Props) {
     formulario: 'traslado-recepcion',
     docId: traslado.id,
     version: 1,
+    guardadoInmediato: true,
+    ttlMs: TTL_ALTA_BORRADOR_MS,
     estado: estadoBorrador,
     hayCambios: difiereEstado(estadoBorrador, { filas: filasIniciales(), fotos: [] }),
     aplicar: d => {
@@ -77,8 +84,7 @@ function CompletarTrasladoModal({ traslado, onClose, onCompletado }: Props) {
     },
     restablecer: () => { setFilas(filasIniciales()); setFotos([]); },
   });
-  // Cerrar (X o Cancelar) descarta el borrador guardado.
-  const cerrar = () => { borrador.limpiar(); onClose(); };
+  const cerrar = () => { if (!enCurso.current) onClose(); };
 
   const handleFotos = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -89,41 +95,48 @@ function CompletarTrasladoModal({ traslado, onClose, onCompletado }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (enCurso.current || yaEnCola) return;
     setError(null);
 
     if (fotos.length === 0) { setError('La recepción requiere al menos una foto de evidencia.'); return; }
     const errorRecepcion = validarRecepcion(traslado.materiales.map(m => filas[m.id]), taras);
     if (errorRecepcion) { setError(errorRecepcion); return; }
 
+    enCurso.current = true;
     setGuardando(true);
 
-    const envio = iniciarEnvio(idEnvioRef.current);
-    idEnvioRef.current = envio.id;
-    const urls = await envio.subirFotos(fotos);
-    if (!urls) {
-      await envio.guardador?.descartar();
-      setError('No se pudieron guardar las fotos. Intenta de nuevo.');
+    try {
+      const envio = iniciarEnvio(idEnvioRef.current);
+      idEnvioRef.current = envio.id;
+      const urls = await envio.subirFotos(fotos);
+      if (!urls) {
+        await envio.guardador?.descartar();
+        setError('No se pudieron guardar las fotos. Intenta de nuevo.');
+        return;
+      }
+
+      const recepciones = traslado.materiales.map(m => recepcionAPayload(m.id, filas[m.id], taras));
+      const r = await enviarOEncolar({
+        envio,
+        tipo: 'traslado_completar',
+        endpoint,
+        metodo: 'PATCH',
+        payload: { recepciones, fotos: urls },
+        descripcion: `Recepción de ${traslado.codigo}`,
+        enviarEnLinea: c => completarTraslado(traslado.id, recepciones, urls, { clientRequestId: c.clientRequestId, capturadoEn: c.capturadoEn }),
+      });
+      if (r.tipo === 'error') { setError(r.mensaje); return; }
+      idEnvioRef.current = null;
+      toast.exito(r.tipo === 'encolado' ? mensajeGuardadoEnTelefono(`Recepción de ${traslado.codigo}`) : `${r.resultado.traslado.codigo} recepcionado.`);
+      borrador.limpiar();
+      if (r.tipo === 'enviado') onCompletado();
+      onClose();
+    } catch {
+      setError('No se pudo guardar. Conservamos el borrador para reintentar.');
+    } finally {
+      enCurso.current = false;
       setGuardando(false);
-      return;
     }
-
-    const recepciones = traslado.materiales.map(m => recepcionAPayload(m.id, filas[m.id], taras));
-    const r = await enviarOEncolar({
-      envio,
-      tipo: 'traslado_completar',
-      endpoint: `/api/traslados/${traslado.id}/completar`,
-      metodo: 'PATCH',
-      payload: { recepciones, fotos: urls },
-      descripcion: `Recepción de ${traslado.codigo}`,
-      enviarEnLinea: c => completarTraslado(traslado.id, recepciones, urls, { clientRequestId: c.clientRequestId, capturadoEn: c.capturadoEn }),
-    });
-    setGuardando(false);
-
-    if (r.tipo === 'error') { setError(r.mensaje); return; }
-    idEnvioRef.current = null;
-    toast.exito(r.tipo === 'encolado' ? mensajeGuardadoEnTelefono(`Recepción de ${traslado.codigo}`) : `${r.resultado.traslado.codigo} recepcionado.`);
-    onCompletado();
-    cerrar();
   };
 
   const inputClass = "w-full px-3 py-2 bg-surface-alt border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-transparent";
@@ -137,8 +150,10 @@ function CompletarTrasladoModal({ traslado, onClose, onCompletado }: Props) {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      <form onSubmit={handleSubmit} className="p-5" aria-busy={guardando}>
+        <fieldset disabled={guardando} className="space-y-4">
         <AvisoBorrador formulario="esta recepción" aviso={borrador.aviso} onDescartar={borrador.descartar} onCerrar={borrador.cerrarAviso} />
+        {yaEnCola && <p role="status" className="text-sm text-text-secondary">Esta recepción ya está guardada en Pendientes de envío.</p>}
         <p className="text-xs text-text-muted">
           De <span className="font-medium text-text-secondary">{traslado.nombreAlmacenOrigen}</span> a{' '}
           <span className="font-medium text-text-secondary">{traslado.nombreAlmacenDestino}</span>. Confirma cuánto
@@ -217,12 +232,13 @@ function CompletarTrasladoModal({ traslado, onClose, onCompletado }: Props) {
 
         <div className="flex gap-3 pt-2">
           <button type="button" onClick={cerrar} className="flex-1 py-2.5 border border-border rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-hover transition-colors">
-            Cancelar
+            Cerrar y conservar borrador
           </button>
-          <button type="submit" disabled={guardando} className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors disabled:opacity-50">
+          <button type="submit" disabled={guardando || yaEnCola} className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors disabled:opacity-50">
             {guardando ? <><Loader2 size={16} className="animate-spin" /> Guardando...</> : 'Confirmar recepción'}
           </button>
         </div>
+        </fieldset>
       </form>
     </Modal>
   );

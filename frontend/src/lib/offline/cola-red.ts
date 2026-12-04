@@ -17,13 +17,16 @@ export interface DepsRed {
   reportar?(huboRespuesta: boolean): void;
 }
 
-async function conTimeout(deps: DepsRed, url: string, init: RequestInit, ms: number): Promise<Response> {
+async function conTimeout(
+  deps: DepsRed, url: string, init: RequestInit, ms: number,
+): Promise<{ resp: Response; cuerpo: unknown }> {
   const control = new AbortController();
   const temporizador = setTimeout(() => control.abort(), ms);
   try {
     const resp = await deps.fetchFn(url, { ...init, signal: control.signal });
+    const cuerpo = await leerCuerpo(resp);
     deps.reportar?.(![502, 503, 504].includes(resp.status));
-    return resp;
+    return { resp, cuerpo };
   } catch (e) {
     deps.reportar?.(false);
     throw e;
@@ -57,12 +60,12 @@ export function crearEnviador(deps: DepsRed) {
     if (bloqueo) {
       return { status: STATUS_BLOQUEO_SEGURIDAD, cuerpo: { error: `Operación bloqueada por seguridad: ${bloqueo}. No se envió.` } };
     }
-    const resp = await conTimeout(deps, `${deps.apiUrl}${p.endpoint}`, {
+    const { resp, cuerpo } = await conTimeout(deps, `${deps.apiUrl}${p.endpoint}`, {
       method: p.metodo,
       headers: cabeceras(deps, true),
       body: p.payload !== undefined && p.metodo !== 'DELETE' ? JSON.stringify(p.payload) : undefined,
     }, TIMEOUT_ENVIO_MS);
-    return { status: resp.status, cuerpo: await leerCuerpo(resp) };
+    return { status: resp.status, cuerpo };
   };
 }
 
@@ -71,15 +74,15 @@ export function crearSubidorFotos(deps: DepsRed) {
     const datos = new FormData();
     datos.append('file', archivo);
     const endpoint = baseApiGalpon ? `${baseApiGalpon}/comprobantes` : ENDPOINT_SUBIDA_FOTOS;
-    const resp = await conTimeout(deps, `${deps.apiUrl}${endpoint}`, {
+    const { resp, cuerpo } = await conTimeout(deps, `${deps.apiUrl}${endpoint}`, {
       method: 'POST',
       headers: cabeceras(deps, false),
       body: datos,
     }, TIMEOUT_SUBIDA_FOTO_MS);
-    const cuerpo = (await leerCuerpo(resp)) as { ruta?: unknown; url?: unknown; error?: unknown } | null;
-    const url = baseApiGalpon ? cuerpo?.ruta : cuerpo?.url;
+    const datosRespuesta = cuerpo as { ruta?: unknown; url?: unknown; error?: unknown } | null;
+    const url = baseApiGalpon ? datosRespuesta?.ruta : datosRespuesta?.url;
     if (resp.ok && typeof url === 'string') return { ok: true, url };
-    const mensaje = typeof cuerpo?.error === 'string' ? cuerpo.error : `Error ${resp.status}`;
+    const mensaje = typeof datosRespuesta?.error === 'string' ? datosRespuesta.error : `Error ${resp.status}`;
     // Un 2xx sin URL es una respuesta inservible: se trata como fallo reintentable del servidor.
     return { ok: false, status: resp.ok ? 502 : resp.status, mensaje };
   };

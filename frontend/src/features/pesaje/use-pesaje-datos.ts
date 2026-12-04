@@ -12,6 +12,7 @@ import { obtenerTomasFisicas } from '../../services/toma-fisica-service';
 import { obtenerVehiculos } from '../../services/vehiculo-service';
 import type { TipoPesajeBorrador } from '../../hooks/use-pesaje-borrador-context';
 import type { EntidadPesaje } from './pesaje-nuevo-logica';
+import { EVENTO_OPERACION_ENVIADA, type OperacionCola } from '../../lib/offline/cola';
 
 interface Args {
   tipo: TipoPesajeBorrador;
@@ -40,6 +41,16 @@ export function usePesajeDatos({ tipo, almacenOrigenId, puedeContarTomaFisica }:
 
   const cargarTickets = () => { obtenerTickets().then(lista => { setTickets(lista); setTicketsListos(true); }); };
   const cargarTraslados = () => { obtenerTraslados().then(setTraslados); };
+
+  useEffect(() => {
+    const alEnviar = (evento: Event) => {
+      const tipoOperacion = (evento as CustomEvent<{ op: OperacionCola }>).detail?.op.tipo;
+      if (tipoOperacion === 'ticket_pesaje' || tipoOperacion === 'ticket_completar') cargarTickets();
+      if (tipoOperacion === 'traslado' || tipoOperacion === 'traslado_completar') cargarTraslados();
+    };
+    window.addEventListener(EVENTO_OPERACION_ENVIADA, alEnviar);
+    return () => window.removeEventListener(EVENTO_OPERACION_ENVIADA, alEnviar);
+  }, []);
 
   useEffect(() => {
     const proveedoresP = obtenerProveedores().then(lista => { setProveedores(lista.filter(p => p.activo)); });
