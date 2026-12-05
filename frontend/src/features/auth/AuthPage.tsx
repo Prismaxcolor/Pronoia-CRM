@@ -1,7 +1,10 @@
+import { esGalpon, operacionGalpon } from '../../lib/operacion-galpon';
 import { useState, type ReactNode } from 'react';
 import { Mail, Lock, User, Eye, EyeOff, Loader2, AlertCircle, AlertTriangle } from 'lucide-react';
-import { useAuth } from '../../hooks/use-auth';
-import { useToast } from '../../hooks/use-toast';
+import { useAuth } from '../../hooks/use-auth-context';
+import { useToast } from '../../hooks/use-toast-context';
+import { mensajeAmigable } from '../../lib/mensaje-error';
+import BotonPasskeyLogin from './BotonPasskeyLogin';
 
 interface NivelFuerza { score: number; label: string; color: string }
 
@@ -125,7 +128,7 @@ function AuthPage() {
         toast.exito('Cuenta creada. Ya estás dentro.');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Error inesperado';
+      const msg = mensajeAmigable(err, { mensajesLocales: true });
       setMensaje(msg);
       toast.errorMsg(msg);
       setShake(true);
@@ -154,7 +157,7 @@ function AuthPage() {
             espacio para dos columnas y el toggle de abajo ya cubre esa función. */}
         <div
           className={`
-            hidden md:flex absolute top-0 h-full w-1/2 bg-gradient-to-br from-brand-600 to-brand-900
+            hidden md:flex absolute top-0 h-full w-1/2 marca-fija bg-gradient-to-br from-brand-600 to-brand-900
             flex-col items-center justify-center text-text-on-brand p-10 z-10
             transition-transform duration-700 ease-in-out
             ${isLogin ? 'translate-x-full' : 'translate-x-0'}
@@ -170,7 +173,7 @@ function AuthPage() {
                 : 'Regístrate para empezar a gestionar tus compras y tesorería'
               }
             </p>
-            <button
+            {!esGalpon && <button
               type="button"
               onClick={toggleMode}
               className="px-8 py-3 border-2 border-white rounded-full text-sm font-semibold
@@ -178,7 +181,7 @@ function AuthPage() {
                          uppercase tracking-wider"
             >
               {isLogin ? 'Crear cuenta' : 'Iniciar sesión'}
-            </button>
+            </button>}
           </div>
 
           {/* Círculos decorativos */}
@@ -194,7 +197,7 @@ function AuthPage() {
             ${isLogin ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-full pointer-events-none absolute'}
           `}
         >
-          <h1 className="text-2xl font-bold text-text-primary mb-2">Iniciar sesión</h1>
+          <h1 className="text-2xl font-bold text-text-primary mb-2">{operacionGalpon?.alcoven ? 'Iniciar sesión en ALCOVEN' : 'Iniciar sesión'}</h1>
           <p className="text-text-secondary text-sm mb-8">Ingresa tus credenciales</p>
 
           <form
@@ -257,21 +260,23 @@ function AuthPage() {
             </button>
           </form>
 
+          {!operacionGalpon && <BotonPasskeyLogin remember={remember} onError={setMensaje} disabled={loading} />}
+
           {mensaje && (
-            <div className="mt-4 w-full max-w-xs flex items-start gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
-              <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+            <div role="alert" className="mt-4 w-full max-w-xs flex items-start gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
+              <AlertCircle size={16} aria-hidden="true" className="text-red-500 shrink-0 mt-0.5" />
               <p className="text-sm text-red-600">{mensaje}</p>
             </div>
           )}
 
           {/* Botón mobile toggle */}
-          <button
+          {!esGalpon && <button
             type="button"
             onClick={toggleMode}
             className="mt-6 text-sm text-brand-600 hover:text-brand-800 md:hidden"
           >
             ¿No tienes cuenta? Regístrate
-          </button>
+          </button>}
         </div>
 
         {/* Formulario de Registro */}
@@ -356,8 +361,8 @@ function AuthPage() {
           </form>
 
           {mensaje && (
-            <div className="mt-4 w-full max-w-xs flex items-start gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
-              <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+            <div role="alert" className="mt-4 w-full max-w-xs flex items-start gap-2 bg-red-50 border border-red-200 rounded-lg p-3">
+              <AlertCircle size={16} aria-hidden="true" className="text-red-500 shrink-0 mt-0.5" />
               <p className="text-sm text-red-600">{mensaje}</p>
             </div>
           )}

@@ -2,7 +2,7 @@ import { portalApiFetch } from './portal-api-client';
 
 export interface EntradaEstadoCuenta {
   fecha: string;
-  tipo: 'factura' | 'pago';
+  tipo: 'factura' | 'pago' | 'adelanto' | 'nota_credito' | 'nota_debito';
   descripcion: string;
   referencia: string | null;
   cargo: number;
@@ -13,6 +13,8 @@ export interface EstadoCuentaPortal {
   entidad: { id: string; tipo: 'proveedor' | 'cliente'; nombre: string };
   entradas: EntradaEstadoCuenta[];
   totales: { facturado: number; pagado: number; saldo: number };
+  /** Saldo real de hoy (toda la cuenta). */
+  saldoActual: number;
 }
 
 export async function obtenerEstadoCuentaPortal(): Promise<EstadoCuentaPortal | null> {
