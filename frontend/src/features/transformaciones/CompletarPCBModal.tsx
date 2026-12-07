@@ -164,6 +164,7 @@ function CompletarPCBModal({ transformacion, lotes, almacenes, productos, taras,
 
         <ResumenSalidasCard
           pesoEntrada={transformacion.pesoNeto}
+          fotosEntrada={transformacion.fotosEntrada}
           totalSalidas={totalSalidas}
           etiquetaResto={restante < 0 ? 'Excedente' : 'Restante'}
           valorResto={Math.abs(restante)}

@@ -328,18 +328,26 @@ export async function aprobarSolicitud(id: string, aprobadorId: string): Promise
     return { ok: false, error: llave.error, codigo: llave.codigo };
   }
 
+  const llaveId = await idDeLlave(llave.codigo);
+  if (!llaveId) {
+    logger.error({ evento: 'solicitud_llave_id_no_encontrado', solicitudId: id });
+    await devolverSolicitudPendiente(id);
+    return NO_DISPONIBLE;
+  }
+
   const { data: final, error: errFinal } = await supabaseAdmin
     .from('solicitudes_llave')
     .update({
       codigo_cifrado: cifrarCodigo(llave.codigo, ENV.JWT_SECRET),
       expira_en: llave.expiraEn,
-      llave_id: await idDeLlave(llave.codigo),
+      llave_id: llaveId,
     })
     .eq('id', id)
     .select('*')
     .single();
   if (errFinal || !final) {
     logger.error({ evento: 'solicitud_llave_guardar_codigo_fallo', solicitudId: id, motivo: errFinal?.message });
+    await devolverSolicitudPendiente(id);
     return NO_DISPONIBLE;
   }
 
@@ -358,6 +366,14 @@ export async function aprobarSolicitud(id: string, aprobadorId: string): Promise
   logger.info({ evento: 'solicitud_llave_aprobada', userId: aprobadorId, solicitudId: id });
   await avisarResolucionLlave(toAviso(filaFinal, 'aprobada'));
   return { ok: true, data: toDto(filaFinal, 'aprobada') };
+}
+
+/** Permite reintentar si la llave se creó pero no pudo entregarse al solicitante. */
+async function devolverSolicitudPendiente(id: string): Promise<void> {
+  const { error } = await supabaseAdmin.from('solicitudes_llave')
+    .update({ estado: 'pendiente', aprobador_id: null, aprobador_nombre: null, resuelta_en: null })
+    .eq('id', id).eq('estado', 'aprobada').is('codigo_cifrado', null);
+  if (error) logger.error({ evento: 'solicitud_llave_recuperacion_fallo', solicitudId: id, motivo: error.message });
 }
 
 /** Id de la llave recién creada (crearLlave solo devuelve el código). */

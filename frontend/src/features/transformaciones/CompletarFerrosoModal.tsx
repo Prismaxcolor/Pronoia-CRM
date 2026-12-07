@@ -163,7 +163,7 @@ function CompletarFerrosoModal({ transformacion, productos, taras, salidasComune
           <Plus size={14} /> Agregar material de salida
         </button>
 
-        <ResumenSalidasCard pesoEntrada={transformacion.pesoNeto} totalSalidas={totalSalidas} etiquetaResto="Merma" valorResto={merma} restoNegativo={merma < 0} />
+        <ResumenSalidasCard pesoEntrada={transformacion.pesoNeto} totalSalidas={totalSalidas} etiquetaResto="Merma" valorResto={merma} restoNegativo={merma < 0} fotosEntrada={transformacion.fotosEntrada} />
 
         <div className="mb-4">
           <MermaPorTipoBloque mermaKg={merma} valores={mermaForm} onCambiar={setMermaForm} />
