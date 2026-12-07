@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { almacenamientoDeGalpon, supabaseAdmin } from '../config/supabase.js';
-import { requireAuth, requireSuperadmin } from '../middlewares/require-auth.js';
+import { requireAuth, requirePermiso, requireSuperadmin } from '../middlewares/require-auth.js';
 import { validarUuidParam } from '../middlewares/validate-uuid-param.js';
 import { loginLimiter } from '../middlewares/rate-limit.js';
 import { validateBody } from '../middlewares/validate.js';
@@ -72,14 +72,14 @@ function avisarEnvioAlcoven(id: string, anulado: boolean) {
   ]), payload.evento);
 }
 
-router.get('/envio-alcoven', requireAuth, requireSuperadmin(), async (req, res) => {
+router.get('/envio-alcoven', requireAuth, requirePermiso('cochinito', 'crear'), async (req, res) => {
   const { data, error } = await supabaseAdmin.rpc('listar_cajas_envio_alcoven', { p_usuario: req.user!.sub });
   if (error) { res.status(503).json({ error: 'Los envíos a ALCOVEN aún no están disponibles.' }); return; }
   if (!Array.isArray(data)) { res.sendStatus(404); return; }
   res.json({ cajas: data });
 });
 
-router.post('/envio-alcoven', requireAuth, requireSuperadmin(), validateBody(envioAlcoven), async (req, res) => {
+router.post('/envio-alcoven', requireAuth, requirePermiso('cochinito', 'crear'), validateBody(envioAlcoven), exigirAccesoBancas(async req => [req.body.origen]), async (req, res) => {
   const { intento, origen, destino, monto } = req.body as z.infer<typeof envioAlcoven>;
   const { data, error } = await supabaseAdmin.rpc('enviar_fondos_alcoven', {
     p_usuario: req.user!.sub, p_intento: intento, p_origen: origen, p_destino: destino, p_monto: monto,

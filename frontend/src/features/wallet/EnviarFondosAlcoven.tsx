@@ -16,6 +16,7 @@ type Caja = Pick<Banca, 'id' | 'nombre' | 'moneda'>;
 type Intento = { intento: string; origen: string; destino: string; monto: number };
 
 function EnviosAlcovenDisponibles({ cuentas, usuarioId, onEnviado }: { cuentas: Banca[]; usuarioId: string; onEnviado: () => void }) {
+  const cuentasOrigen = cuentas.filter(c => !c.archivada && c.puedeEditar !== false);
   const clave = `wallet.envio-alcoven.${usuarioId}`;
   const [cajas, setCajas] = useState<Caja[] | null>(null);
   const [abierto, setAbierto] = useState(false);
@@ -26,11 +27,11 @@ function EnviosAlcovenDisponibles({ cuentas, usuarioId, onEnviado }: { cuentas: 
     return () => { vigente = false; };
   }, []);
 
-  if (!cajas) return null;
+  if (!cajas || cuentasOrigen.length === 0) return null;
   return (
     <>
       <BotonAccion soloEnLinea variante="secundario" icono={<ArrowRight size={16} />} onClick={() => setAbierto(true)}>Enviar a ALCOVEN</BotonAccion>
-      {abierto && <FormularioEnvio cuentas={cuentas} cajas={cajas} clave={clave} onCerrar={() => setAbierto(false)}
+      {abierto && <FormularioEnvio cuentas={cuentasOrigen} cajas={cajas} clave={clave} onCerrar={() => setAbierto(false)}
         onEnviado={() => { setAbierto(false); onEnviado(); }} />}
     </>
   );
@@ -127,6 +128,6 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
 
 export default function EnviarFondosAlcoven({ cuentas, onEnviado }: { cuentas: Banca[]; onEnviado: () => void }) {
   const { usuario } = useAuth();
-  if (esGalpon || usuario?.rol !== 'superadmin') return null;
+  if (esGalpon || !usuario) return null;
   return <EnviosAlcovenDisponibles key={usuario.id} cuentas={cuentas} usuarioId={usuario.id} onEnviado={onEnviado} />;
 }
