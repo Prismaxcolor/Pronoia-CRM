@@ -117,7 +117,8 @@ function lineaAPayload(e: EntradaBancas, linea: LineaBanca): BancaPago | string 
   if (montoUsdLinea <= 0) return `Cargá un monto para ${banca.nombre}.`;
   const esBsLinea = banca.moneda === 'VES';
   const tasaLinea = e.tasaDeLinea(linea);
-  if (esBsLinea && !tasaLinea) {
+  if (esBsLinea && (!tasaLinea || (e.esProveedor && tasaLinea > 1_000_000))) {
+    if (e.esProveedor && linea.tasaFuente === 'monto-bs') return `Ingresa un monto v?lido en bol?vares para ${banca.nombre}.`;
     return e.esProveedor ? `Elige una tasa disponible (Binance, BCV o manual) para ${banca.nombre}.` : 'No hay tasa de cambio disponible para convertir a bolívares.';
   }
   const errorLinea = errorDeComision(e, linea, banca.nombre, esBsLinea);
@@ -131,6 +132,7 @@ function lineaAPayload(e: EntradaBancas, linea: LineaBanca): BancaPago | string 
     monto: montoBanca,
     moneda: banca.moneda as 'USD' | 'VES',
     montoUsd: montoUsdLinea,
+    ...(e.esProveedor && esBsLinea && tasaLinea ? { tasa: tasaLinea } : {}),
     referencia: linea.referencia.trim() || null,
     ...(e.esProveedor ? { llevaComision: llevaComisionDeLinea(linea.comision ?? '', esBsLinea, e.comision.disponible) } : {}),
   };

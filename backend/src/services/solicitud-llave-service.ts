@@ -179,8 +179,9 @@ export async function crearSolicitud(
     .maybeSingle();
   if (errPrevia) return NO_DISPONIBLE;
   if (previa) {
-    const [dto] = await dtosDe([previa as SolicitudRow]);
-    return { ok: true, data: { solicitud: dto as SolicitudLlaveDto, existente: true } };
+    const row = previa as SolicitudRow;
+    const avisados = await avisarSuperadmins(toAviso(row, 'pendiente'));
+    return { ok: true, data: { solicitud: toDto(row, 'pendiente'), existente: true, avisados } };
   }
 
   const [nombre, descripcion] = await Promise.all([nombreDeUsuario(actor.userId), describirEntidad(entidadTipo, entidadId)]);

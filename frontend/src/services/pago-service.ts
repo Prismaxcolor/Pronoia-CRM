@@ -50,6 +50,7 @@ export interface BancaPago {
   monto: number;
   moneda: 'USD' | 'VES';
   montoUsd: number;
+  tasa?: number;
   /** Referencia propia de esta banca (ej. número de transferencia). */
   referencia?: string | null;
   /** URLs de los comprobantes propios de esta banca (ya subidos). Opcional: sin ellos vale el comprobante general. */

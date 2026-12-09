@@ -1,3 +1,4 @@
+import { comprobanteUrlSchema } from '../schemas/comprobantes.js';
 import { Router, type Response } from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
@@ -55,6 +56,8 @@ const envioAlcoven = z.object({
   origen: z.string().uuid(),
   destino: z.string().uuid(),
   monto: z.number().finite().positive().max(1_000_000_000_000),
+  descripcion: z.string().trim().max(500).optional(),
+  comprobantes: z.array(comprobanteUrlSchema).max(10).optional(),
 });
 
 function avisarEnvioAlcoven(id: string, anulado: boolean) {
@@ -80,9 +83,10 @@ router.get('/envio-alcoven', requireAuth, requirePermiso('cochinito', 'crear'), 
 });
 
 router.post('/envio-alcoven', requireAuth, requirePermiso('cochinito', 'crear'), validateBody(envioAlcoven), exigirAccesoBancas(async req => [req.body.origen]), async (req, res) => {
-  const { intento, origen, destino, monto } = req.body as z.infer<typeof envioAlcoven>;
+  const { intento, origen, destino, monto, descripcion, comprobantes } = req.body as z.infer<typeof envioAlcoven>;
   const { data, error } = await supabaseAdmin.rpc('enviar_fondos_alcoven', {
     p_usuario: req.user!.sub, p_intento: intento, p_origen: origen, p_destino: destino, p_monto: monto,
+    ...(descripcion || comprobantes?.length ? { p_descripcion: descripcion || null, p_comprobantes: comprobantes ?? [] } : {}),
   });
   switch (data) {
     case 'enviado': case 'repetido':

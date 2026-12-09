@@ -27,7 +27,7 @@ const inputClass = 'w-28 px-2 py-1.5 bg-surface border border-border rounded-lg 
 
 /** Etiqueta del botón de tasa: "Binance · Bs 600,00" (o solo el nombre si aún no hay valor). */
 function etiquetaTasa(fuente: FuenteTasaPago, base: string, tasasUsd: EstadoTasasUsd): string {
-  if (fuente === 'manual') return base;
+  if (fuente === 'manual' || fuente === 'monto-bs') return base;
   const t = tasasUsd.tasas[fuente];
   return t ? `${base} · Bs ${formatearNumero(t.tasa, 2)}` : `${base} · sin tasa`;
 }
@@ -40,9 +40,9 @@ function LineaPagoBs({
   idLinea, montoUsd, fuente, tasaManual, tasasUsd, comisionOpcion, comisionEstado,
   onFuente, onTasaManual, onComision, onReintentarComision,
 }: Props) {
-  const tasa = tasaDePago(fuente, tasasUsd.tasas, tasaManual);
+  const tasa = tasaDePago(fuente, tasasUsd.tasas, tasaManual, montoUsd);
   const montoBs = montoBsDePago(montoUsd, tasa);
-  const resumen = tasasUsd.cargando && fuente !== 'manual' ? 'Cargando las tasas…' : resumenPagoBs(montoUsd, fuente, tasa);
+  const resumen = tasasUsd.cargando && (fuente === 'bcv' || fuente === 'binance') ? 'Cargando las tasas…' : resumenPagoBs(montoUsd, fuente, tasa);
   const ofreceComision = comisionEstado === 'disponible';
   // Un pago a proveedor puede dejar la cuenta en negativo (regla vigente): el saldo no limita la comisión.
   const plan = planDeComision({
@@ -68,14 +68,14 @@ function LineaPagoBs({
               </button>
             ))}
           </div>
-          {fuente === 'manual' && (
+          {(fuente === 'manual' || fuente === 'monto-bs') && (
             <input
               type="text" inputMode="decimal"
               value={tasaManual}
               onChange={e => onTasaManual(e.target.value)}
               className={inputClass}
-              placeholder="Bs por USD"
-              aria-label="Tasa manual (Bs por USD)"
+              placeholder={fuente === 'monto-bs' ? 'Monto en Bs' : 'Bs por USD'}
+              aria-label={fuente === 'monto-bs' ? 'Monto manual en bol?vares' : 'Tasa manual (Bs por USD)'}
             />
           )}
         </div>

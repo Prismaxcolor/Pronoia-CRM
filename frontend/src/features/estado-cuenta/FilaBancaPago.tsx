@@ -128,7 +128,7 @@ function FilaBancaPago({
           tasasUsd={tasasUsd}
           comisionOpcion={linea.comision ?? ''}
           comisionEstado={comisionEstado}
-          onFuente={tasaFuente => onCampos({ tasaFuente })}
+          onFuente={tasaFuente => { if (tasaFuente !== linea.tasaFuente) onCampos({ tasaFuente, tasaManual: '' }); }}
           onTasaManual={tasaManual => onCampos({ tasaManual })}
           onComision={comision => onCampos({ comision })}
           onReintentarComision={onReintentarComision}

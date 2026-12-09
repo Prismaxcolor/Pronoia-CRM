@@ -201,7 +201,7 @@ function PagoCobroModal({ tipoEntidad, entidadId, nombreEntidad, saldoActual, fa
   };
   /** Bs por USD de una línea: en el pago a proveedor la que se eligió (Binance, BCV o manual); en el cobro, la BCV de siempre. */
   const tasaDeLinea = (l: LineaBanca): number | null =>
-    esProveedor ? tasaDePago(l.tasaFuente ?? FUENTE_TASA_PAGO_INICIAL, tasasUsd.tasas, l.tasaManual ?? '') : tasa;
+    esProveedor ? tasaDePago(l.tasaFuente ?? FUENTE_TASA_PAGO_INICIAL, tasasUsd.tasas, l.tasaManual ?? '', parseFloat(l.montoUsd)) : tasa;
 
   const sumaBancasUsd = lineasEfectivas.reduce((acc, l) => acc + (parseFloat(l.montoUsd) || 0), 0);
   const sumaBancasCuadra = centavos(sumaBancasUsd) === centavos(totalEditadoNum);

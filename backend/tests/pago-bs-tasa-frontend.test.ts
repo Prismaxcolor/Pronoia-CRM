@@ -32,6 +32,14 @@ describe('tasaDePago', () => {
   });
 });
 
+it('respeta los c?ntimos ingresados en Bs y calcula la tasa sin depender de BCV o Binance', () => {
+  const tasa = tasaDePago('monto-bs', SIN_TASAS, '18350,17', 35.43);
+  expect(tasa).toBeCloseTo(517.93, 1);
+  expect(montoBsDePago(35.43, tasa)).toBe(18350.17);
+  expect(tasaDePago('monto-bs', TASAS, '18350.171', 35.43)).toBeNull();
+  expect(tasaDePago('monto-bs', TASAS, '18350.17', 0)).toBeNull();
+});
+
 describe('montoBsDePago', () => {
   it('multiplica USD por la tasa y redondea a centavos', () => {
     expect(montoBsDePago(100, 600)).toBe(60000);

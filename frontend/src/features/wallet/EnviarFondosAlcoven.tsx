@@ -10,10 +10,14 @@ import { storageSeguro } from '../../lib/borrador';
 import { esGalpon } from '../../lib/operacion-galpon';
 import { apiFetch, ApiError } from '../../services/api-client';
 
+import { subirComprobantePago } from '../../services/storage-service';
+import { comprimirImagen } from '../../lib/image-compress';
+import { filtrarComprobantes } from '../../lib/comprobante-imagen';
+
 const RUTA = '/api/galpones-compartidos/envio-alcoven';
 const INPUT = 'w-full rounded-lg border border-border bg-surface px-3 py-2 text-text-primary';
 type Caja = Pick<Banca, 'id' | 'nombre' | 'moneda'>;
-type Intento = { intento: string; origen: string; destino: string; monto: number };
+type Intento = { intento: string; origen: string; destino: string; monto: number; descripcion?: string; comprobantes?: string[] };
 
 function EnviosAlcovenDisponibles({ cuentas, usuarioId, onEnviado }: { cuentas: Banca[]; usuarioId: string; onEnviado: () => void }) {
   const cuentasOrigen = cuentas.filter(c => !c.archivada && c.puedeEditar !== false);
@@ -51,6 +55,8 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
   const [origen, setOrigen] = useState(intento?.origen ?? '');
   const [destino, setDestino] = useState(intento?.destino ?? '');
   const [monto, setMonto] = useState(intento ? String(intento.monto) : '');
+  const [descripcion, setDescripcion] = useState(intento?.descripcion ?? '');
+  const [archivos, setArchivos] = useState<File[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const activo = useRef(false);
@@ -67,13 +73,13 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
       setError('Elige ambas cuentas e indica un monto positivo con hasta dos decimales.');
       return;
     }
-    const pendiente = intento ?? { intento: crypto.randomUUID(), origen, destino, monto: valor };
     const storage = storageSeguro(true);
     activo.current = true;
     setOcupado(true);
     setError(null);
-    setIntento(pendiente);
     try {
+      const pendiente = intento ?? { intento: crypto.randomUUID(), origen, destino, monto: valor, descripcion: descripcion.trim(), comprobantes: await subirAdjuntos(archivos) };
+      setIntento(pendiente);
       storage?.setItem(clave, JSON.stringify(pendiente));
       await apiFetch(RUTA, { method: 'POST', body: pendiente });
     } catch (e) {
@@ -81,7 +87,7 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
         storage?.removeItem(clave);
         setIntento(null);
       }
-      setError(e instanceof ApiError ? e.message : 'No se pudo confirmar el envío. Reintenta para usar la misma referencia.');
+      setError(e instanceof Error ? e.message : 'No se pudo confirmar el envío. Reintenta para usar la misma referencia.');
       activo.current = false;
       setOcupado(false);
       return;
@@ -113,6 +119,17 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
         <label className="block text-sm font-medium">Monto {cajaOrigen?.moneda}
           <input className={INPUT} type="text" inputMode="decimal" required value={monto} disabled={!!intento} onChange={e => setMonto(e.target.value)} />
         </label>
+        <label className="block text-sm font-medium">Descripci?n
+          <input className={INPUT} value={descripcion} maxLength={500} disabled={!!intento || ocupado} onChange={e => setDescripcion(e.target.value)} />
+        </label>
+        <label className="block text-sm font-medium">Comprobante de pago
+          <input className={INPUT} type="file" accept="image/*" multiple disabled={!!intento || ocupado} onChange={e => {
+            const { validos, errores } = filtrarComprobantes(Array.from(e.target.files ?? []), 0);
+            setArchivos(errores.length ? [] : validos);
+            setError(errores[0] ?? null);
+            e.target.setCustomValidity(errores[0] ?? '');
+          }} />
+        </label>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <BotonAccion variante="secundario" disabled={ocupado} onClick={onCerrar}>Cerrar</BotonAccion>
@@ -124,6 +141,16 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
       </form>
     </Modal>
   );
+}
+
+async function subirAdjuntos(archivos: File[]): Promise<string[]> {
+  const urls: string[] = [];
+  for (const archivo of archivos) {
+    const url = await subirComprobantePago(await comprimirImagen(archivo));
+    if (!url) throw new Error('No se pudo subir el comprobante.');
+    urls.push(url);
+  }
+  return urls;
 }
 
 export default function EnviarFondosAlcoven({ cuentas, onEnviado }: { cuentas: Banca[]; onEnviado: () => void }) {

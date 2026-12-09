@@ -7,12 +7,13 @@ import type { TasasUsd } from '../../../../shared/types/equivalente-usd.js';
 import { formatearNumero } from '../../lib/formato';
 import { llevaDeOpcion, type OpcionComision } from '../cochinito/comision-formulario';
 
-export type FuenteTasaPago = 'binance' | 'bcv' | 'manual';
+export type FuenteTasaPago = 'binance' | 'bcv' | 'manual' | 'monto-bs';
 
 export const FUENTES_TASA_PAGO: ReadonlyArray<{ valor: FuenteTasaPago; etiqueta: string }> = [
   { valor: 'binance', etiqueta: 'Binance' },
   { valor: 'bcv', etiqueta: 'BCV' },
-  { valor: 'manual', etiqueta: 'Manual' },
+  { valor: 'manual', etiqueta: 'Tasa manual' },
+  { valor: 'monto-bs', etiqueta: 'Monto en Bs' },
 ];
 
 /** Antes de poder elegir, el pago en Bs usaba la tasa BCV: se conserva como punto de partida. */
@@ -22,7 +23,13 @@ const CENTAVOS = 100;
 const redondear2 = (n: number): number => Math.round((n + Number.EPSILON) * CENTAVOS) / CENTAVOS;
 
 /** Bs por USD de la fuente elegida; null si no está disponible o la manual no es un número positivo (no se sustituye por otra). */
-export function tasaDePago(fuente: FuenteTasaPago, tasas: TasasUsd, manual: string): number | null {
+export function tasaDePago(fuente: FuenteTasaPago, tasas: TasasUsd, manual: string, montoUsd = 0): number | null {
+  if (fuente === 'monto-bs') {
+    const texto = manual.trim().replace(',', '.');
+    const monto = Number(texto);
+    const tasa = monto / montoUsd;
+    return /^\d+(?:\.\d{1,2})?$/.test(texto) && montoUsd > 0 && Number.isFinite(tasa) && tasa > 0 ? tasa : null;
+  }
   if (fuente === 'manual') {
     const valor = Number(manual.trim().replace(',', '.'));
     return manual.trim() !== '' && Number.isFinite(valor) && valor > 0 ? valor : null;
@@ -36,13 +43,14 @@ export function montoBsDePago(montoUsd: number, tasa: number | null): number | n
   return redondear2(montoUsd * tasa);
 }
 
-const NOMBRE_FUENTE: Record<FuenteTasaPago, string> = { binance: 'Binance', bcv: 'BCV', manual: 'manual' };
+const NOMBRE_FUENTE: Record<FuenteTasaPago, string> = { binance: 'Binance', bcv: 'BCV', manual: 'manual', 'monto-bs': 'efectiva' };
 
 /** Línea de equivalencia "USD 100,00 = Bs 60.000,00 (tasa Binance: Bs 600,00 por USD)" o el aviso de lo que falta. */
 export function resumenPagoBs(montoUsd: number, fuente: FuenteTasaPago, tasa: number | null): string {
   if (!(montoUsd > 0)) return '';
   const bs = montoBsDePago(montoUsd, tasa);
   if (bs === null || tasa === null) {
+    if (fuente === 'monto-bs') return 'Escribe el monto en bol?vares con hasta dos decimales.';
     return fuente === 'manual' ? 'Escribe la tasa manual (Bs por USD).' : `Tasa ${NOMBRE_FUENTE[fuente]} no disponible: elige otra o escribe una tasa manual.`;
   }
   return `USD ${formatearNumero(montoUsd, 2)} = Bs ${formatearNumero(bs, 2)} (tasa ${NOMBRE_FUENTE[fuente]}: Bs ${formatearNumero(tasa, 2)} por USD)`;
