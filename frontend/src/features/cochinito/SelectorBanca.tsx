@@ -2,12 +2,11 @@ import ImagenDeOperacion from '../../components/ImagenDeOperacion';
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import SeleccionarEntidadModal from '../../components/SeleccionarEntidadModal';
-import { detalleBanca, entidadesDeBancas, inicialDeBanca, type EntidadBanca } from './selector-banca';
-import type { Banca } from '@shared/types/index.js';
+import { detalleBanca, entidadesDeBancas, inicialDeBanca, type EntidadBanca, type BancaVisible } from './selector-banca';
 
 interface Props {
   /** Cuentas que se ofrecen (el llamador ya filtró editables / archivadas / ya usadas). */
-  bancas: readonly Banca[];
+  bancas: readonly BancaVisible[];
   valor: string;
   onChange: (bancaId: string) => void;
   /** Título del panel de tarjetas (ej. "Elegir cuenta o caja"). */

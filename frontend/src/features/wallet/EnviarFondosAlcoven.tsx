@@ -1,4 +1,6 @@
-import SelectLegible from '../../components/SelectLegible';
+import SelectorBanca from '../cochinito/SelectorBanca';
+import CalculadoraMonto from '../cochinito/formulario/CalculadoraMonto';
+import EncabezadoMovimiento from '../cochinito/formulario/EncabezadoMovimiento';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { Banca } from '@shared/types/index.js';
@@ -54,7 +56,9 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
   const [intento, setIntento] = useState(() => leerIntento(clave));
   const [origen, setOrigen] = useState(intento?.origen ?? '');
   const [destino, setDestino] = useState(intento?.destino ?? '');
-  const [monto, setMonto] = useState(intento ? String(intento.monto) : '');
+  const [montoTexto, setMontoTexto] = useState(intento ? String(intento.monto) : '');
+  const [monto, setMonto] = useState<number | null>(intento?.monto ?? null);
+  const [detalles, setDetalles] = useState(false);
   const [descripcion, setDescripcion] = useState(intento?.descripcion ?? '');
   const [archivos, setArchivos] = useState<File[]>([]);
   const [ocupado, setOcupado] = useState(false);
@@ -67,9 +71,8 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
   const enviar = async (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
     if (activo.current) return;
-    const limpio = monto.trim().replace(',', '.');
-    const valor = Number(limpio);
-    if (!intento && (!origen || !destino || !/^\d+(?:\.\d{1,2})?$/.test(limpio) || valor <= 0 || valor > 1_000_000_000_000)) {
+    const valor = monto ?? 0;
+    if (!intento && (!origen || !destino || !/^\d+(?:\.\d{1,2})?$/.test(String(valor)) || valor <= 0 || valor > 1_000_000_000_000)) {
       setError('Elige ambas cuentas e indica un monto positivo con hasta dos decimales.');
       return;
     }
@@ -98,45 +101,47 @@ function FormularioEnvio({ cuentas, cajas, clave, onCerrar, onEnviado }: {
   };
 
   return (
-    <Modal onClose={onCerrar} bloqueado={ocupado} ariaLabel="Enviar fondos a ALCOVEN" ancho="max-w-md">
-      <form onSubmit={enviar} className="space-y-4 p-5">
-        <h2 className="text-lg font-bold text-text-primary">Enviar fondos a ALCOVEN</h2>
-        <p className="text-sm text-text-secondary">Registra la salida en Pronoia y la entrada en ALCOVEN. Ambas cuentas deben usar la misma moneda.</p>
-        {cajas.length === 0 && !intento && <p role="status" className="text-sm text-text-secondary">ALCOVEN necesita una cuenta activa para recibir fondos.</p>}
-        <label className="block text-sm font-medium">Cuenta de origen en Pronoia
-          <SelectLegible className={INPUT} value={origen} disabled={!!intento} required onChange={e => { setOrigen(e.target.value); setDestino(''); }}>
-            <option value="">Selecciona la cuenta de origen</option>
-            {cuentas.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.moneda}</option>)}
-          </SelectLegible>
-        </label>
-        <label className="block text-sm font-medium">Cuenta de destino en ALCOVEN
-          <SelectLegible className={INPUT} value={destino} disabled={!origen || !!intento} required onChange={e => setDestino(e.target.value)}>
-            <option value="">Selecciona la cuenta de destino</option>
-            {elegibles.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.moneda}</option>)}
-          </SelectLegible>
-        </label>
-        {cajaOrigen && elegibles.length === 0 && !intento && <p role="status" className="text-sm text-text-secondary">ALCOVEN todavía no tiene una cuenta en {cajaOrigen.moneda}.</p>}
-        <label className="block text-sm font-medium">Monto {cajaOrigen?.moneda}
-          <input className={INPUT} type="text" inputMode="decimal" required value={monto} disabled={!!intento} onChange={e => setMonto(e.target.value)} />
-        </label>
-        <label className="block text-sm font-medium">Descripci?n
-          <input className={INPUT} value={descripcion} maxLength={500} disabled={!!intento || ocupado} onChange={e => setDescripcion(e.target.value)} />
-        </label>
-        <label className="block text-sm font-medium">Comprobante de pago
-          <input className={INPUT} type="file" accept="image/*" multiple disabled={!!intento || ocupado} onChange={e => {
-            const { validos, errores } = filtrarComprobantes(Array.from(e.target.files ?? []), 0);
-            setArchivos(errores.length ? [] : validos);
-            setError(errores[0] ?? null);
-            e.target.setCustomValidity(errores[0] ?? '');
-          }} />
-        </label>
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <BotonAccion variante="secundario" disabled={ocupado} onClick={onCerrar}>Cerrar</BotonAccion>
-          <button type="submit" disabled={ocupado || (!intento && (!origen || !destino))}
-            className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-            {ocupado ? 'Registrando…' : intento ? 'Reintentar envío' : 'Registrar envío'}
-          </button>
+    <Modal onClose={() => detalles ? setDetalles(false) : onCerrar()} bloqueado={ocupado} ariaLabel="Transferencia a ALCOVEN"
+      overlayClassName="bg-black/50 flex items-stretch justify-center sm:items-center sm:p-4 z-50"
+      panelClassName="bg-surface w-full h-[100dvh] sm:h-[min(92dvh,760px)] sm:max-w-md sm:rounded-2xl shadow-xl flex flex-col overflow-hidden">
+      <form onSubmit={enviar} className="flex min-h-0 flex-1 flex-col">
+        <EncabezadoMovimiento tipo="transferencia" onTipo={() => undefined} colorHex="#08658c"
+          vista={detalles ? 'detalles' : 'calculadora'} titulo={detalles ? 'Descripci?n y comprobantes' : 'Transferencia a ALCOVEN'}
+          guardando={ocupado} congelado onCerrar={onCerrar} onVolver={() => setDetalles(false)} />
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {error && <p role="alert" className="mb-3 text-sm text-red-600">{error}</p>}
+          <fieldset disabled={!!intento || ocupado} className="min-w-0 space-y-3">
+            <div hidden={detalles} className="space-y-3">
+              <div>
+                <span className="mb-1 block text-xs font-medium">De la cuenta</span>
+                <SelectorBanca bancas={cuentas} valor={origen} ariaLabel="De la cuenta" conSaldo={false}
+                  onChange={id => { setOrigen(id); setDestino(''); }} />
+              </div>
+              <div>
+                <span className="mb-1 block text-xs font-medium">A la cuenta de ALCOVEN</span>
+                <SelectorBanca bancas={origen ? elegibles : []} valor={destino} ariaLabel="A la cuenta"
+                  conSaldo={false} placeholder="Selecciona la cuenta de destino"
+                  mensajeVacio={origen ? 'ALCOVEN no tiene cuentas activas en esta moneda.' : 'Selecciona primero la cuenta de origen.'} onChange={setDestino} />
+              </div>
+              <button type="button" className="w-full rounded-lg border border-w-borde bg-w-grupo px-3 py-2.5 text-left text-sm"
+                onClick={() => setDetalles(true)}>Descripci?n y comprobantes</button>
+              <CalculadoraMonto valor={montoTexto} onCambio={(valor, numero) => { setMontoTexto(valor); setMonto(numero); }}
+                moneda={cajaOrigen?.moneda === 'VES' ? 'Bs' : cajaOrigen?.moneda ?? 'USD'} colorAcento="#08658c" />
+            </div>
+            <div hidden={!detalles} className="space-y-3">
+              <label className="block text-sm font-medium">Descripci?n
+                <input className={INPUT} value={descripcion} maxLength={500} onChange={e => setDescripcion(e.target.value)} />
+              </label>
+              <label className="block text-sm font-medium">Comprobante de pago
+                <input className={INPUT} type="file" accept="image/*" multiple onChange={e => {
+                  const { validos, errores } = filtrarComprobantes(Array.from(e.target.files ?? []), 0);
+                  setArchivos(errores.length ? [] : validos);
+                  setError(errores[0] ?? null);
+                  e.target.setCustomValidity(errores[0] ?? '');
+                }} />
+              </label>
+            </div>
+          </fieldset>
         </div>
       </form>
     </Modal>

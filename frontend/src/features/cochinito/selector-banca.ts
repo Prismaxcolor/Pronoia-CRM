@@ -3,7 +3,7 @@ import { formatearNumero } from '../../lib/formato';
 import type { Banca } from '@shared/types/index.js';
 
 /** Lo que el selector visual necesita de una cuenta/caja. */
-type BancaVisible = Pick<Banca, 'id' | 'nombre' | 'moneda' | 'saldo' | 'imagenUrl' | 'color'>;
+export type BancaVisible = Pick<Banca, 'id' | 'nombre' | 'moneda' | 'imagenUrl' | 'color'> & Partial<Pick<Banca, 'saldo'>>;
 
 /** Entidad con foto para SeleccionarEntidadModal; `color` es el fondo de la tarjeta cuando no hay imagen. */
 export interface EntidadBanca {
@@ -20,8 +20,8 @@ export function inicialDeBanca(nombre: string): string {
 }
 
 /** Línea bajo el nombre: "$1,500.5 · USD" (con saldo) o solo la moneda. */
-export function detalleBanca(banca: Pick<Banca, 'moneda' | 'saldo'>, conSaldo: boolean): string {
-  if (!conSaldo) return banca.moneda;
+export function detalleBanca(banca: Pick<BancaVisible, 'moneda' | 'saldo'>, conSaldo: boolean): string {
+  if (!conSaldo || banca.saldo === undefined) return banca.moneda;
   const simbolo = banca.moneda === 'USD' ? '$' : 'Bs ';
   return `${simbolo}${formatearNumero(banca.saldo, 2)} · ${banca.moneda}`;
 }
