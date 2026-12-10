@@ -2,6 +2,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { supabaseAdmin } from '../config/supabase.js';
 import { ENV } from '../config/env.js';
+import { instanciaGalpon } from '../config/galpones.js';
+import { normalizarTemaMarca, type TemaMarca } from '../utils/tema-marca.js';
 
 const TOKEN_EXPIRY = '7d';
 const BCRYPT_ROUNDS = 10;
@@ -15,6 +17,12 @@ export interface UsuarioRow {
   activo: boolean;
   password_hash: string;
   creado_en: string;
+  galpon_compartido_exclusivo?: boolean;
+  /** Ausente mientras no se aplique la migración de tema_marca (select '*'). */
+  tema_marca?: unknown;
+  /** Ausentes mientras no se aplique migration_users_telegram.sql. */
+  telegram_chat_id?: string | null;
+  telegram_linked_at?: string | null;
 }
 
 export interface UsuarioPublico {
@@ -25,6 +33,11 @@ export interface UsuarioPublico {
   permisos: unknown;
   activo: boolean;
   creadoEn: string;
+  temaMarca: TemaMarca | null;
+  /** Esta respuesta es siempre del propio usuario (login / me), por eso lleva el chat id. */
+  telegramChatId: string | null;
+  telegramLinkedAt: string | null;
+  telegramVinculado: boolean;
 }
 
 export interface JwtPayload {
@@ -42,16 +55,26 @@ function toPublico(row: UsuarioRow): UsuarioPublico {
     permisos: row.permisos,
     activo: row.activo,
     creadoEn: row.creado_en,
+    temaMarca: normalizarTemaMarca(row.tema_marca),
+    telegramChatId: row.telegram_chat_id ?? null,
+    telegramLinkedAt: row.telegram_linked_at ?? null,
+    telegramVinculado: Boolean(row.telegram_chat_id),
   };
 }
 
 function firmarToken(usuario: UsuarioRow): string {
   const payload: JwtPayload = { sub: usuario.id, email: usuario.email, rol: usuario.rol };
-  return jwt.sign(payload, ENV.JWT_SECRET, { expiresIn: TOKEN_EXPIRY });
+  return jwt.sign(payload, ENV.JWT_SECRET, {
+    expiresIn: instanciaGalpon ? '8h' : TOKEN_EXPIRY,
+    ...(instanciaGalpon ? { issuer: `pronoia-galpon:${instanciaGalpon.id}` } : {}),
+  });
 }
 
 export function verificarToken(token: string): JwtPayload {
-  return jwt.verify(token, ENV.JWT_SECRET) as JwtPayload;
+  const payload = jwt.verify(token, ENV.JWT_SECRET, { algorithms: ['HS256'] });
+  const emisor = instanciaGalpon ? `pronoia-galpon:${instanciaGalpon.id}` : undefined;
+  if (typeof payload === 'string' || payload.iss !== emisor) throw new Error('Sesión de otra operación.');
+  return payload as JwtPayload;
 }
 
 /**
@@ -74,6 +97,16 @@ async function verificarPassword(email: string, password: string, hash: string):
   return !error && Array.isArray(data) && data.length > 0;
 }
 
+/** Reautenticacion: valida la contrasena actual de un usuario activo (acciones sensibles). */
+export async function verificarPasswordUsuario(id: string, password: string): Promise<boolean> {
+  if (!password) return false;
+  const { data, error } = await supabaseAdmin.from('users').select('*').eq('id', id).maybeSingle();
+  if (error || !data) return false;
+  const row = data as UsuarioRow;
+  if (!row.activo) return false;
+  return verificarPassword(row.email, password, row.password_hash);
+}
+
 export interface AuthResult {
   token: string;
   usuario: UsuarioPublico;
@@ -89,7 +122,7 @@ export async function login(email: string, password: string): Promise<AuthResult
   if (error || !data) return null;
 
   const row = data as UsuarioRow;
-  if (!row.activo) return null;
+  if (!row.activo || row.galpon_compartido_exclusivo) return null;
 
   const ok = await verificarPassword(row.email, password, row.password_hash);
   if (!ok) return null;
@@ -160,4 +193,21 @@ export async function obtenerUsuarioPorId(id: string): Promise<UsuarioPublico | 
   const row = data as UsuarioRow;
   if (!row.activo) return null;
   return toPublico(row);
+}
+
+/**
+ * Emite la misma sesión que login() para un usuario ya autenticado por otro medio (passkey).
+ * Devuelve null si el usuario no existe o está inactivo.
+ */
+export async function sesionPorUserId(id: string): Promise<AuthResult | null> {
+  const { data, error } = await supabaseAdmin
+    .from('users')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  const row = data as UsuarioRow;
+  if (!row.activo || row.galpon_compartido_exclusivo) return null;
+  return { token: firmarToken(row), usuario: toPublico(row) };
 }

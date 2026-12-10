@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+import { API_URL } from '../lib/api-url';
 
 // Separado a propósito de api-client.ts (staff): son dos sesiones distintas. La del
 // portal viaja en una cookie httpOnly (credentials: 'include') en vez de un Bearer

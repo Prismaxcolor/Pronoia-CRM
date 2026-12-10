@@ -1,13 +1,13 @@
 import { portalApiFetch } from './portal-api-client';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+import { API_URL } from '../lib/api-url';
 
 export interface PortalFactura {
   id: string;
   codigo: string | null;
   tipo: 'compra' | 'venta';
   total: number;
-  estado: 'borrador' | 'emitida' | 'pagada';
+  estado: 'borrador' | 'emitida' | 'pendiente' | 'pagada' | 'anulada';
   createdAt: string;
 }
 
@@ -24,7 +24,7 @@ export interface PortalComprobante {
   id: string;
   fecha: string;
   montoUsd: number;
-  comprobanteUrl: string;
+  comprobantes: string[];
 }
 
 export interface PortalDocumentos {
